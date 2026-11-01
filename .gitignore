@@ -1,0 +1,24 @@
+# Build
+build/
+target/
+out/
+.gradle/
+bin/
+
+# IDE (Projekteinstellungen, die du teilen willst, gezielt wieder aufnehmen)
+.idea/
+*.iml
+.vscode/
+
+# Privat / lokal - liegt im Dropbox-Ordner (Junction)
+/private/
+.env
+.env.*
+!.env.example
+application-local.yml
+application-local.properties
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,14 @@
+# Einheitliche Zeilenenden auf allen Rechnern
+* text=auto eol=lf
+
+# Windows-Skripte brauchen CRLF
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Binaerdateien nie anfassen
+*.jar  binary
+*.png  binary
+*.jpg  binary
+*.pdf  binary
+*.xlsx binary
