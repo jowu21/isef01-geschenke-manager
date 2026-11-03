@@ -1,0 +1,30 @@
+# Anforderungskatalog Geschenke-Manager
+
+*Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic); geprüft und verantwortet durch Backend.*
+
+**Version 1.0** (Stand 03.11.2026, eingefroren mit dem ersten Commit) · 70 Anforderungen (28 MUST, 10 SHOULD, 20 COULD, 12 WON'T) · 17 Qualitätsziele · 10 Entwurfsentscheidungen · 12 Punkte Bedienkonzept
+
+| Dokument | Inhalt |
+| --- | --- |
+| [Begriffe und Zustände](begriffe.md) | Begriffe, Zustände eines Geschenks |
+| [Teil A: Anforderungen](anforderungen.md) | E1–E12, R Rahmen, WON'T |
+| [Teil B: Qualitätsziele](qualitaetsziele.md) | QZ nach ISO/IEC 25010 |
+| [Teil C: Entwurfsentscheidungen](entwurfsentscheidungen.md) | ENT, Bedienkonzept BK |
+| [Teil D: Auslegung](auslegung.md) | Wie die Hauptanforderungen gelesen werden |
+
+## Prioritäten
+
+- **MUST** – direkt aus einer Hauptanforderung von Thema E oder zwingend dafür nötig (in Minimalform), oder durch Aufgabenstellung bzw. Recht vorgegeben.
+- **SHOULD** – wird nach den MUST umgesetzt; für die finale Abgabe geplant, aber nicht zugesagt.
+- **COULD** – Erweiterung, erst nach MUST und SHOULD. Innerhalb von COULD kann *niedrigste Priorität* vermerkt sein.
+- **WON'T** – nicht in dieser Version.
+
+COULD und WON'T sind keine Wertung, sondern heißen nur: nicht verlangt.
+
+## Änderungen
+
+| Datum | Änderung |
+| --- | --- |
+| 01.11.2026 | Katalog vom 27.10.2026 aus HTML nach Markdown übertragen, inhaltlich unverändert. |
+| 03.11.2026 | Beschlüsse des Teammeetings vom 02.11.2026 und Antworten des Professors eingearbeitet: Zugang nur per Login mit Testkonten (ENT-08, R.3, R.4, BK-11, neu W.12), R.8 ohne Registrierung, R.10 neu „Testdaten zurücksetzen“ (SHOULD), Impressum (Teil D), ENT-09 bestätigt; E1.1 Beziehung als Pflichtfeld (Antrag Frontend); Qualitätsziele QZ-07, QZ-09, QZ-12, QZ-13, QZ-14 und QZ-17 angepasst; Regel für den 29.02. (Teil D); offene Fragen an den Tutor entfernt. |
+

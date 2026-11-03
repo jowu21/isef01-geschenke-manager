@@ -1,3 +1,3 @@
 # isef01-geschenke-manager
 
-Stand: Projekt angelegt, noch kein Code.
+Stand: Anforderungskatalog Version 1.0 in [docs/anforderungen](docs/anforderungen/README.md); noch kein Code.
