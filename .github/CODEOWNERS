@@ -1,0 +1,4 @@
+# Wer Änderungen an welchen Teilen prüfen muss (Review-Regel des Teams, beschlossen 02.11. und 12.11.2026).
+# Änderungen an der API brauchen die Zustimmung der jeweils anderen Seite (Backend bzw. Frontend).
+# Frontend-Reviews durch die Projektleitung folgen nach der ersten Version; alles andere ohne Pflicht-Review.
+/docs/api/ @jowu21 @SentaSchlegel
