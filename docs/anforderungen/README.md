@@ -27,4 +27,5 @@ COULD und WON'T sind keine Wertung, sondern heißen nur: nicht verlangt.
 | --- | --- |
 | 01.11.2026 | Katalog vom 27.10.2026 aus HTML nach Markdown übertragen, inhaltlich unverändert. |
 | 03.11.2026 | Beschlüsse des Teammeetings vom 02.11.2026 und Antworten des Professors eingearbeitet: Zugang nur per Login mit Testkonten (ENT-08, R.3, R.4, BK-11, neu W.12), R.8 ohne Registrierung, R.10 neu „Testdaten zurücksetzen“ (SHOULD), Impressum (Teil D), ENT-09 bestätigt; E1.1 Beziehung als Pflichtfeld (Antrag Frontend); Qualitätsziele QZ-07, QZ-09, QZ-12, QZ-13, QZ-14 und QZ-17 angepasst; Regel für den 29.02. (Teil D); offene Fragen an den Tutor entfernt. |
+| 12.11.2026 | Beschluss Teammeeting: R.4 Testkonten – je Teammitglied eines und eines für den Tutor. |
 

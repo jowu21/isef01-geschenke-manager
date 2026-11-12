@@ -145,7 +145,7 @@ Vorgaben der Aufgabenstellung (MS 4) und des Datenschutzrechts.
 | R.1 | MUST | Im Browser ohne Installation nutzbar. |
 | R.2 | MUST | Für den Tutor online erreichbar. |
 | R.3 | – | *gestrichen* (früher Passphrase-Schutz der Website; Zugang jetzt nur per Login, siehe ENT-08). |
-| R.4 | MUST | Test-Accounts (Login/Passwort) für den Tutor; jedes Konto sieht nur seine eigenen Daten, keine Rollen; keine Selbstregistrierung. |
+| R.4 | MUST | Test-Accounts (Login/Passwort): je Teammitglied eines und eines für den Tutor; jedes Konto sieht nur seine eigenen Daten, keine Rollen; keine Selbstregistrierung. |
 | R.5 | MUST | Personenbezogene Daten werden geschützt, konsistent und sicher gespeichert. Abnahme über QZ-06, QZ-08, QZ-09 und QZ-11. |
 | R.6 | MUST | Impressum und Datenschutzerklärung (Angaben siehe Teil D). |
 | R.7 | MUST | Konto löschen entfernt alle Daten einschließlich der Teilen-Links, auch bei Testkonten (Recht auf Löschung); über eine minimale Kontoseite (Konto löschen, Abmelden). |
