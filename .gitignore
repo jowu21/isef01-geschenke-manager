@@ -10,7 +10,7 @@ bin/
 *.iml
 .vscode/
 
-# Privat / lokal - liegt im Dropbox-Ordner (Junction)
+# Privat / lokal
 /private/
 .env
 .env.*
