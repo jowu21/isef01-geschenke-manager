@@ -1,0 +1,1211 @@
+# KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic); unabhängig geprüft mit
+# Claude Fable 5.2; Entscheidungen, Prüfung und Verantwortung: Backend. Erläuterungen in README.md.
+openapi: 3.1.0
+info:
+  title: Geschenke-Manager API
+  version: 1.0.0
+  description: |
+    **Konventionen**
+    - Alle Adressen beginnen mit `/api/v1`; die Pfade in dieser Datei sind der Teil danach
+      (`/auth/csrf` heißt also `GET /api/v1/auth/csrf`).
+    - Anmelden mit `POST /auth/login`; danach schickt der Browser das Sitzungs-Cookie von selbst mit.
+    - Jede ändernde Anfrage (`POST`, `PUT`, `DELETE`, auch der Login) braucht den Header `X-XSRF-TOKEN` mit dem
+      aktuellen Wert des Cookies `XSRF-TOKEN` (Schutz vor gefälschten Anfragen). Das Cookie setzt `GET /auth/csrf`
+      beim Start; die Antworten von Login und Logout setzen ein neues. Das Cookie deshalb vor jeder ändernden Anfrage
+      frisch lesen; ein erneutes `GET /auth/csrf` ist nicht nötig.
+    - Leere Felder sind `null`, leere Listen `[]`. Listen kommen als `{ "items": [...] }`.
+    - Datum als `YYYY-MM-DD`.
+    - Bei `PUT` alle Felder mitschicken; leeren nur mit `null` bzw. `[]`.
+
+    **Fehler** kommen als JSON mit einem `code` (Tabelle im Schema `Problem`), bei Eingabefehlern mit `errors[]` je Feld.
+    - **400**: Eingabe falsch (Feld fehlt, Format, passt nicht zum Status).
+    - **409**: Aktion im aktuellen Zustand nicht möglich (z. B. Aufgabe an einem vergangenen Geschenk ändern).
+servers:
+  - url: /api/v1
+security:
+  - session: []
+
+paths:
+  # ---------------------------------------------------------------- Anmeldung
+  /auth/csrf:
+    get:
+      tags: [Anmeldung]
+      operationId: getCsrf
+      summary: CSRF-Cookie setzen (MUST, R.4)
+      description: Öffentlich. Setzt das Cookie `XSRF-TOKEN`; kein Body.
+      security: []
+      responses:
+        '204': { description: Cookie gesetzt }
+  /auth/login:
+    post:
+      tags: [Anmeldung]
+      operationId: login
+      summary: Anmelden (MUST, R.4)
+      description: |
+        Öffentlich, aber mit CSRF-Token (Schutz vor Login-CSRF). Wechselt die Session-ID; die Antwort setzt ein neues
+        Cookie `XSRF-TOKEN`.
+        Unbekannter Benutzer und falsches Passwort liefern dieselbe Antwort (401 `BAD_CREDENTIALS`).
+        Anmeldeversuche sind je Benutzername und IP begrenzt (QZ-09) → 429.
+      security: []
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AccountOk' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/logout:
+    post:
+      tags: [Anmeldung]
+      operationId: logout
+      summary: Abmelden (MUST, R.7)
+      description: Beendet die Sitzung; die Antwort setzt ein neues Cookie `XSRF-TOKEN`.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      responses:
+        '204': { description: 'Abgemeldet, Sitzung ungültig' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- Konto
+  /account:
+    get:
+      tags: [Konto]
+      operationId: getAccount
+      summary: Aktuelles Konto (MUST)
+      description: 200 = angemeldet, 401 = nicht angemeldet (die SPA zeigt dann die Anmeldeseite).
+      responses:
+        '200': { $ref: '#/components/responses/AccountOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [Konto]
+      operationId: deleteAccount
+      summary: Konto mit allen Daten löschen (MUST, R.7)
+      description: Löscht alle Daten einschließlich Teilen-Links und Bilder; beendet **alle** Sitzungen des Kontos.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      responses:
+        '204': { description: Gelöscht }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /account/test-data/reset:
+    post:
+      tags: [Konto]
+      operationId: resetTestData
+      summary: Testdaten zurücksetzen (SHOULD, R.10)
+      description: |
+        Nur für Testkonten (sonst 403 `NOT_A_TEST_ACCOUNT`). Legt die Beispieldaten relativ zum heutigen Tag neu an,
+        **mit neuen IDs** (offene Ansichten zeigen danach „nicht gefunden“). Alte Teilen-Links werden ungültig.
+        Benachrichtigungen werden sofort erzeugt.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      responses:
+        '200': { $ref: '#/components/responses/AccountOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- Personen
+  /persons:
+    get:
+      tags: [Personen]
+      operationId: listPersons
+      summary: Personenliste, sortiert nach Name (MUST, E1.3)
+      responses:
+        '200':
+          description: Personen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Person' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Personen]
+      operationId: createPerson
+      summary: Person anlegen (MUST, E1.1, E3.3, E3.6)
+      description: |
+        Fehlt `occasionIds` (oder ist `null`), weist der Server Weihnachten und – nur mit Geburtstag – den
+        Geburtstag zu (E3.6). Ein leeres Array bedeutet „keine Zuweisung“.
+        Geburtstag `null`, aber Geburtstag in `occasionIds` → 400 (`BIRTHDAY_REQUIRED` in `errors[]`).
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonCreate' }
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Person' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /persons/{personId}:
+    parameters: [ { $ref: '#/components/parameters/PersonId' } ]
+    get:
+      tags: [Personen]
+      operationId: getPerson
+      summary: Eine Person (MUST)
+      responses:
+        '200': { $ref: '#/components/responses/PersonOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Personen]
+      operationId: updatePerson
+      summary: Person ändern, Zuweisungen (MUST, E1.1, E3.3)
+      description: |
+        `occasionIds` ersetzt die Zuweisungen.
+        - Geburtstag `null`, aber Geburtstag in `occasionIds` → 400 (`BIRTHDAY_REQUIRED` in `errors[]`).
+        - Geburtstag entfernen, während Geschenke (`IN_PROGRESS`/`READY`) zum Geburtstag geplant sind → 409 `BIRTHDAY_IN_USE`.
+        - Geburtstag entfernen: Ideen mit „geplant für Geburtstag“ verlieren „geplant für“ (Invariante I1).
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/PersonOk' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Personen]
+      operationId: deletePerson
+      summary: Person mit allen Daten löschen (MUST, E1.2)
+      description: |
+        Löscht alle Einträge jedes Status mit Aufgaben und Bildern, Zuweisungen und Benachrichtigungen der Person.
+        **Teilen-Links, in denen die Person vorkommt, werden ganz gelöscht** (Token → 404).
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      responses:
+        '204': { description: Gelöscht }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Anlässe
+  /occasions:
+    get:
+      tags: [Anlässe]
+      operationId: listOccasions
+      summary: Feste und eigene Anlässe (MUST, E3.1, E3.2)
+      description: Reihenfolge Geburtstag, Weihnachten, danach eigene Anlässe nach `nextDate` (vorbei zuletzt).
+      responses:
+        '200':
+          description: Anlässe
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Occasion' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Anlässe]
+      operationId: createOccasion
+      summary: Eigenen Anlass anlegen (MUST, E3.2)
+      description: |
+        Ein einmaliger Anlass (`ONCE`) in der Vergangenheit ist erlaubt (für vergangene Geschenke);
+        er hat `nextDate = null`, und Ideen lassen sich dafür nicht umwandeln (409 `OCCASION_IN_PAST`).
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OccasionInput' }
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Occasion' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /occasions/{occasionId}:
+    parameters: [ { $ref: '#/components/parameters/OccasionId' } ]
+    get:
+      tags: [Anlässe]
+      operationId: getOccasion
+      summary: Ein Anlass (MUST)
+      responses:
+        '200': { $ref: '#/components/responses/OccasionOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Anlässe]
+      operationId: updateOccasion
+      summary: Eigenen Anlass ändern (MUST, E3.2)
+      description: Feste Anlässe (Geburtstag, Weihnachten) → 409 `FIXED_OCCASION`.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OccasionInput' }
+      responses:
+        '200': { $ref: '#/components/responses/OccasionOk' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Anlässe]
+      operationId: deleteOccasion
+      summary: Eigenen Anlass löschen (MUST, E3.2)
+      description: |
+        Geschenke (`IN_PROGRESS`, `READY`) dieses Anlasses werden wieder Ideen (wie `revert`); Ideen verlieren
+        „geplant für“; vergangene Geschenke behalten den Namen als `occasionName`.
+        Feste Anlässe → 409 `FIXED_OCCASION`.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      responses:
+        '204': { description: Gelöscht }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /occasions/{occasionId}/persons:
+    parameters: [ { $ref: '#/components/parameters/OccasionId' } ]
+    put:
+      tags: [Anlässe]
+      operationId: setOccasionPersons
+      summary: Personen eines Anlasses festlegen (MUST, E3.3)
+      description: |
+        Ersetzt die Zuweisungen dieses Anlasses in einem Schritt (atomar).
+        Person ohne Geburtstag beim Anlass Geburtstag → 409 `NO_BIRTHDAY`.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [personIds]
+              properties:
+                personIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        '200': { $ref: '#/components/responses/OccasionOk' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- Geschenke
+  /gifts:
+    get:
+      tags: [Geschenke]
+      operationId: listGifts
+      summary: Ideen, Geschenke, vergangene Geschenke (MUST, E5.1, E3.5)
+      description: Sortierung nach `plannedDate` (ohne Datum zuletzt), vergangene nach `givenDate` absteigend, sonst nach Titel.
+      parameters:
+        - { name: personId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Einträge
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Gift' } }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Geschenke]
+      operationId: createGift
+      summary: Idee anlegen oder vergangenes Geschenk direkt erfassen (MUST, E8.1, E4.1, E2.1)
+      description: |
+        Ohne `givenDate`: neue Idee (`IDEA`) mit Aufgabe „Besorgen“; `occasionId` = „geplant für“ (optional).
+        Mit `givenDate` (≤ heute): direkt vergangenes Geschenk (`GIVEN`), **ohne** Standardaufgabe; `occasionId` optional.
+        `reaction` nur zusammen mit `givenDate`, sonst 400 (`NOT_ALLOWED` in `errors[]`).
+        „Geplant für Geburtstag“ bei Person ohne Geburtstag → 409 `NO_BIRTHDAY`.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GiftCreate' }
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Gift' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /gifts/{giftId}:
+    parameters: [ { $ref: '#/components/parameters/GiftId' } ]
+    get:
+      tags: [Geschenke]
+      operationId: getGift
+      summary: Ein Eintrag (MUST)
+      responses:
+        '200': { $ref: '#/components/responses/GiftOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Geschenke]
+      operationId: updateGift
+      summary: Inhalt ändern (MUST, E8.2, E4.1)
+      description: |
+        `personId` ist nicht änderbar (abweichend → 400, `NOT_CHANGEABLE` in `errors[]`).
+        Je nach Status gilt (Verstoß → 400, `NOT_ALLOWED` in `errors[]`):
+        - `IDEA`: `occasionId` = „geplant für“ oder `null`; `givenDate` und `reaction` müssen `null` sein.
+        - `IN_PROGRESS`/`READY`: `occasionId` Pflicht und nicht `null` (zurück zur Idee nur über `revert`);
+          `givenDate` und `reaction` müssen `null` sein.
+        - `GIVEN`: `givenDate` Pflicht (≤ heute), `reaction` änderbar.
+        Vorbeigegangener einmaliger Anlass bei `IN_PROGRESS`/`READY` → 409 `OCCASION_IN_PAST`;
+        Geburtstag bei Person ohne Geburtstag → 409 `NO_BIRTHDAY`.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GiftUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/GiftOk' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Geschenke]
+      operationId: deleteGift
+      summary: Eintrag löschen (MUST)
+      description: |
+        Löscht Aufgaben und Bild; **entfernt den Eintrag samt Bildkopie auch aus allen Teilen-Links** (ENT-10).
+        Teilen-Links, die dadurch leer werden, werden gelöscht.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      responses:
+        '204': { description: Gelöscht }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /gifts/{giftId}/convert:
+    parameters: [ { $ref: '#/components/parameters/GiftId' } ]
+    post:
+      tags: [Geschenke]
+      operationId: convertGift
+      summary: Idee → Geschenk (MUST, E9.1)
+      description: |
+        Nur aus `IDEA` (sonst 409 `INVALID_TRANSITION`). Aufgaben bleiben; Status aus den Aufgaben
+        (mindestens eine, alle erledigt → `READY`, sonst `IN_PROGRESS`).
+        Geburtstag bei Person ohne Geburtstag → 409 `NO_BIRTHDAY`; vorbeigegangener einmaliger Anlass → 409 `OCCASION_IN_PAST`.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConvertRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/GiftOk' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /gifts/{giftId}/give:
+    parameters: [ { $ref: '#/components/parameters/GiftId' } ]
+    post:
+      tags: [Geschenke]
+      operationId: giveGift
+      summary: Verschenken (MUST, E2.2, begriffe.md)
+      description: |
+        Aus `IN_PROGRESS`, `READY` und auch direkt aus einer Idee (`IDEA`); aus `GIVEN` → 409 `INVALID_TRANSITION`.
+        `givenDate` Pflicht, höchstens heute. Anlass: bei einer Idee `occasionId` aus dem Request, sonst ihr „geplant für“
+        (beides optional); bei `IN_PROGRESS`/`READY` bleibt der Anlass des Geschenks, `occasionId` wird ignoriert.
+        Es gibt keinen Rückweg aus `GIVEN`; versehentlich Verschenktes wird gelöscht und neu angelegt.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GiveRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/GiftOk' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /gifts/{giftId}/revert:
+    parameters: [ { $ref: '#/components/parameters/GiftId' } ]
+    post:
+      tags: [Geschenke]
+      operationId: revertGift
+      summary: Geschenk → Idee (COULD, E9.2)
+      description: |
+        Nur aus `IN_PROGRESS`/`READY` (sonst 409 `INVALID_TRANSITION`). **Der Anlass wird gelöst**
+        (`occasionId = null`). Erledigte Aufgaben werden zurückgesetzt; ist keine Aufgabe da, entsteht „Besorgen“.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      responses:
+        '200': { $ref: '#/components/responses/GiftOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- Aufgaben
+  /gifts/{giftId}/tasks:
+    parameters: [ { $ref: '#/components/parameters/GiftId' } ]
+    post:
+      tags: [Aufgaben]
+      operationId: createTask
+      summary: Aufgabe anlegen (MUST, E4.2)
+      description: Neue Aufgabe ist offen. An `GIVEN` → 409 `GIFT_GIVEN`.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskCreate' }
+      responses:
+        '200': { $ref: '#/components/responses/GiftOk' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /gifts/{giftId}/tasks/{taskId}:
+    parameters:
+      - { $ref: '#/components/parameters/GiftId' }
+      - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Aufgaben]
+      operationId: updateTask
+      summary: Aufgabe ändern oder abhaken (MUST, E4.2)
+      description: |
+        `done = true` an einer Idee → 409 `TASK_NOT_CHECKABLE` (Abhaken an Ideen erst mit E4.4, COULD).
+        An `GIVEN` → 409 `GIFT_GIVEN`.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/GiftOk' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Aufgaben]
+      operationId: deleteTask
+      summary: Aufgabe löschen (MUST, E4.2)
+      description: |
+        Wird die Liste einer Idee leer, legt der Server „Besorgen“ wieder an (ENT-01). Bei Geschenken darf sie leer
+        sein (dann `IN_PROGRESS`). An `GIVEN` → 409 `GIFT_GIVEN`.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      responses:
+        '200': { $ref: '#/components/responses/GiftOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- Bilder
+  /gifts/{giftId}/image:
+    parameters: [ { $ref: '#/components/parameters/GiftId' } ]
+    put:
+      tags: [Bilder]
+      operationId: putGiftImage
+      summary: Bild hochladen oder ersetzen (MUST, E8.2, ENT-06)
+      description: JPEG, PNG, WebP oder HEIC, höchstens 15 MB. Gespeichert und ausgeliefert wird WebP ohne Metadaten.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, contentMediaType: application/octet-stream }
+      responses:
+        '200': { $ref: '#/components/responses/GiftOk' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/FileTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedImage' }
+    get:
+      tags: [Bilder]
+      operationId: getGiftImage
+      summary: Bild ausliefern (MUST)
+      responses:
+        '200':
+          description: Bild
+          content:
+            image/webp: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Bilder]
+      operationId: deleteGiftImage
+      summary: Bild entfernen (MUST)
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      responses:
+        '200': { $ref: '#/components/responses/GiftOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Gesamtliste
+  /gift-list:
+    get:
+      tags: [Gesamtliste]
+      operationId: getGiftList
+      summary: Gesamtliste (MUST, E11.1)
+      description: Alle Personen alphabetisch mit Ideen, Geschenken und vergangenen Geschenken; **mit Beschreibungen, ohne Notizen** (E11.1).
+      responses:
+        '200':
+          description: Gesamtliste
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GiftList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ---------------------------------------------------------------- Vorschläge
+  /persons/{personId}/suggestions:
+    parameters: [ { $ref: '#/components/parameters/PersonId' } ]
+    get:
+      tags: [Vorschläge]
+      operationId: listSuggestions
+      summary: Vorschläge erzeugen (MUST, E12.1, ENT-05)
+      description: Nichts Vorhandenes (gleicher Titel) wird vorgeschlagen.
+      responses:
+        '200':
+          description: Vorschläge
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Suggestion' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /persons/{personId}/suggestions/accept:
+    parameters: [ { $ref: '#/components/parameters/PersonId' } ]
+    post:
+      tags: [Vorschläge]
+      operationId: acceptSuggestions
+      summary: Vorschläge als Ideen übernehmen (MUST, E12.2)
+      description: Unbekannter `key` → 400. Ein Vorschlag, dessen Titel schon als Eintrag existiert, wird übersprungen.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [keys]
+              properties:
+                keys: { type: array, minItems: 1, uniqueItems: true, items: { type: string } }
+      responses:
+        '200':
+          description: Angelegte Ideen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Gift' } }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Tags
+  /tags:
+    get:
+      tags: [Tags]
+      operationId: listTags
+      summary: Standard-Tags (SHOULD, E12.3)
+      responses:
+        '200':
+          description: Tags
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Tag' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ---------------------------------------------------------------- Benachrichtigungen
+  /notifications:
+    get:
+      tags: [Benachrichtigungen]
+      operationId: listNotifications
+      summary: Benachrichtigungen (MUST, E6.1, E6.2, E7.1)
+      description: |
+        **Erzeugung** täglich durch den Server und zusätzlich beim Abruf (idempotent):
+        - `BIRTHDAY`: für jede dem Geburtstag zugewiesene Person, sobald der nächste Geburtstag höchstens 30 Tage
+          entfernt ist (E6.2). Eindeutig je Konto + Person + `occasionDate`.
+        - `CHRISTMAS_WEEKLY`: am 1., 8., 15. und 22.12. (E7.1), vor dem 1.12. nie. Eindeutig je Konto +
+          `occasionDate` + `issuedOn`. Nachholregel: Beim nächsten Lauf entsteht nur die **letzte** fällige Meldung
+          (am 10.12. die vom 8.12., nicht auch die vom 1.12.).
+        **Sichtbar** bis einschließlich zum Termin (`occasionDate`), solange der Grund noch gilt (Person zugewiesen,
+        Datum unverändert; sonst entfällt sie, bei neuem Datum entsteht eine neue). Je Termin ist nur die neueste
+        sichtbar (BK-8): Eine neue Weihnachtsmeldung ersetzt die der Vorwoche und ist wieder ungelesen.
+        **Sortierung** nach `occasionDate` aufsteigend, dann `issuedOn` absteigend.
+        Der Inhalt (`entries`) wird beim Abruf aktuell berechnet (Regeln im Schema `Notification`).
+      responses:
+        '200':
+          description: Benachrichtigungen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/unread-count:
+    get:
+      tags: [Benachrichtigungen]
+      operationId: getUnreadCount
+      summary: Zähler ungelesener, sichtbarer Benachrichtigungen (SHOULD, E6.5)
+      description: Erzeugt fällige Benachrichtigungen wie `GET /notifications`, damit der Zähler stimmt.
+      responses:
+        '200':
+          description: Zähler
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [count]
+                properties:
+                  count: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/{notificationId}/read:
+    post:
+      tags: [Benachrichtigungen]
+      operationId: markNotificationRead
+      summary: Als gelesen markieren (SHOULD, E6.5)
+      parameters:
+        - { name: notificationId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '204': { description: Als gelesen markiert }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Teilen
+  /shares:
+    post:
+      tags: [Teilen]
+      operationId: createShare
+      summary: Teilen-Link erzeugen (MUST, E10.1, ENT-10)
+      description: |
+        Snapshot aller Ideen (`IDEA`) der gewählten Personen in der gesendeten Reihenfolge („Person 1“, „Person 2“ …),
+        mit Kopie der Bilder. Spätere Änderungen erscheinen im Link nicht; nur gelöschte Einträge und Personen werden
+        entfernt. Ein Link lässt sich nicht widerrufen (E10.4, COULD); er entfällt nur mit den geteilten Ideen, den
+        Personen oder dem Konto.
+        Leere oder doppelte `personIds` → 400; keine einzige Idee bei den Personen → 409 `NOTHING_TO_SHARE`.
+      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShareCreate' }
+      responses:
+        '201':
+          description: Link angelegt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Share' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /public/shares/{token}:
+    get:
+      tags: [Teilen]
+      operationId: getPublicShare
+      summary: Öffentliche Ansicht (MUST, E10.2, QZ-10)
+      description: |
+        Ohne Anmeldung. Header `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`.
+        Unbekanntes oder gelöschtes Token → 404. Abrufe je IP begrenzt → 429.
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/ShareToken' }
+      responses:
+        '200':
+          description: Snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicShare' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /public/shares/{token}/images/{imageId}:
+    get:
+      tags: [Teilen]
+      operationId: getPublicShareImage
+      summary: Bild im Teilen-Link (MUST, E10.2, QZ-10)
+      description: |
+        `imageId` gehört zum Snapshot (nicht die Geschenk-ID) und wird gegen das Token geprüft.
+        Header und Begrenzung wie bei `GET /public/shares/{token}`.
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/ShareToken' }
+        - { name: imageId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Bild
+          content:
+            image/webp: {}
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: GM_SESSION
+  parameters:
+    Csrf:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      description: Wert des Cookies `XSRF-TOKEN`.
+      schema: { type: string }
+    PersonId:
+      { name: personId, in: path, required: true, schema: { type: string, format: uuid } }
+    OccasionId:
+      { name: occasionId, in: path, required: true, schema: { type: string, format: uuid } }
+    GiftId:
+      { name: giftId, in: path, required: true, schema: { type: string, format: uuid } }
+    ShareToken:
+      { name: token, in: path, required: true, schema: { type: string, pattern: '^[A-Za-z0-9_-]{22}$' } }
+
+  responses:
+    AccountOk:
+      description: Konto
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Account' }
+    PersonOk:
+      description: Person
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Person' }
+    OccasionOk:
+      description: Anlass
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Occasion' }
+    GiftOk:
+      description: Eintrag (Idee, Geschenk oder vergangenes Geschenk)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Gift' }
+    ValidationFailed:
+      description: Anfrage ungültig (`VALIDATION_FAILED` mit `errors[]`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Nicht angemeldet (`NOT_AUTHENTICATED`) bzw. Login fehlgeschlagen (`BAD_CREDENTIALS`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: CSRF-Token fehlt oder falsch (`CSRF_INVALID`); Aktion für dieses Konto nicht erlaubt (`NOT_A_TEST_ACCOUNT`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Nicht vorhanden oder gehört einem anderen Konto (`NOT_FOUND`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Im gespeicherten Zustand nicht möglich (Codes mit 409 siehe Schema `Problem`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    FileTooLarge:
+      description: Datei größer als 15 MB (`FILE_TOO_LARGE`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UnsupportedImage:
+      description: Kein JPEG, PNG, WebP oder HEIC (`UNSUPPORTED_IMAGE`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: Zu viele Anmeldeversuche (`TOO_MANY_ATTEMPTS`) bzw. zu viele Abrufe eines Teilen-Links (`RATE_LIMITED`)
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      description: |
+        Fehlerformat nach RFC 9457. Texte in `title`, `detail` und `message` sind neutral (keine internen Klassennamen).
+
+        | `code` | Status | Bedeutung |
+        | --- | --- | --- |
+        | `VALIDATION_FAILED` | 400 | Feldfehler, Einzelheiten in `errors[]` |
+        | `MALFORMED_REQUEST` | 400 | Anfrage nicht lesbar (kein gültiges JSON) |
+        | `NOT_AUTHENTICATED` | 401 | nicht angemeldet |
+        | `BAD_CREDENTIALS` | 401 | Benutzername oder Passwort falsch |
+        | `CSRF_INVALID` | 403 | CSRF-Token fehlt oder falsch |
+        | `NOT_A_TEST_ACCOUNT` | 403 | nur für Testkonten |
+        | `NOT_FOUND` | 404 | nicht vorhanden oder fremdes Konto |
+        | `METHOD_NOT_ALLOWED` | 405 | Methode für diese Adresse nicht vorgesehen |
+        | `INVALID_TRANSITION` | 409 | Statusübergang nicht erlaubt |
+        | `GIFT_GIVEN` | 409 | vergangenes Geschenk, Aufgaben nicht änderbar |
+        | `TASK_NOT_CHECKABLE` | 409 | Aufgaben an Ideen nicht abhakbar |
+        | `FIXED_OCCASION` | 409 | fester Anlass nicht änderbar oder löschbar |
+        | `NO_BIRTHDAY` | 409 | Person hat keinen Geburtstag |
+        | `OCCASION_IN_PAST` | 409 | einmaliger Anlass ist vorbei |
+        | `BIRTHDAY_IN_USE` | 409 | Geburtstag wird von Geschenken verwendet |
+        | `NOTHING_TO_SHARE` | 409 | keine Ideen bei den gewählten Personen |
+        | `FILE_TOO_LARGE` | 413 | Bild zu groß |
+        | `UNSUPPORTED_IMAGE` | 415 | Bildformat nicht unterstützt |
+        | `TOO_MANY_ATTEMPTS` | 429 | zu viele Anmeldeversuche |
+        | `RATE_LIMITED` | 429 | zu viele Abrufe eines Teilen-Links |
+        | `INTERNAL_ERROR` | 500 | unerwarteter Fehler im Server (Meldung ohne technische Details) |
+      properties:
+        type: { type: string, examples: ['/api/problems/validation'] }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: [string, 'null'] }
+        instance: { type: [string, 'null'] }
+        code:
+          type: string
+          enum: [VALIDATION_FAILED, MALFORMED_REQUEST, NOT_AUTHENTICATED, BAD_CREDENTIALS, CSRF_INVALID, NOT_A_TEST_ACCOUNT, NOT_FOUND,
+                 METHOD_NOT_ALLOWED, INVALID_TRANSITION, GIFT_GIVEN, TASK_NOT_CHECKABLE, FIXED_OCCASION, NO_BIRTHDAY,
+                 OCCASION_IN_PAST, BIRTHDAY_IN_USE, NOTHING_TO_SHARE, FILE_TOO_LARGE, UNSUPPORTED_IMAGE,
+                 TOO_MANY_ATTEMPTS, RATE_LIMITED, INTERNAL_ERROR]
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code, message]
+            properties:
+              field: { type: string, examples: ['birthday.month'] }
+              code:
+                type: string
+                enum: [REQUIRED, TOO_LONG, OUT_OF_RANGE, MALFORMED, INVALID_DATE, INVALID_URL, DATE_IN_FUTURE,
+                       UNKNOWN_REFERENCE, DUPLICATE, NOT_ALLOWED, NOT_CHANGEABLE, BIRTHDAY_REQUIRED]
+              message: { type: string }
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, maxLength: 64 }
+        password: { type: string, maxLength: 128, description: 'Kein minLength beim Login (QZ-09).' }
+    Account:
+      type: object
+      required: [username, displayName, testAccount]
+      properties:
+        username: { type: string, readOnly: true }
+        displayName: { type: string, readOnly: true }
+        testAccount: { type: boolean, readOnly: true }
+
+    Birthday:
+      type: object
+      description: Tag und Monat Pflicht, Jahr optional. 29.02. nur ohne Jahr oder mit Schaltjahr; Jahr nicht in der Zukunft.
+      required: [day, month, year]
+      properties:
+        day: { type: integer, minimum: 1, maximum: 31 }
+        month: { type: integer, minimum: 1, maximum: 12 }
+        year: { type: [integer, 'null'], minimum: 1900 }
+    PersonCreate:
+      type: object
+      required: [name, relation]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        relation: { type: string, minLength: 1, maxLength: 100, description: 'Beziehung, Pflicht (E1.1).' }
+        birthday:
+          oneOf: [ { $ref: '#/components/schemas/Birthday' }, { type: 'null' } ]
+        note: { type: [string, 'null'], maxLength: 2000 }
+        occasionIds:
+          type: [array, 'null']
+          description: Fehlt oder `null` = Vorbelegung durch den Server (E3.6); `[]` = keine Zuweisung.
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        tagIds: { type: array, uniqueItems: true, items: { type: string, format: uuid }, default: [] }
+    PersonUpdate:
+      type: object
+      required: [name, relation, birthday, note, occasionIds, tagIds]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        relation: { type: string, minLength: 1, maxLength: 100 }
+        birthday:
+          oneOf: [ { $ref: '#/components/schemas/Birthday' }, { type: 'null' } ]
+        note: { type: [string, 'null'], maxLength: 2000 }
+        occasionIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+        tagIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+    Person:
+      type: object
+      required: [id, name, relation, birthday, note, occasionIds, tagIds, age, nextBirthday]
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        name: { type: string }
+        relation: { type: string }
+        birthday:
+          oneOf: [ { $ref: '#/components/schemas/Birthday' }, { type: 'null' } ]
+        note: { type: [string, 'null'] }
+        occasionIds: { type: array, items: { type: string, format: uuid } }
+        tagIds: { type: array, items: { type: string, format: uuid } }
+        age: { type: [integer, 'null'], readOnly: true, description: Heutiges Alter; null ohne Geburtsjahr. }
+        nextBirthday:
+          type: [string, 'null']
+          format: date
+          readOnly: true
+          description: Nächster Geburtstag ab heute (29.02. → 28.02.); null ohne Geburtstag.
+
+    OccasionKind: { type: string, enum: [BIRTHDAY, CHRISTMAS, CUSTOM] }
+    Recurrence: { type: string, enum: [YEARLY, ONCE] }
+    OccasionInput:
+      type: object
+      required: [name, date, recurrence]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        date: { type: string, format: date, description: 'Bei YEARLY zählen Tag und Monat.' }
+        recurrence: { $ref: '#/components/schemas/Recurrence' }
+    Occasion:
+      type: object
+      required: [id, kind, name, date, recurrence, nextDate, personIds]
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        kind: { $ref: '#/components/schemas/OccasionKind' }
+        name: { type: string }
+        date:
+          type: [string, 'null']
+          format: date
+          description: 'Nur bei CUSTOM gesetzt; bei BIRTHDAY und CHRISTMAS immer null (Anzeige über nextDate).'
+        recurrence: { $ref: '#/components/schemas/Recurrence' }
+        nextDate:
+          type: [string, 'null']
+          format: date
+          readOnly: true
+          description: 'Nächstes Vorkommen ab heute; null bei BIRTHDAY (Datum je Person) und bei vorbeigegangenem ONCE.'
+        personIds: { type: array, readOnly: true, items: { type: string, format: uuid } }
+
+    GiftStatus:
+      type: string
+      enum: [IDEA, IN_PROGRESS, READY, GIVEN]
+      description: 'IDEA = Geschenkidee, IN_PROGRESS = in Arbeit, READY = fertig, GIVEN = vergangenes Geschenk (ENT-01).'
+    Task:
+      type: object
+      required: [id, text, done]
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        text: { type: string }
+        done: { type: boolean }
+    TaskCreate:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 200 }
+    TaskUpdate:
+      type: object
+      required: [text, done]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 200 }
+        done: { type: boolean }
+    GiftCreate:
+      type: object
+      required: [personId, title]
+      properties:
+        personId: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, 'null'], maxLength: 2000 }
+        url: { type: [string, 'null'], maxLength: 2000, pattern: '^https?://' }
+        occasionId: { type: [string, 'null'], format: uuid }
+        tagIds: { type: array, uniqueItems: true, items: { type: string, format: uuid }, default: [] }
+        givenDate: { type: [string, 'null'], format: date, description: 'Gesetzt = direkt vergangenes Geschenk (E2.1), höchstens heute.' }
+        reaction: { type: [integer, 'null'], minimum: 1, maximum: 5 }
+    GiftUpdate:
+      type: object
+      description: Welche Werte erlaubt sind, hängt vom Status ab (siehe `PUT /gifts/{giftId}`).
+      required: [title, description, url, occasionId, tagIds, givenDate, reaction]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, 'null'], maxLength: 2000 }
+        url: { type: [string, 'null'], maxLength: 2000, pattern: '^https?://' }
+        occasionId: { type: [string, 'null'], format: uuid }
+        tagIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+        givenDate: { type: [string, 'null'], format: date }
+        reaction: { type: [integer, 'null'], minimum: 1, maximum: 5 }
+    Gift:
+      type: object
+      required: [id, personId, status, title, description, url, imageUrl, occasionId, occasionName,
+                 plannedDate, givenDate, reaction, tagIds, tasks, createdAt]
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        personId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/GiftStatus' }
+        title: { type: string }
+        description: { type: [string, 'null'] }
+        url: { type: [string, 'null'] }
+        imageUrl: { type: [string, 'null'], readOnly: true }
+        occasionId: { type: [string, 'null'], format: uuid, description: 'Bei IDEA „geplant für“, bei IN_PROGRESS/READY Pflicht.' }
+        occasionName: { type: [string, 'null'], readOnly: true, description: 'Bleibt bei GIVEN auch nach Löschen des Anlasses.' }
+        plannedDate: { type: [string, 'null'], format: date, readOnly: true, description: 'Nächstes Vorkommen des Anlasses für diese Person; nie gespeichert.' }
+        givenDate: { type: [string, 'null'], format: date }
+        reaction: { type: [integer, 'null'], minimum: 1, maximum: 5 }
+        tagIds: { type: array, items: { type: string, format: uuid } }
+        tasks: { type: array, readOnly: true, items: { $ref: '#/components/schemas/Task' } }
+        createdAt: { type: string, format: date-time, readOnly: true }
+    ConvertRequest:
+      type: object
+      required: [occasionId]
+      properties:
+        occasionId: { type: string, format: uuid }
+    GiveRequest:
+      type: object
+      required: [givenDate]
+      properties:
+        givenDate: { type: string, format: date, description: 'Höchstens heute.' }
+        reaction: { type: [integer, 'null'], minimum: 1, maximum: 5 }
+        occasionId: { type: [string, 'null'], format: uuid, description: 'Nur beim Verschenken einer Idee ausgewertet.' }
+
+    GiftList:
+      type: object
+      required: [persons]
+      properties:
+        persons:
+          type: array
+          items:
+            type: object
+            required: [name, relation, birthday, ideas, gifts, given]
+            properties:
+              name: { type: string }
+              relation: { type: string }
+              birthday:
+                oneOf: [ { $ref: '#/components/schemas/Birthday' }, { type: 'null' } ]
+              ideas: { type: array, items: { $ref: '#/components/schemas/Gift' } }
+              gifts: { type: array, items: { $ref: '#/components/schemas/Gift' } }
+              given: { type: array, items: { $ref: '#/components/schemas/Gift' } }
+
+    Suggestion:
+      type: object
+      required: [key, title, reason]
+      properties:
+        key: { type: string, description: 'Stabiler Schlüssel aus der festen Ideenliste (ENT-05).', examples: ['kochen-gewuerzset'] }
+        title: { type: string }
+        reason: { type: [string, 'null'], description: 'Begründung (E12.8, SHOULD), z. B. „weil: Kochbuch Levante“.' }
+    Tag:
+      type: object
+      required: [id, name, group]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        group: { type: [string, 'null'], examples: ['kosten', 'interesse'] }
+
+    NotificationType: { type: string, enum: [BIRTHDAY, CHRISTMAS_WEEKLY] }
+    BestState:
+      type: string
+      enum: [NONE, IDEA, IN_PROGRESS, READY, GIVEN]
+      description: |
+        Weitester Stand einer Person für **dieses Vorkommen** des Anlasses, in der Reihenfolge
+        NONE < IDEA < IN_PROGRESS < READY < GIVEN. Gezählt werden: Ideen ohne „geplant für“ oder für diesen Anlass,
+        Geschenke für diesen Anlass und vergangene Geschenke für diesen Anlass mit `givenDate` nach dem vorherigen
+        Vorkommen (bei Geburtstag: nach dem letzten Geburtstag). Ideen für andere Anlässe zählen nicht.
+    Notification:
+      type: object
+      required: [id, type, issuedOn, occasionDate, occasionName, read, entries]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        issuedOn: { type: string, format: date, description: 'Erzeugungstag; bei CHRISTMAS_WEEKLY Teil der Eindeutigkeit.' }
+        occasionDate: { type: string, format: date }
+        occasionName: { type: string }
+        read: { type: boolean }
+        entries:
+          type: array
+          description: 'Je zugewiesener Person (bei Geburtstag genau eine), auch ohne Eintrag (bestState NONE).'
+          items:
+            type: object
+            required: [personId, personName, bestState, gifts]
+            properties:
+              personId: { type: string, format: uuid }
+              personName: { type: string }
+              bestState: { $ref: '#/components/schemas/BestState' }
+              gifts:
+                type: array
+                description: |
+                  **Alle** Ideen der Person (E6.2, auch für andere Anlässe geplante; erkennbar an `occasionName`),
+                  dazu Geschenke (`IN_PROGRESS`/`READY`) für diesen Anlass und vergangene Geschenke für dieses Vorkommen
+                  (Regel wie bei `BestState`).
+                items:
+                  type: object
+                  required: [id, title, status, occasionName]
+                  properties:
+                    id: { type: string, format: uuid }
+                    title: { type: string }
+                    status: { $ref: '#/components/schemas/GiftStatus' }
+                    occasionName: { type: [string, 'null'], description: '„Geplant für“ bzw. Anlass des Eintrags; null = ohne Planung.' }
+
+    ShareCreate:
+      type: object
+      required: [personIds]
+      properties:
+        personIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+    Share:
+      type: object
+      required: [path, createdAt]
+      properties:
+        path:
+          type: string
+          description: Öffentliche Seiten-Route der SPA (keine API-Adresse), lädt ohne Anmeldung.
+          examples: ['/geteilt/q3Zk8vT1nY0bR5wL2mXcAg']
+        createdAt: { type: string, format: date-time }
+    PublicShare:
+      type: object
+      required: [persons]
+      description: Nur Snapshot-Felder nach QZ-10 (Titel, Link, Bild, Anlass); keine Namen, Beschreibungen, Aufgaben, Reaktionen, Kontoname, Datum (E10.2).
+      properties:
+        persons:
+          type: array
+          items:
+            type: object
+            required: [label, items]
+            properties:
+              label: { type: string, examples: ['Person 1'] }
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [title, url, imageUrl, occasionName]
+                  properties:
+                    title: { type: string }
+                    url: { type: [string, 'null'] }
+                    imageUrl: { type: [string, 'null'] }
+                    occasionName: { type: [string, 'null'] }
