@@ -2,7 +2,7 @@
 
 *Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic); geprüft und verantwortet durch Backend.*
 
-**Version 1.0** (Stand 03.11.2026, eingefroren mit dem ersten Commit) · 70 Anforderungen (28 MUST, 10 SHOULD, 20 COULD, 12 WON'T) · 17 Qualitätsziele · 10 Entwurfsentscheidungen · 12 Punkte Bedienkonzept
+**Version 1.1** (Stand 12.11.2026; Version 1.0 eingefroren am 03.11.2026, Änderungen siehe unten) · 70 Anforderungen (28 MUST, 10 SHOULD, 20 COULD, 12 WON'T) · 17 Qualitätsziele · 10 Entwurfsentscheidungen · 12 Punkte Bedienkonzept
 
 | Dokument | Inhalt |
 | --- | --- |
@@ -28,4 +28,5 @@ COULD und WON'T sind keine Wertung, sondern heißen nur: nicht verlangt.
 | 01.11.2026 | Katalog vom 27.10.2026 aus HTML nach Markdown übertragen, inhaltlich unverändert. |
 | 03.11.2026 | Beschlüsse des Teammeetings vom 02.11.2026 und Antworten des Professors eingearbeitet: Zugang nur per Login mit Testkonten (ENT-08, R.3, R.4, BK-11, neu W.12), R.8 ohne Registrierung, R.10 neu „Testdaten zurücksetzen“ (SHOULD), Impressum (Teil D), ENT-09 bestätigt; E1.1 Beziehung als Pflichtfeld (Antrag Frontend); Qualitätsziele QZ-07, QZ-09, QZ-12, QZ-13, QZ-14 und QZ-17 angepasst; Regel für den 29.02. (Teil D); offene Fragen an den Tutor entfernt. |
 | 12.11.2026 | Beschluss Teammeeting: R.4 Testkonten – je Teammitglied eines und eines für den Tutor. |
+| 12.11.2026 | Beschluss Teammeeting: QZ-09 Passwort-Hash Argon2id statt „bcrypt/Argon2“ (bcrypt verarbeitet nur die ersten 72 Bytes). Version 1.1. |
 
