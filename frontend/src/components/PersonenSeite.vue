@@ -14,6 +14,28 @@ const geburtsjahr = ref('')
 
 const manuelleAltersgruppe = ref('')
 
+const geburtstagAktiv = ref(true)
+const weihnachtenAktiv = ref(true)
+
+const eigeneAnlaesse = ref(
+  JSON.parse(localStorage.getItem('geschenke-manager-anlaesse') || '[]')
+)
+
+const ausgewaehlteAnlassIds = ref([])
+
+
+const geburtstagAusnahmen = ref(
+  JSON.parse(
+    localStorage.getItem('geschenke-manager-geburtstag-ausnahmen') || '[]'
+  )
+)
+
+const weihnachtenAusnahmen = ref(
+  JSON.parse(
+    localStorage.getItem('geschenke-manager-weihnachten-ausnahmen') || '[]'
+  )
+)
+
 
 
 
@@ -141,12 +163,21 @@ person.manuelleAltersgruppe = geburtsjahr.value
   ? ''
   : manuelleAltersgruppe.value
 
+anlassZuordnungenSpeichern(person.id)
+
+
     }
   } else {
     
 
+
+
+
+const neuePersonId = crypto.randomUUID()
+
 personen.value.push({
-  id: crypto.randomUUID(),
+  id: neuePersonId,
+
   name: name.value.trim(),
   beziehung: beziehung.value.trim(),
   notiz: notiz.value.trim(),
@@ -157,6 +188,9 @@ personen.value.push({
   : manuelleAltersgruppe.value
 
 })
+
+anlassZuordnungenSpeichern(neuePersonId)
+
 
 
   }
@@ -172,6 +206,76 @@ manuelleAltersgruppe.value = ''
 bearbeitetePersonId.value = null
 formularSichtbar.value = false
 
+geburtstagAktiv.value = true
+weihnachtenAktiv.value = true
+
+
+ausgewaehlteAnlassIds.value = []
+
+
+}
+function anlassZuordnungenSpeichern(personId) {
+  const geburtstagAusgeschlossen =
+    !geburtstag.value || !geburtstagAktiv.value
+
+  const geburtstagIds = new Set(
+    JSON.parse(
+      localStorage.getItem('geschenke-manager-geburtstag-ausnahmen') || '[]'
+    )
+  )
+
+  const weihnachtenIds = new Set(
+    JSON.parse(
+      localStorage.getItem('geschenke-manager-weihnachten-ausnahmen') || '[]'
+    )
+  )
+
+  if (geburtstagAusgeschlossen) {
+    geburtstagIds.add(personId)
+  } else {
+    geburtstagIds.delete(personId)
+  }
+
+  if (weihnachtenAktiv.value) {
+    weihnachtenIds.delete(personId)
+  } else {
+    weihnachtenIds.add(personId)
+  }
+
+  geburtstagAusnahmen.value = [...geburtstagIds]
+  weihnachtenAusnahmen.value = [...weihnachtenIds]
+
+  localStorage.setItem(
+    'geschenke-manager-geburtstag-ausnahmen',
+    JSON.stringify(geburtstagAusnahmen.value)
+  )
+
+  localStorage.setItem(
+    'geschenke-manager-weihnachten-ausnahmen',
+    JSON.stringify(weihnachtenAusnahmen.value)
+  )
+
+
+  const gespeicherteAnlaesse = JSON.parse(
+    localStorage.getItem('geschenke-manager-anlaesse') || '[]'
+  )
+
+  gespeicherteAnlaesse.forEach(anlass => {
+    const personenIds = new Set(anlass.personenIds || [])
+
+    if (ausgewaehlteAnlassIds.value.includes(anlass.id)) {
+      personenIds.add(personId)
+    } else {
+      personenIds.delete(personId)
+    }
+
+    anlass.personenIds = [...personenIds]
+  })
+
+  localStorage.setItem(
+    'geschenke-manager-anlaesse',
+    JSON.stringify(gespeicherteAnlaesse)
+  )
 
 }
 
@@ -188,7 +292,41 @@ function personLoeschen(id) {
   personen.value = personen.value.filter(
     person => person.id !== id
   )
+
+  const gespeicherteAnlaesse = JSON.parse(
+    localStorage.getItem('geschenke-manager-anlaesse') || '[]'
+  )
+
+  gespeicherteAnlaesse.forEach(anlass => {
+    anlass.personenIds = (anlass.personenIds || []).filter(
+      personId => personId !== id
+    )
+  })
+
+  localStorage.setItem(
+    'geschenke-manager-anlaesse',
+    JSON.stringify(gespeicherteAnlaesse)
+  )
+
+  geburtstagAusnahmen.value = geburtstagAusnahmen.value.filter(
+    personId => personId !== id
+  )
+
+  weihnachtenAusnahmen.value = weihnachtenAusnahmen.value.filter(
+    personId => personId !== id
+  )
+
+  localStorage.setItem(
+    'geschenke-manager-geburtstag-ausnahmen',
+    JSON.stringify(geburtstagAusnahmen.value)
+  )
+
+  localStorage.setItem(
+    'geschenke-manager-weihnachten-ausnahmen',
+    JSON.stringify(weihnachtenAusnahmen.value)
+  )
 }
+
 
 function personBearbeiten(person) {
   bearbeitetePersonId.value = person.id
@@ -201,6 +339,18 @@ geburtstag.value = person.geburtstag || ''
 geburtsjahr.value = person.geburtsjahr || ''
 manuelleAltersgruppe.value = person.manuelleAltersgruppe || ''
 
+geburtstagAktiv.value = !geburtstagAusnahmen.value.includes(person.id)
+weihnachtenAktiv.value = !weihnachtenAusnahmen.value.includes(person.id)
+
+
+
+  const gespeicherteAnlaesse = JSON.parse(
+    localStorage.getItem('geschenke-manager-anlaesse') || '[]'
+  )
+
+  ausgewaehlteAnlassIds.value = gespeicherteAnlaesse
+    .filter(anlass => (anlass.personenIds || []).includes(person.id))
+    .map(anlass => anlass.id)
 
   formularSichtbar.value = true
 }
@@ -216,6 +366,13 @@ function formularSchliessen() {
 geburtstag.value = ''
 geburtsjahr.value = ''
 manuelleAltersgruppe.value = ''
+
+geburtstagAktiv.value = true
+weihnachtenAktiv.value = true
+
+ausgewaehlteAnlassIds.value = []
+
+
 
 }
 
@@ -304,6 +461,49 @@ function formularOeffnen() {
   rows="3"
   placeholder="Zum Beispiel Hobbys, Wünsche oder Vorlieben"
 ></textarea>
+
+<h3>Geschenkanlässe</h3>
+
+<label class="anlass-checkbox">
+  
+<input
+  type="checkbox"
+  :checked="geburtstag ? geburtstagAktiv : false"
+  :disabled="!geburtstag"
+  @change="geburtstagAktiv = $event.target.checked"
+/>
+
+  🎂 Geburtstag
+</label>
+
+<label class="anlass-checkbox">
+  <input
+    type="checkbox"
+    v-model="weihnachtenAktiv"
+  />
+  🎄 Weihnachten
+</label>
+
+<label
+  v-for="anlass in eigeneAnlaesse"
+  :key="anlass.id"
+  class="anlass-checkbox"
+>
+  
+<input
+  type="checkbox"
+  :value="anlass.id"
+  v-model="ausgewaehlteAnlassIds"
+/>
+
+  🎉 {{ anlass.name }}
+</label>
+
+
+
+<p v-if="!geburtstag" class="anlass-hinweis">
+  Um Geburtstagsgeschenke zu planen, muss ein Geburtstag hinterlegt sein.
+</p>
 
   
 <button type="button" @click="personSpeichern">
@@ -475,6 +675,25 @@ function formularOeffnen() {
 
 .karten-aktionen button:hover {
   background-color: #f1f5f9;
+}
+
+.personen-formular .anlass-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+.personen-formular .anlass-checkbox input {
+  width: auto;
+  margin: 0;
+}
+
+.anlass-hinweis {
+  font-size: 13px;
+  color: #64748b;
+  margin: 0;
 }
 
 

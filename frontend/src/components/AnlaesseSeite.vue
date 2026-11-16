@@ -1,0 +1,712 @@
+
+<script setup>
+
+
+
+import { ref, watch, onMounted, computed } from 'vue'
+
+
+
+
+const formularSichtbar = ref(false)
+
+const name = ref('')
+const datum = ref('')
+const wiederholung = ref('jaehrlich')
+
+const bearbeiteterAnlassId = ref(null)
+
+
+
+const anlasse = ref(
+  JSON.parse(localStorage.getItem('geschenke-manager-anlaesse') || '[]')
+)
+
+const personen = ref([])
+
+const weihnachtenPersonenSichtbar = ref(false)
+
+function naechstesDatum(tag, monat) {
+  const heute = new Date()
+  heute.setHours(0, 0, 0, 0)
+
+  let jahr = heute.getFullYear()
+  let datum = new Date(jahr, monat - 1, tag)
+
+  if (datum < heute) {
+    jahr++
+    datum = new Date(jahr, monat - 1, tag)
+  }
+
+  return datum
+}
+
+const sortierteGeburtstage = computed(() => {
+  return personen.value
+    .filter(person =>
+      person.geburtstag && istGeburtstagZugeordnet(person.id)
+    )
+    .sort((a, b) => {
+      const [tagA, monatA] = a.geburtstag.split('.').map(Number)
+      const [tagB, monatB] = b.geburtstag.split('.').map(Number)
+
+      return naechstesDatum(tagA, monatA) -
+             naechstesDatum(tagB, monatB)
+    })
+})
+
+const festeAnlaesseSortiert = computed(() => {
+  const eintraege = sortierteGeburtstage.value.map(person => {
+    const [tag, monat] = person.geburtstag.split('.').map(Number)
+
+    return {
+      id: `geburtstag-${person.id}`,
+      typ: 'geburtstag',
+      person,
+      datum: naechstesDatum(tag, monat)
+    }
+  })
+
+  eintraege.push({
+    id: 'weihnachten',
+    typ: 'weihnachten',
+    datum: naechstesDatum(24, 12)
+  })
+
+  return eintraege.sort((a, b) => a.datum - b.datum)
+})
+
+const sortierteEigeneAnlaesse = computed(() => {
+  const heute = new Date()
+  heute.setHours(0, 0, 0, 0)
+
+  function sortierDatum(anlass) {
+    const [jahr, monat, tag] = anlass.datum.split('-').map(Number)
+
+    if (anlass.wiederholung === 'jaehrlich') {
+      return naechstesDatum(tag, monat)
+    }
+
+    return new Date(jahr, monat - 1, tag)
+  }
+
+  return [...anlasse.value].sort((a, b) => {
+    const datumA = sortierDatum(a)
+    const datumB = sortierDatum(b)
+
+    const aVergangen = datumA < heute
+    const bVergangen = datumB < heute
+
+    if (aVergangen !== bVergangen) {
+      return aVergangen ? 1 : -1
+    }
+
+    return datumA - datumB
+  })
+})
+
+
+const kalenderEintraege = computed(() => {
+  const eintraege = []
+
+  personen.value.forEach(person => {
+    if (!person.geburtstag || !istGeburtstagZugeordnet(person.id)) {
+      return
+    }
+
+    const [tag, monat] = person.geburtstag.split('.').map(Number)
+
+    const heute = new Date()
+    const jahr = heute.getFullYear()
+
+    const naechsterGeburtstag = new Date(jahr, monat - 1, tag)
+
+    if (naechsterGeburtstag < new Date(
+      jahr, heute.getMonth(), heute.getDate()
+    )) {
+      naechsterGeburtstag.setFullYear(jahr + 1)
+    }
+
+    eintraege.push({
+      id: `geburtstag-${person.id}`,
+      titel: `🎂 Geburtstag von ${person.name}`,
+      datum: naechsterGeburtstag,
+      personen: [person.name]
+    })
+  })
+
+  const heute = new Date()
+  const jahr = heute.getFullYear()
+
+  const naechstesWeihnachten = new Date(jahr, 11, 24)
+
+  if (naechstesWeihnachten < new Date(
+    jahr, heute.getMonth(), heute.getDate()
+  )) {
+    naechstesWeihnachten.setFullYear(jahr + 1)
+  }
+
+  if (weihnachtenPersonen.value.length > 0) {
+    eintraege.push({
+      id: 'weihnachten',
+      titel: '🎄 Weihnachten',
+      datum: naechstesWeihnachten,
+      personen: weihnachtenPersonen.value.map(person => person.name)
+    })
+  }
+
+  anlasse.value.forEach(anlass => {
+    const [jahr, monat, tag] = anlass.datum.split('-').map(Number)
+
+    const anlassDatum = new Date(jahr, monat - 1, tag)
+    const heute = new Date()
+    heute.setHours(0, 0, 0, 0)
+
+    if (anlass.wiederholung === 'jaehrlich') {
+      anlassDatum.setFullYear(heute.getFullYear())
+
+      if (anlassDatum < heute) {
+        anlassDatum.setFullYear(heute.getFullYear() + 1)
+      }
+    } else if (anlassDatum < heute) {
+      return
+    }
+
+    const zugeordnetePersonen = personen.value.filter(person =>
+      (anlass.personenIds || []).includes(person.id)
+    )
+
+    eintraege.push({
+      id: `anlass-${anlass.id}`,
+      titel: `🎉 ${anlass.name}`,
+      datum: anlassDatum,
+      personen: zugeordnetePersonen.map(person => person.name)
+    })
+  })
+
+  
+return eintraege.sort((a, b) => a.datum - b.datum)
+
+})
+
+
+const geburtstagAusnahmen = ref(
+  JSON.parse(
+    localStorage.getItem('geschenke-manager-geburtstag-ausnahmen') || '[]'
+  )
+)
+
+function istGeburtstagZugeordnet(personId) {
+  return !geburtstagAusnahmen.value.includes(personId)
+}
+
+function geburtstagZuordnungAendern(personId) {
+  if (istGeburtstagZugeordnet(personId)) {
+    geburtstagAusnahmen.value.push(personId)
+  } else {
+    geburtstagAusnahmen.value = geburtstagAusnahmen.value.filter(
+      id => id !== personId
+    )
+  }
+}
+
+watch(
+  geburtstagAusnahmen,
+  (neueAusnahmen) => {
+    localStorage.setItem(
+      'geschenke-manager-geburtstag-ausnahmen',
+      JSON.stringify(neueAusnahmen)
+    )
+  },
+  { deep: true }
+)
+
+const weihnachtenAusnahmen = ref(
+  JSON.parse(
+    localStorage.getItem('geschenke-manager-weihnachten-ausnahmen') || '[]'
+  )
+)
+
+const weihnachtenPersonen = computed(() => {
+  return personen.value.filter(person =>
+    istWeihnachtenZugeordnet(person.id)
+  )
+})
+
+function istWeihnachtenZugeordnet(personId) {
+  return !weihnachtenAusnahmen.value.includes(personId)
+}
+
+function weihnachtenZuordnungAendern(personId, zugeordnet) {
+  if (zugeordnet) {
+    weihnachtenAusnahmen.value = weihnachtenAusnahmen.value.filter(
+      id => id !== personId
+    )
+  } else {
+    if (!weihnachtenAusnahmen.value.includes(personId)) {
+      weihnachtenAusnahmen.value.push(personId)
+    }
+  }
+}
+
+watch(
+  weihnachtenAusnahmen,
+  (neueAusnahmen) => {
+    localStorage.setItem(
+      'geschenke-manager-weihnachten-ausnahmen',
+      JSON.stringify(neueAusnahmen)
+    )
+  },
+  { deep: true }
+)
+
+
+onMounted(() => {
+  personen.value = JSON.parse(
+    localStorage.getItem('geschenke-manager-personen') || '[]'
+  )
+})
+
+
+watch(
+  anlasse,
+  (neueAnlaesse) => {
+    localStorage.setItem(
+      'geschenke-manager-anlaesse',
+      JSON.stringify(neueAnlaesse)
+    )
+  },
+  { deep: true }
+)
+
+
+
+
+function anlassSpeichern() {
+  if (!name.value.trim() || !datum.value) {
+    alert('Bitte gib einen Namen und ein Datum ein.')
+    return
+  }
+
+  if (bearbeiteterAnlassId.value !== null) {
+    const anlass = anlasse.value.find(
+      anlass => anlass.id === bearbeiteterAnlassId.value
+    )
+
+    if (anlass) {
+      anlass.name = name.value.trim()
+      anlass.datum = datum.value
+      anlass.wiederholung = wiederholung.value
+    }
+ 
+} else {
+  anlasse.value.push({
+    id: crypto.randomUUID(),
+    name: name.value.trim(),
+    datum: datum.value,
+    wiederholung: wiederholung.value,
+    personenIds: []
+  })
+}
+
+
+  name.value = ''
+  datum.value = ''
+  wiederholung.value = 'jaehrlich'
+  bearbeiteterAnlassId.value = null
+  formularSichtbar.value = false
+}
+
+
+function personVonAnlassEntfernen(anlassId, personId) {
+  const anlass = anlasse.value.find(
+    anlass => anlass.id === anlassId
+  )
+
+  if (!anlass) return
+
+  anlass.personenIds = (anlass.personenIds || []).filter(
+    id => id !== personId
+  )
+}
+
+
+function anlassBearbeiten(anlass) {
+  bearbeiteterAnlassId.value = anlass.id
+
+  name.value = anlass.name
+  datum.value = anlass.datum
+  wiederholung.value = anlass.wiederholung
+
+  formularSichtbar.value = true
+}
+
+
+
+function anlassLoeschen(id) {
+  const anlass = anlasse.value.find(
+    anlass => anlass.id === id
+  )
+
+  if (!anlass) {
+    return
+  }
+
+  const zugeordnetePersonen = personen.value.filter(
+    person => (anlass.personenIds || []).includes(person.id)
+  )
+
+  const personenText = zugeordnetePersonen.length > 0
+    ? `Folgende Personen sind zugeordnet: ${zugeordnetePersonen.map(person => person.name).join(', ')}.`
+    : 'Diesem Anlass sind keine Personen zugeordnet.'
+
+  const bestaetigt = confirm(
+    `Möchtest du den Anlass "${anlass.name}" wirklich löschen?
+
+${personenText}
+
+Die Zuordnungen werden ebenfalls entfernt.`
+  )
+
+  if (!bestaetigt) {
+    return
+  }
+
+  anlasse.value = anlasse.value.filter(
+    anlass => anlass.id !== id
+  )
+}
+
+
+
+
+function formularSchliessen() {
+  formularSichtbar.value = false
+  bearbeiteterAnlassId.value = null
+
+  name.value = ''
+  datum.value = ''
+  wiederholung.value = 'jaehrlich'
+}
+
+function formularOeffnen() {
+  if (formularSichtbar.value) {
+    formularSchliessen()
+  } else {
+    formularSchliessen()
+    formularSichtbar.value = true
+  }
+}
+
+
+</script>
+
+<template>
+  <section>
+    <h1>Anlässe</h1>
+
+    <p>
+      Hier verwaltest du Geburtstage, Weihnachten
+      und deine eigenen Anlässe.
+    </p>
+
+    <h2>Feste Anlässe</h2>
+
+
+<template v-for="eintrag in festeAnlaesseSortiert" :key="eintrag.id">
+
+
+<div v-if="eintrag.typ === 'weihnachten'" class="anlass-karte">
+
+  <h3>🎄 Weihnachten</h3>
+  <p>24. Dezember · Jährlich</p>
+
+<p class="zugeordnete-personen">
+  <strong>Personen:</strong>
+  {{
+    weihnachtenPersonen.length > 0
+      ? weihnachtenPersonen.map(person => person.name).join(', ')
+      : 'Keine Personen zugeordnet'
+  }}
+</p>
+
+
+  <button
+    type="button"
+    @click="weihnachtenPersonenSichtbar = !weihnachtenPersonenSichtbar"
+  >
+    {{ weihnachtenPersonenSichtbar ? 'Schließen' : 'Personen verwalten' }}
+  </button>
+
+  <div v-if="weihnachtenPersonenSichtbar">
+    <h4>Personen für Weihnachten</h4>
+
+    <p v-if="personen.length === 0">
+      Du hast noch keine Personen angelegt.
+    </p>
+
+    <label
+      v-for="person in personen"
+      :key="person.id"
+      class="weihnachten-person"
+    >
+      
+<input
+  type="checkbox"
+  :checked="istWeihnachtenZugeordnet(person.id)"
+  @change="weihnachtenZuordnungAendern(person.id, $event.target.checked)"
+/>
+
+      {{ person.name }}
+    </label>
+  </div>
+</div>
+
+
+
+
+<div
+  v-else-if="eintrag.typ === 'geburtstag'"
+  class="anlass-karte"
+>
+  <h3>🎂 Geburtstag von {{ eintrag.person.name }}</h3>
+  <p>{{ eintrag.person.geburtstag }} · Jährlich</p>
+
+  <button
+    type="button"
+    @click="geburtstagZuordnungAendern(eintrag.person.id)"
+  >
+    {{
+      istGeburtstagZugeordnet(eintrag.person.id)
+        ? 'Geburtstag deaktivieren'
+        : 'Geburtstag aktivieren'
+    }}
+  </button>
+</div>
+
+</template>
+
+
+
+
+    <h2>Eigene Anlässe</h2>
+
+
+<button
+  class="hinzufuegen-button"
+  @click="formularOeffnen"
+>
+
+  {{ formularSichtbar ? 'Abbrechen' : '+ Anlass hinzufügen' }}
+</button>
+
+<div v-if="formularSichtbar" class="anlass-formular">
+  <label for="anlass-name">Name</label>
+  <input
+    id="anlass-name"
+    type="text"
+    v-model="name"
+    placeholder="Zum Beispiel Hochzeitstag"
+  />
+
+  <label for="anlass-datum">Datum</label>
+  <input
+    id="anlass-datum"
+    type="date"
+    v-model="datum"
+  />
+
+  <label for="wiederholung">Wiederholung</label>
+  <select id="wiederholung" v-model="wiederholung">
+    <option value="jaehrlich">Jährlich</option>
+    <option value="einmalig">Einmalig</option>
+  </select>
+
+  
+<button type="button" @click="anlassSpeichern">
+  {{ bearbeiteterAnlassId !== null ? 'Änderungen speichern' : 'Anlass speichern' }}
+</button>
+
+</div>
+
+<div class="anlaesse-liste">
+  <p v-if="anlasse.length === 0">
+    Du hast noch keine eigenen Anlässe angelegt.
+  </p>
+
+  <div v-else class="anlaesse-grid">
+    <article
+     
+v-for="anlass in sortierteEigeneAnlaesse"
+
+      :key="anlass.id"
+      class="anlass-karte"
+    >
+      <h3>🎉 {{ anlass.name }}</h3>
+
+<p>
+  {{ anlass.datum.split('-').reverse().join('.') }}
+  ·
+  {{ anlass.wiederholung === 'jaehrlich' ? 'Jährlich' : 'Einmalig' }}
+</p>
+
+      
+
+<p
+  v-if="!(anlass.personenIds || []).length"
+  class="zugeordnete-personen"
+>
+  Keine Personen zugeordnet
+</p>
+
+
+<div
+  v-for="person in personen.filter(p =>
+    (anlass.personenIds || []).includes(p.id)
+  )"
+  :key="person.id"
+  class="anlass-person"
+>
+  <span>{{ person.name }}</span>
+
+  <button
+    type="button"
+    @click="personVonAnlassEntfernen(anlass.id, person.id)"
+  >
+    Deaktivieren
+  </button>
+</div>
+
+
+<button
+  type="button"
+  @click="anlassBearbeiten(anlass)"
+>
+  Bearbeiten
+</button>
+
+<button
+  type="button"
+  @click="anlassLoeschen(anlass.id)"
+>
+  Löschen
+</button>
+
+    </article>
+  </div>
+</div>
+
+
+
+
+  </section>
+</template>
+
+<style scoped>
+
+.anlass-karte {
+  background-color: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 20px;
+  margin-top: 16px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.anlass-karte h3 {
+  margin: 0 0 8px;
+}
+
+.anlass-karte p {
+  color: #64748b;
+  margin: 0;
+}
+
+.hinzufuegen-button {
+  background-color: #253047;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 12px 20px;
+  cursor: pointer;
+  margin-top: 12px;
+}
+
+.anlass-formular {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 400px;
+  margin-top: 24px;
+}
+
+.anlass-formular input,
+.anlass-formular select {
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.anlaesse-liste {
+  margin-top: 24px;
+}
+
+.anlaesse-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.anlaesse-grid .anlass-karte {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+
+.weihnachten-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  cursor: pointer;
+}
+
+.anlass-karte .zugeordnete-personen {
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.anlass-karte .geburtstag-status {
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.anlass-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.anlass-person span {
+  font-weight: 500;
+}
+
+.anlass-person button {
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  cursor: pointer;
+}
+
+.anlass-person button:hover {
+  background-color: #e2e8f0;
+}
+
+
+</style>

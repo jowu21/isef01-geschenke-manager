@@ -4,6 +4,8 @@ import { ref } from 'vue'
 
 import PersonenSeite from './components/PersonenSeite.vue'
 
+import AnlaesseSeite from './components/AnlaesseSeite.vue'
+
 
 const aktuelleSeite = ref('Personen')
 
@@ -41,14 +43,18 @@ const seiten = [
 
     
 
+
 <main class="content">
   <PersonenSeite v-if="aktuelleSeite === 'Personen'" />
+
+  <AnlaesseSeite v-else-if="aktuelleSeite === 'Anlässe'" />
 
   <template v-else>
     <h1>{{ aktuelleSeite }}</h1>
     <p>Hier entsteht die Seite für {{ aktuelleSeite }}.</p>
   </template>
 </main>
+
 
 
   </div>
