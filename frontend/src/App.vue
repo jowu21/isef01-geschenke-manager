@@ -6,6 +6,10 @@ import PersonenSeite from './components/PersonenSeite.vue'
 
 import AnlaesseSeite from './components/AnlaesseSeite.vue'
 
+import GeschenkideenSeite from './components/GeschenkideenSeite.vue'
+
+import GeschenkeSeite from './components/GeschenkeSeite.vue'
+
 
 const aktuelleSeite = ref('Personen')
 
@@ -48,6 +52,10 @@ const seiten = [
   <PersonenSeite v-if="aktuelleSeite === 'Personen'" />
 
   <AnlaesseSeite v-else-if="aktuelleSeite === 'Anlässe'" />
+
+  <GeschenkideenSeite v-else-if="aktuelleSeite === 'Geschenkideen'" />
+
+<GeschenkeSeite v-else-if="aktuelleSeite === 'Geschenke'" />
 
   <template v-else>
     <h1>{{ aktuelleSeite }}</h1>

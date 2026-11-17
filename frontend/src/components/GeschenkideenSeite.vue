@@ -1,0 +1,763 @@
+
+<script setup>
+
+
+
+
+
+import { ref, onMounted, computed, watch, nextTick } from 'vue'
+
+
+
+
+const titel = ref('')
+
+const beschreibung = ref('')
+
+const link = ref('')
+
+const bild = ref('')
+
+function bildEntfernen() {
+  bild.value = ''
+
+  const dateiEingabe = document.getElementById('bild')
+
+  if (dateiEingabe) {
+    dateiEingabe.value = ''
+  }
+}
+
+function bildAuswaehlen(event) {
+  const datei = event.target.files?.[0]
+
+  if (!datei) return
+
+  if (!datei.type.startsWith('image/')) {
+    alert('Bitte wähle eine Bilddatei aus.')
+    event.target.value = ''
+    return
+  }
+
+  if (datei.size > 1024 * 1024) {
+    alert('Das Bild darf maximal 1 MB groß sein.')
+    event.target.value = ''
+    return
+  }
+
+  const reader = new FileReader()
+
+  reader.onload = () => {
+    bild.value = reader.result
+  }
+
+  reader.readAsDataURL(datei)
+}
+
+const neueAufgabe = ref('')
+
+const aufgaben = ref([])
+
+function aufgabeHinzufuegen() {
+  if (!neueAufgabe.value.trim()) return
+
+  const aufgabe = {
+    id: Date.now(),
+    text: neueAufgabe.value.trim(),
+    erledigt: false
+  }
+
+  aufgaben.value.push(aufgabe)
+
+  neueAufgabe.value = ''
+}
+
+function aufgabeLoeschen(id) {
+  aufgaben.value = aufgaben.value.filter(
+    aufgabe => aufgabe.id !== id
+  )
+}
+
+
+const personen = ref([])
+
+const anlaesse = ref([])
+
+const ausgewaehlterAnlass = ref('')
+const ausgewaehltePersonId = ref('')
+
+const weihnachtenVerfuegbar = computed(() => {
+  if (!ausgewaehltePersonId.value) return false
+
+  const ausnahmen = JSON.parse(
+    localStorage.getItem('geschenke-manager-weihnachten-ausnahmen') || '[]'
+  )
+
+  return !ausnahmen.includes(ausgewaehltePersonId.value)
+})
+
+const geburtstagVerfuegbar = computed(() => {
+  if (!ausgewaehltePersonId.value) return false
+
+  const person = personen.value.find(
+    person => person.id === ausgewaehltePersonId.value
+  )
+
+  if (!person?.geburtstag) return false
+
+  const ausnahmen = JSON.parse(
+    localStorage.getItem('geschenke-manager-geburtstag-ausnahmen') || '[]'
+  )
+
+  return !ausnahmen.includes(ausgewaehltePersonId.value)
+})
+
+const verfuegbareEigeneAnlaesse = computed(() => {
+  if (!ausgewaehltePersonId.value) return []
+
+  return anlaesse.value.filter(anlass =>
+    anlass.personenIds?.includes(ausgewaehltePersonId.value)
+  )
+})
+
+watch(ausgewaehltePersonId, () => {
+  ausgewaehlterAnlass.value = ''
+})
+
+
+const geschenkideen = ref([])
+
+
+const sichtbareGeschenkideen = computed(() => {
+  return geschenkideen.value
+})
+
+
+const geschenke = ref([])
+
+const bearbeiteteIdeeId = ref(null)
+
+const formularSichtbar = ref(false)
+
+function anlassNameErmitteln(anlassId) {
+  if (!anlassId) return 'Kein Anlass'
+
+  if (anlassId === 'weihnachten') return '🎄 Weihnachten'
+  if (anlassId === 'geburtstag') return '🎂 Geburtstag'
+
+  const anlass = anlaesse.value.find(
+    anlass => anlass.id === anlassId
+  )
+
+  return anlass?.name || 'Unbekannter Anlass'
+}
+
+function aufgabenStatusErmitteln(idee) {
+  if (!idee.aufgaben?.length) return 'Keine Aufgaben'
+
+  const erledigteAufgaben = idee.aufgaben.filter(
+    aufgabe => aufgabe.erledigt
+  )
+
+  return `${erledigteAufgaben.length} von ${idee.aufgaben.length} erledigt`
+}
+
+function geschenkideeStatusErmitteln(idee) {
+  const aufgaben = idee.aufgaben || []
+
+  if (aufgaben.length === 0) {
+    return 'Offen'
+  }
+
+  const erledigteAufgaben = aufgaben.filter(
+    aufgabe => aufgabe.erledigt
+  ).length
+
+  if (erledigteAufgaben === aufgaben.length) {
+    return 'Fertig'
+  }
+
+  if (erledigteAufgaben > 0) {
+    return 'In Arbeit'
+  }
+
+  return 'Offen'
+}
+
+
+function aufgabenSpeichern() {
+  localStorage.setItem(
+    'geschenke-manager-geschenkideen',
+    JSON.stringify(geschenkideen.value)
+  )
+}
+
+
+function geschenkideeSpeichern() {
+  if (!titel.value.trim()) {
+    alert('Bitte gib einen Titel für die Geschenkidee ein.')
+    return
+  }
+
+
+  
+if (bearbeiteteIdeeId.value !== null) {
+  const idee = geschenkideen.value.find(
+    idee => idee.id === bearbeiteteIdeeId.value
+  )
+
+  
+if (idee) {
+  idee.titel = titel.value.trim()
+  idee.personId = ausgewaehltePersonId.value
+  idee.beschreibung = beschreibung.value.trim()
+
+idee.link = link.value.trim()
+
+idee.bild = bild.value
+
+  idee.anlassId = ausgewaehlterAnlass.value
+  idee.aufgaben = aufgaben.value.map(aufgabe => ({ ...aufgabe }))
+
+if (idee.personId && idee.anlassId) {
+  geschenke.value.push({ ...idee })
+
+  geschenkideen.value = geschenkideen.value.filter(
+    eintrag => eintrag.id !== idee.id
+  )
+
+  localStorage.setItem(
+    'geschenke-manager-geschenke',
+    JSON.stringify(geschenke.value)
+  )
+}
+
+}
+
+} else {
+  
+
+
+const neueGeschenkidee = {
+  id: Date.now(),
+  titel: titel.value.trim(),
+  personId: ausgewaehltePersonId.value,
+  beschreibung: beschreibung.value.trim(),
+  link: link.value.trim(),
+  bild: bild.value,
+  anlassId: ausgewaehlterAnlass.value,
+  aufgaben: [...aufgaben.value]
+}
+
+
+
+if (neueGeschenkidee.personId && neueGeschenkidee.anlassId) {
+  geschenke.value.push(neueGeschenkidee)
+
+  localStorage.setItem(
+    'geschenke-manager-geschenke',
+    JSON.stringify(geschenke.value)
+  )
+} else {
+  geschenkideen.value.push(neueGeschenkidee)
+}
+
+
+
+}
+
+
+  localStorage.setItem(
+    'geschenke-manager-geschenkideen',
+    JSON.stringify(geschenkideen.value)
+  )
+
+  
+titel.value = ''
+beschreibung.value = ''
+
+bild.value = ''
+
+link.value = ''
+
+const dateiEingabe = document.getElementById('bild')
+
+if (dateiEingabe) {
+  dateiEingabe.value = ''
+}
+
+ausgewaehltePersonId.value = ''
+ausgewaehlterAnlass.value = ''
+
+aufgaben.value = []
+neueAufgabe.value = ''
+
+bearbeiteteIdeeId.value = null
+
+formularSichtbar.value = false
+
+
+}
+
+
+
+
+function geschenkideeLoeschen(id) {
+  const bestaetigt = confirm(
+    'Möchtest du diese Geschenkidee wirklich löschen?'
+  )
+
+  if (!bestaetigt) return
+
+  geschenkideen.value = geschenkideen.value.filter(
+    idee => idee.id !== id
+  )
+
+  localStorage.setItem(
+    'geschenke-manager-geschenkideen',
+    JSON.stringify(geschenkideen.value)
+  )
+}
+
+
+
+async function geschenkideeBearbeiten(idee) {
+  bearbeiteteIdeeId.value = idee.id
+
+formularSichtbar.value = true
+
+  titel.value = idee.titel
+  ausgewaehltePersonId.value = idee.personId
+  beschreibung.value = idee.beschreibung || ''
+
+link.value = idee.link || ''
+
+bild.value = idee.bild || ''
+
+
+aufgaben.value = (idee.aufgaben || []).map(
+  aufgabe => ({ ...aufgabe })
+)
+
+  await nextTick()
+
+  ausgewaehlterAnlass.value = idee.anlassId || ''
+}
+
+
+
+function bearbeitenAbbrechen() {
+  bearbeiteteIdeeId.value = null
+
+  titel.value = ''
+  beschreibung.value = ''
+
+const dateiEingabe = document.getElementById('bild')
+
+if (dateiEingabe) {
+  dateiEingabe.value = ''
+}
+
+link.value = ''
+
+bild.value = ''
+
+  ausgewaehltePersonId.value = ''
+  ausgewaehlterAnlass.value = ''
+
+  aufgaben.value = []
+  neueAufgabe.value = ''
+
+formularSichtbar.value = false
+
+}
+
+
+
+
+
+onMounted(() => {
+  const gespeichertePersonen = localStorage.getItem('geschenke-manager-personen')
+
+  if (gespeichertePersonen) {
+    personen.value = JSON.parse(gespeichertePersonen)
+  }
+
+const gespeicherteGeschenke = localStorage.getItem(
+  'geschenke-manager-geschenke'
+)
+
+if (gespeicherteGeschenke) {
+  geschenke.value = JSON.parse(gespeicherteGeschenke)
+}
+const gespeicherteGeschenkideen = localStorage.getItem(
+  'geschenke-manager-geschenkideen'
+)
+
+if (gespeicherteGeschenkideen) {
+  geschenkideen.value = JSON.parse(gespeicherteGeschenkideen)
+}
+
+
+const gespeicherteAnlaesse = localStorage.getItem('geschenke-manager-anlaesse')
+
+if (gespeicherteAnlaesse) {
+  anlaesse.value = JSON.parse(gespeicherteAnlaesse)
+}
+
+})
+
+
+</script>
+
+<template>
+  <section>
+    <h1>Geschenkideen 🎁</h1>
+    <p>Hier kannst du deine Geschenkideen verwalten.</p>
+
+<button
+  v-if="!formularSichtbar"
+  type="button"
+  class="hinzufuegen-button"
+  @click="formularSichtbar = true"
+>
+  + Geschenkidee hinzufügen
+</button>
+
+<div v-if="formularSichtbar">
+
+<h2>
+  {{ bearbeiteteIdeeId !== null
+    ? 'Geschenkidee bearbeiten'
+    : 'Neue Geschenkidee erstellen' }}
+</h2>
+
+<div class="geschenkidee-formular">
+
+
+<label for="titel">Titel der Geschenkidee</label>
+
+<input
+  id="titel"
+  v-model="titel"
+  type="text"
+  placeholder="z. B. Konzertkarten"
+/>
+
+
+<label for="person">Für welche Person?</label>
+
+<select id="person" v-model="ausgewaehltePersonId">
+  <option value="">Bitte Person auswählen</option>
+
+  <option
+    v-for="person in personen"
+    :key="person.id"
+    :value="person.id"
+  >
+    {{ person.name }}
+  </option>
+</select>
+
+<label for="beschreibung">Beschreibung (optional)</label>
+
+<textarea
+  id="beschreibung"
+  v-model="beschreibung"
+  placeholder="z. B. Konzertkarten für die Lieblingsband"
+  rows="4"
+></textarea>
+
+<label for="link">Link zur Geschenkidee (optional)</label>
+<input
+  id="link"
+  v-model="link"
+  type="url"
+  placeholder="https://www.beispiel.de"
+/>
+
+
+<label for="bild">Bild zur Geschenkidee (optional)</label>
+<input
+  id="bild"
+  type="file"
+  accept="image/*"
+  @change="bildAuswaehlen"
+/>
+
+<img
+  v-if="bild"
+  :src="bild"
+  alt="Vorschau der Geschenkidee"
+  style="max-width: 200px; max-height: 200px; object-fit: contain;"
+/>
+
+<button
+  v-if="bild"
+  type="button"
+  @click="bildEntfernen"
+>
+  🗑️ Bild entfernen
+</button>
+
+
+<label for="anlass">Geplanter Anlass (optional)</label>
+
+<select id="anlass" v-model="ausgewaehlterAnlass">
+  <option value="">Kein Anlass ausgewählt</option>
+  
+<option v-if="weihnachtenVerfuegbar" value="weihnachten">
+  🎄 Weihnachten
+</option>
+
+  <option v-if="geburtstagVerfuegbar" value="geburtstag">
+    🎂 Geburtstag
+  </option>
+
+  <option
+    
+v-for="anlass in verfuegbareEigeneAnlaesse"
+
+    :key="anlass.id"
+    :value="anlass.id"
+  >
+    {{ anlass.name }}
+  </option>
+</select>
+
+
+<label for="neueAufgabe">Aufgabe hinzufügen (optional)</label>
+
+<input
+  id="neueAufgabe"
+  v-model="neueAufgabe"
+  type="text"
+  placeholder="z. B. Geschenk bestellen"
+/>
+
+<button type="button" @click="aufgabeHinzufuegen">
+  Aufgabe hinzufügen
+</button>
+
+
+<ul v-if="aufgaben.length > 0">
+  <li v-for="aufgabe in aufgaben" :key="aufgabe.id">
+    {{ aufgabe.text }}
+
+    <button
+      type="button"
+      @click="aufgabeLoeschen(aufgabe.id)"
+    >
+      Entfernen
+    </button>
+  </li>
+</ul>
+
+
+<button type="button" @click="geschenkideeSpeichern">
+  {{ bearbeiteteIdeeId !== null ? 'Änderungen speichern' : 'Geschenkidee speichern' }}
+</button>
+
+<button
+  type="button"
+  @click="bearbeitenAbbrechen"
+>
+  Abbrechen
+</button>
+
+</div>
+</div>
+
+<h2>Meine Geschenkideen</h2>
+
+
+<p v-if="sichtbareGeschenkideen.length === 0">
+
+  Noch keine Geschenkideen vorhanden.
+</p>
+
+<div
+  
+v-for="idee in sichtbareGeschenkideen"
+
+  :key="idee.id"
+  class="geschenkidee-karte"
+>
+  <h3>{{ idee.titel }}</h3>
+
+<img
+  v-if="idee.bild"
+  :src="idee.bild"
+  :alt="'Bild zu ' + idee.titel"
+  style="max-width: 200px; max-height: 200px; object-fit: contain;"
+/>
+
+
+<p>
+  <strong>Status:</strong>
+  
+<span
+  class="status-badge"
+  :style="{
+    backgroundColor:
+      geschenkideeStatusErmitteln(idee) === 'Fertig' ? '#d4edda' :
+      geschenkideeStatusErmitteln(idee) === 'In Arbeit' ? '#fff3cd' :
+      '#f1f3f5',
+    color:
+      geschenkideeStatusErmitteln(idee) === 'Fertig' ? '#155724' :
+      geschenkideeStatusErmitteln(idee) === 'In Arbeit' ? '#856404' :
+      '#495057'
+  }"
+>
+  {{ geschenkideeStatusErmitteln(idee) }}
+</span>
+
+</p>
+
+
+<p>
+  <strong>Geplanter Anlass:</strong>
+  {{ anlassNameErmitteln(idee.anlassId) }}
+</p>
+
+  <p>
+    <strong>Person:</strong>
+    {{ personen.find(person => person.id === idee.personId)?.name }}
+  </p>
+
+  <p v-if="idee.beschreibung">
+    <strong>Beschreibung:</strong> {{ idee.beschreibung }}
+  </p>
+
+<p v-if="idee.link">
+  <strong>Link:</strong>
+  <a
+    :href="idee.link"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    Geschenkidee ansehen 🔗
+  </a>
+</p>
+
+<div v-if="idee.aufgaben?.length > 0">
+  
+
+<strong>
+  Aufgaben: {{ aufgabenStatusErmitteln(idee) }}
+</strong>
+
+
+ 
+<ul>
+  <li v-for="aufgabe in idee.aufgaben" :key="aufgabe.id">
+    <label>
+      
+<input
+  type="checkbox"
+  v-model="aufgabe.erledigt"
+  @change="aufgabenSpeichern"
+/>
+
+      {{ aufgabe.text }}
+    </label>
+  </li>
+</ul>
+
+</div>
+
+<button type="button" @click="geschenkideeBearbeiten(idee)">
+  Geschenkidee bearbeiten
+</button>
+
+<button type="button" @click="geschenkideeLoeschen(idee.id)">
+  Geschenkidee löschen
+</button>
+
+</div>
+
+
+  </section>
+</template>
+
+
+<style scoped>
+.geschenkidee-karte {
+  background-color: white;
+  border: 1px solid #dce3ef;
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 20px;
+}
+
+.geschenkidee-karte h3 {
+  margin-top: 0;
+  margin-bottom: 12px;
+}
+
+.geschenkidee-karte p {
+  margin: 8px 0;
+}
+
+.geschenkidee-karte button {
+  margin-top: 12px;
+  margin-right: 8px;
+}
+
+.geschenkidee-formular {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 32px;
+}
+
+.geschenkidee-formular label {
+  display: block;
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+.geschenkidee-formular input,
+.geschenkidee-formular select,
+.geschenkidee-formular textarea {
+  width: 100%;
+  max-width: 450px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #dce3ef;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.geschenkidee-formular textarea {
+  resize: vertical;
+}
+
+.hinzufuegen-button {
+  background-color: #253047;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 20px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 24px;
+}
+
+.hinzufuegen-button:hover {
+  background-color: #36445f;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+
+</style>
+
