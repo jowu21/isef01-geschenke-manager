@@ -8,6 +8,28 @@
 import { ref, onMounted, computed, watch, nextTick } from 'vue'
 
 
+const props = defineProps({
+  ausgewaehlterEintragId: {
+    type: [String, Number],
+    default: null
+  }
+})
+
+async function zurGeschenkideeScrollen() {
+  if (props.ausgewaehlterEintragId == null) return
+
+  await nextTick()
+
+  const karte = document.querySelector(
+    '.geschenkidee-hervorgehoben'
+  )
+
+  karte?.scrollIntoView({
+    behavior: 'smooth',
+    block: 'center'
+  })
+}
+
 
 
 const titel = ref('')
@@ -401,11 +423,15 @@ if (gespeicherteGeschenkideen) {
 
 const gespeicherteAnlaesse = localStorage.getItem('geschenke-manager-anlaesse')
 
+
 if (gespeicherteAnlaesse) {
   anlaesse.value = JSON.parse(gespeicherteAnlaesse)
 }
 
+zurGeschenkideeScrollen()
+
 })
+
 
 
 </script>
@@ -413,6 +439,7 @@ if (gespeicherteAnlaesse) {
 <template>
   <section>
     <h1>Geschenkideen 🎁</h1>
+
     <p>Hier kannst du deine Geschenkideen verwalten.</p>
 
 <button
@@ -576,13 +603,20 @@ v-for="anlass in verfuegbareEigeneAnlaesse"
   Noch keine Geschenkideen vorhanden.
 </p>
 
-<div
-  
-v-for="idee in sichtbareGeschenkideen"
 
+<div
+  v-for="idee in sichtbareGeschenkideen"
   :key="idee.id"
   class="geschenkidee-karte"
+  
+:class="{
+  'geschenkidee-hervorgehoben':
+    props.ausgewaehlterEintragId != null &&
+    String(props.ausgewaehlterEintragId) === String(idee.id)
+}"
+
 >
+
   <h3>{{ idee.titel }}</h3>
 
 <img
@@ -756,6 +790,12 @@ v-for="idee in sichtbareGeschenkideen"
   border-radius: 20px;
   font-size: 13px;
   font-weight: 600;
+}
+
+.geschenkidee-hervorgehoben {
+  border: 2px solid #2563eb;
+  background-color: #eff6ff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 

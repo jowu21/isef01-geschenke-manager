@@ -2,6 +2,12 @@
 <script setup>
 import { ref, watch } from 'vue'
 
+const emit = defineEmits(['eintrag-oeffnen'])
+
+function eintragAnklicken(typ, id) {
+  emit('eintrag-oeffnen', typ, id)
+}
+
 const formularSichtbar = ref(false)
 
 const name = ref('')
@@ -56,6 +62,68 @@ watch(
 )
 
 const bearbeitetePersonId = ref(null)
+
+const geoeffnetePersonId = ref(null)
+
+function personAufklappen(personId) {
+  if (geoeffnetePersonId.value === personId) {
+    geoeffnetePersonId.value = null
+  } else {
+    geoeffnetePersonId.value = personId
+  }
+}
+
+const geoeffneteKategorien = ref({})
+
+const geschenkideen = ref(
+  JSON.parse(
+    localStorage.getItem('geschenke-manager-geschenkideen') || '[]'
+  )
+)
+
+function geschenkideenDerPerson(personId) {
+  return geschenkideen.value.filter(
+    idee => idee.personId === personId
+  )
+}
+
+const geschenke = ref(
+  JSON.parse(
+    localStorage.getItem('geschenke-manager-geschenke') || '[]'
+  )
+)
+
+function geschenkeDerPerson(personId) {
+  return geschenke.value.filter(
+    geschenk => geschenk.personId === personId
+  )
+}
+
+const vergangeneGeschenke = ref(
+  JSON.parse(
+    localStorage.getItem('geschenke-manager-vergangene-geschenke') || '[]'
+  )
+)
+
+function vergangeneGeschenkeDerPerson(personId) {
+  return vergangeneGeschenke.value.filter(
+    geschenk => geschenk.personId === personId
+  )
+}
+
+
+function kategorieAufklappen(personId, kategorie) {
+  const schluessel = `${personId}-${kategorie}`
+
+  geoeffneteKategorien.value[schluessel] =
+    !geoeffneteKategorien.value[schluessel]
+}
+
+function kategorieIstOffen(personId, kategorie) {
+  const schluessel = `${personId}-${kategorie}`
+
+  return !!geoeffneteKategorien.value[schluessel]
+}
 
 
 function geburtstagIstGueltig() {
@@ -569,6 +637,123 @@ function formularOeffnen() {
         Löschen
       </button>
     </div>
+
+<button
+  type="button"
+  class="details-button"
+  :aria-expanded="geoeffnetePersonId === person.id"
+  @click="personAufklappen(person.id)"
+>
+  {{ geoeffnetePersonId === person.id
+    ? '▲ Details schließen'
+    : '▼ Geschenke anzeigen' }}
+</button>
+
+
+<div
+  v-if="geoeffnetePersonId === person.id"
+  class="personen-details"
+>
+  <div
+    v-for="kategorie in [
+      { id: 'ideen', name: '💡 Geschenkideen' },
+      { id: 'geplant', name: '🎁 Geplante Geschenke' },
+      { id: 'vergangen', name: '🕘 Vergangene Geschenke' }
+    ]"
+    :key="kategorie.id"
+    class="geschenk-kategorie"
+  >
+    <button
+      type="button"
+      class="kategorie-button"
+      :aria-expanded="kategorieIstOffen(person.id, kategorie.id)"
+      @click="kategorieAufklappen(person.id, kategorie.id)"
+    >
+      <span>{{ kategorie.name }}</span>
+
+      <span>
+        {{ kategorieIstOffen(person.id, kategorie.id) ? '▲' : '▼' }}
+      </span>
+    </button>
+
+    
+<div
+  v-if="kategorieIstOffen(person.id, kategorie.id)"
+  class="kategorie-inhalt"
+>
+  <template v-if="kategorie.id === 'ideen'">
+    <p v-if="geschenkideenDerPerson(person.id).length === 0">
+      Noch keine Geschenkideen vorhanden.
+    </p>
+
+    <ul v-else class="geschenk-liste">
+      
+<li
+  v-for="idee in geschenkideenDerPerson(person.id)"
+  :key="idee.id"
+>
+  <button
+    type="button"
+    class="geschenk-link"
+    @click="eintragAnklicken('idee', idee.id)"
+  >
+    💡 {{ idee.titel }}
+  </button>
+</li>
+
+    </ul>
+  </template>
+
+  
+<template v-else-if="kategorie.id === 'geplant'">
+  <p v-if="geschenkeDerPerson(person.id).length === 0">
+    Noch keine geplanten Geschenke vorhanden.
+  </p>
+
+  <ul v-else class="geschenk-liste">
+    
+<li
+  v-for="geschenk in geschenkeDerPerson(person.id)"
+  :key="geschenk.id"
+>
+  <button
+    type="button"
+    class="geschenk-link"
+    @click="eintragAnklicken('geschenk', geschenk.id)"
+  >
+    🎁 {{ geschenk.titel }}
+  </button>
+</li>
+
+  </ul>
+</template>
+
+
+<template v-else-if="kategorie.id === 'vergangen'">
+  <p v-if="vergangeneGeschenkeDerPerson(person.id).length === 0">
+    Noch keine vergangenen Geschenke vorhanden.
+  </p>
+
+  <ul v-else class="geschenk-liste">
+    <li
+      v-for="geschenk in vergangeneGeschenkeDerPerson(person.id)"
+      :key="geschenk.id"
+    >
+      🎁 {{ geschenk.titel }}
+      <span v-if="geschenk.schenkdatum">
+        · {{ geschenk.schenkdatum }}
+      </span>
+    </li>
+  </ul>
+</template>
+
+
+</div>
+
+  </div>
+</div>
+
+
   </article>
 </div>
 
@@ -696,6 +881,101 @@ function formularOeffnen() {
   margin: 0;
 }
 
+
+.details-button {
+  margin-top: 16px;
+  padding: 10px 0;
+  background: none;
+  border: none;
+  color: #253047;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.details-button:hover {
+  text-decoration: underline;
+}
+
+.personen-details {
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.geschenk-kategorie {
+  margin-bottom: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.kategorie-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 14px;
+  background-color: #f8fafc;
+  border: none;
+  color: #253047;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kategorie-button:hover {
+  background-color: #f1f5f9;
+}
+
+.kategorie-inhalt {
+  padding: 12px 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.kategorie-inhalt p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.geschenk-liste {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.geschenk-liste li {
+  padding: 10px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.geschenk-liste li:last-child {
+  border-bottom: none;
+}
+
+.geschenk-link {
+  width: 100%;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: #253047;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.geschenk-link:hover {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
+.geschenk-link:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
 
 
 </style>

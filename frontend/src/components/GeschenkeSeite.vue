@@ -2,7 +2,31 @@
 
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+
+import { ref, onMounted, computed, nextTick } from 'vue'
+
+
+const props = defineProps({
+  ausgewaehlterEintragId: {
+    type: [String, Number],
+    default: null
+  }
+})
+
+async function zumGeschenkScrollen() {
+  if (props.ausgewaehlterEintragId == null) return
+
+  await nextTick()
+
+  const karte = document.querySelector(
+    '.geschenk-hervorgehoben'
+  )
+
+  karte?.scrollIntoView({
+    behavior: 'smooth',
+    block: 'center'
+  })
+}
 
 const geschenke = ref([])
 const personen = ref([])
@@ -72,11 +96,14 @@ onMounted(() => {
 
 const gespeicherteAnlaesse = localStorage.getItem('geschenke-manager-anlaesse')
 
+
 if (gespeicherteAnlaesse) {
   anlaesse.value = JSON.parse(gespeicherteAnlaesse)
 }
 
+zumGeschenkScrollen()
 })
+
 
 function geschenkSpeichern() {
   if (!titel.value.trim()) {
@@ -474,11 +501,17 @@ function aufgabenStatusErmitteln(geschenk) {
   <h2>Geplante Geschenke</h2>
 
   
+
 <div
   v-for="geschenk in geschenke"
   :key="geschenk.id"
   class="geschenk-karte"
+  :class="{
+    'geschenk-hervorgehoben':
+      props.ausgewaehlterEintragId === geschenk.id
+  }"
 >
+
 
     <h3>{{ geschenk.titel }}</h3>
 
@@ -633,5 +666,11 @@ function aufgabenStatusErmitteln(geschenk) {
   resize: vertical;
 }
 
+
+.geschenk-hervorgehoben {
+  border: 2px solid #2563eb;
+  background-color: #eff6ff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
 
 </style>

@@ -1,6 +1,8 @@
 
 <script setup>
-import { ref } from 'vue'
+
+import { ref, nextTick } from 'vue'
+
 
 import PersonenSeite from './components/PersonenSeite.vue'
 
@@ -12,6 +14,32 @@ import GeschenkeSeite from './components/GeschenkeSeite.vue'
 
 
 const aktuelleSeite = ref('Personen')
+
+async function seiteWechseln(seite) {
+  aktuelleSeite.value = seite
+
+  await nextTick()
+
+  window.scrollTo({
+    top: 0,
+    behavior: 'instant'
+  })
+}
+
+const ausgewaehlterEintrag = ref(null)
+
+function eintragOeffnen(typ, id) {
+  ausgewaehlterEintrag.value = {
+    typ,
+    id
+  }
+
+  if (typ === 'idee') {
+    aktuelleSeite.value = 'Geschenkideen'
+  } else if (typ === 'geschenk') {
+    aktuelleSeite.value = 'Geschenke'
+  }
+}
 
 const seiten = [
   'Personen',
@@ -34,7 +62,9 @@ const seiten = [
   <button
     v-for="seite in seiten"
     :key="seite"
-    @click="aktuelleSeite = seite"
+    
+@click="seiteWechseln(seite)"
+
     :class="{ aktiv: aktuelleSeite === seite }"
   >
     {{ seite }}
@@ -48,20 +78,42 @@ const seiten = [
     
 
 
+
 <main class="content">
-  <PersonenSeite v-if="aktuelleSeite === 'Personen'" />
 
-  <AnlaesseSeite v-else-if="aktuelleSeite === 'Anlässe'" />
+  <PersonenSeite
+    v-if="aktuelleSeite === 'Personen'"
+    @eintrag-oeffnen="eintragOeffnen"
+  />
 
-  <GeschenkideenSeite v-else-if="aktuelleSeite === 'Geschenkideen'" />
+  <AnlaesseSeite
+    v-else-if="aktuelleSeite === 'Anlässe'"
+  />
 
-<GeschenkeSeite v-else-if="aktuelleSeite === 'Geschenke'" />
+  
+
+<GeschenkideenSeite
+  v-else-if="aktuelleSeite === 'Geschenkideen'"
+  :ausgewaehlter-eintrag-id="ausgewaehlterEintrag?.id"
+/>
+
+
+<GeschenkeSeite
+  v-else-if="aktuelleSeite === 'Geschenke'"
+  :ausgewaehlter-eintrag-id="
+    ausgewaehlterEintrag?.typ === 'geschenk'
+      ? ausgewaehlterEintrag.id
+      : null
+  "
+/>
+
 
   <template v-else>
     <h1>{{ aktuelleSeite }}</h1>
     <p>Hier entsteht die Seite für {{ aktuelleSeite }}.</p>
   </template>
 </main>
+
 
 
 
@@ -74,12 +126,20 @@ const seiten = [
   min-height: 100vh;
 }
 
+
 .sidebar {
   width: 240px;
   padding: 24px;
   background-color: #253047;
   color: white;
+
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  box-sizing: border-box;
+  flex-shrink: 0;
 }
+
 
 .sidebar nav {
   display: flex;
