@@ -31,8 +31,20 @@ async function zumGeschenkScrollen() {
 const geschenke = ref([])
 const personen = ref([])
 
+const vergangeneGeschenke = ref([])
+const vergangenesGeschenkFormularSichtbar = ref(false)
+
+const vergangenerTitel = ref('')
+const vergangenePersonId = ref('')
+const vergangenesSchenkdatum = ref('')
+const vergangenerGeschenklink = ref('')
+
 const bearbeitetesGeschenkId = ref(null)
 const formularSichtbar = ref(false)
+
+const zuVerschenkendesGeschenkId = ref(null)
+const schenkdatum = ref('')
+const heutigesDatum = new Date().toLocaleDateString('sv-SE')
 
 const titel = ref('')
 
@@ -148,6 +160,104 @@ function geschenkSpeichern() {
 
 function personGewechselt() {
   ausgewaehlterAnlass.value = ''
+}
+
+
+function geschenkAlsVerschenktMarkieren(geschenk) {
+  zuVerschenkendesGeschenkId.value = geschenk.id
+  schenkdatum.value = heutigesDatum
+}
+
+function verschenkenAbbrechen() {
+  zuVerschenkendesGeschenkId.value = null
+  schenkdatum.value = ''
+}
+
+function verschenkenBestaetigen(geschenk) {
+  const datum = schenkdatum.value
+
+  if (!datum || datum > heutigesDatum) {
+    alert('Bitte wähle ein gültiges Datum, das nicht in der Zukunft liegt.')
+    return
+  }
+
+  const vergangeneGeschenke = JSON.parse(
+    localStorage.getItem('geschenke-manager-vergangene-geschenke') || '[]'
+  )
+
+  vergangeneGeschenke.push({
+    ...geschenk,
+    geschenktAm: datum
+  })
+
+  localStorage.setItem(
+    'geschenke-manager-vergangene-geschenke',
+    JSON.stringify(vergangeneGeschenke)
+  )
+
+  geschenke.value = geschenke.value.filter(
+    g => g.id !== geschenk.id
+  )
+
+  localStorage.setItem(
+    'geschenke-manager-geschenke',
+    JSON.stringify(geschenke.value)
+  )
+
+  verschenkenAbbrechen()
+}
+
+
+function vergangenesGeschenkSpeichern() {
+  if (!vergangenerTitel.value.trim()) {
+    alert('Bitte gib einen Titel für das Geschenk ein.')
+    return
+  }
+
+  if (!vergangenePersonId.value) {
+    alert('Bitte wähle eine Person aus.')
+    return
+  }
+
+  const datum = vergangenesSchenkdatum.value
+  const heute = new Date().toLocaleDateString('sv-SE')
+
+  const datumGueltig =
+    /^\d{4}-\d{2}-\d{2}$/.test(datum) &&
+    !Number.isNaN(new Date(`${datum}T12:00:00`).getTime()) &&
+    new Date(`${datum}T12:00:00`).toLocaleDateString('sv-SE') === datum
+
+  if (!datumGueltig || datum > heute) {
+    alert('Bitte wähle ein gültiges Schenkdatum, das nicht in der Zukunft liegt.')
+    return
+  }
+
+  const gespeicherteVergangeneGeschenke = JSON.parse(
+    localStorage.getItem('geschenke-manager-vergangene-geschenke') || '[]'
+  )
+
+  
+gespeicherteVergangeneGeschenke.push({
+  id: Date.now(),
+  titel: vergangenerTitel.value.trim(),
+  personId: vergangenePersonId.value,
+  geschenktAm: datum,
+  link: vergangenerGeschenklink.value.trim()
+})
+
+
+  localStorage.setItem(
+    'geschenke-manager-vergangene-geschenke',
+    JSON.stringify(gespeicherteVergangeneGeschenke)
+  )
+
+  vergangeneGeschenke.value = gespeicherteVergangeneGeschenke
+
+  vergangenerTitel.value = ''
+  vergangenePersonId.value = ''
+  vergangenesSchenkdatum.value = ''
+  vergangenerGeschenklink.value = ''
+  vergangenesGeschenkFormularSichtbar.value = false
 }
 
 function geschenkLoeschen(geschenk) {
@@ -321,6 +431,81 @@ function aufgabenStatusErmitteln(geschenk) {
   <section>
     <h1>Meine Geschenke 🎁</h1>
     <p>Hier kannst du deine geplanten Geschenke verwalten.</p>
+
+<button
+  type="button"
+  class="btn-vergangen-hinzufuegen"
+  @click="vergangenesGeschenkFormularSichtbar = !vergangenesGeschenkFormularSichtbar"
+>
+  + Vergangenes Geschenk hinzufügen
+</button>
+
+<div
+  v-if="vergangenesGeschenkFormularSichtbar"
+  class="vergangenes-geschenk-formular"
+>
+  <h2>Vergangenes Geschenk erfassen</h2>
+
+  <label for="vergangener-titel">Geschenk</label>
+  <input
+    id="vergangener-titel"
+    v-model="vergangenerTitel"
+    type="text"
+    placeholder="z. B. Konzertkarten"
+  />
+
+  <label for="vergangene-person">Beschenkte Person</label>
+  <select
+    id="vergangene-person"
+    v-model="vergangenePersonId"
+  >
+    <option value="">Bitte Person auswählen</option>
+    <option
+      v-for="person in personen"
+      :key="person.id"
+      :value="person.id"
+    >
+      {{ person.name }}
+    </option>
+  </select>
+
+  <label for="vergangenes-datum">Tatsächliches Schenkdatum</label>
+  <input
+    id="vergangenes-datum"
+    v-model="vergangenesSchenkdatum"
+    type="date"
+    :max="heutigesDatum"
+  />
+
+<label for="vergangener-geschenklink">
+  Link zum Geschenk (optional)
+</label>
+
+<input
+  id="vergangener-geschenklink"
+  v-model="vergangenerGeschenklink"
+  type="url"
+  placeholder="https://www.beispiel.de"
+/>
+
+  <div class="vergangenes-geschenk-aktionen">
+    <button
+      type="button"
+      class="btn-bestaetigen"
+      @click="vergangenesGeschenkSpeichern"
+    >
+      ✓ Geschenk speichern
+    </button>
+
+    <button
+      type="button"
+      class="btn-abbrechen"
+      @click="vergangenesGeschenkFormularSichtbar = false"
+    >
+      Abbrechen
+    </button>
+  </div>
+</div>
 
 
 <div v-if="formularSichtbar">
@@ -590,6 +775,49 @@ function aufgabenStatusErmitteln(geschenk) {
   </ul>
 </div>
 
+
+<button
+  type="button"
+  @click="geschenkAlsVerschenktMarkieren(geschenk)"
+>
+  🎁 Als verschenkt markieren
+</button>
+
+<div
+  v-if="zuVerschenkendesGeschenkId === geschenk.id"
+  class="schenkdatum-formular"
+>
+  <label :for="'schenkdatum-' + geschenk.id">
+    Tatsächliches Schenkdatum
+  </label>
+
+  <input
+    :id="'schenkdatum-' + geschenk.id"
+    v-model="schenkdatum"
+    type="date"
+    :max="heutigesDatum"
+  />
+
+  <div class="schenkdatum-aktionen">
+    <button
+      type="button"
+      class="btn-bestaetigen"
+      @click="verschenkenBestaetigen(geschenk)"
+    >
+      ✓ Verschenken bestätigen
+    </button>
+
+    <button
+      type="button"
+      class="btn-abbrechen"
+      @click="verschenkenAbbrechen"
+    >
+      Abbrechen
+    </button>
+  </div>
+</div>
+
+
 <button
   type="button"
   @click="geschenkBearbeiten(geschenk)"
@@ -671,6 +899,128 @@ function aufgabenStatusErmitteln(geschenk) {
   border: 2px solid #2563eb;
   background-color: #eff6ff;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.schenkdatum-formular {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 18px;
+  background-color: #f8fafc;
+  border: 1px solid #dce3ef;
+  border-radius: 12px;
+}
+
+.schenkdatum-formular label {
+  font-weight: 600;
+}
+
+.schenkdatum-formular input[type="date"] {
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+  background-color: white;
+}
+
+.schenkdatum-aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.schenkdatum-aktionen button {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-bestaetigen {
+  background-color: #2563eb;
+  color: white;
+}
+
+.btn-bestaetigen:hover {
+  background-color: #1d4ed8;
+}
+
+.btn-abbrechen {
+  background-color: #e2e8f0;
+  color: #334155;
+}
+
+.btn-abbrechen:hover {
+  background-color: #cbd5e1;
+}
+
+.btn-vergangen-hinzufuegen {
+  padding: 10px 16px;
+  margin: 16px 0;
+  background-color: #253047;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-vergangen-hinzufuegen:hover {
+  background-color: #3d4b66;
+}
+
+.vergangenes-geschenk-formular {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 500px;
+  padding: 20px;
+  margin: 12px 0 28px;
+  background-color: #f8fafc;
+  border: 1px solid #dce3ef;
+  border-radius: 12px;
+}
+
+.vergangenes-geschenk-formular h2 {
+  margin: 0 0 8px;
+}
+
+.vergangenes-geschenk-formular label {
+  font-weight: 600;
+}
+
+.vergangenes-geschenk-formular input,
+.vergangenes-geschenk-formular select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: white;
+  font: inherit;
+}
+
+.vergangenes-geschenk-aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.vergangenes-geschenk-aktionen button {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 </style>
