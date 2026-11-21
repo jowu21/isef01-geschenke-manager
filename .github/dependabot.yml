@@ -1,0 +1,25 @@
+# KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
+#
+# Dependabot schlägt einmal pro Woche neue Versionen als Pull Request vor: für die Bibliotheken und Plugins des
+# Backends (Maven) und für die Actions der CI. Kleine Sprünge (Minor, Patch) kommen gesammelt in einem Pull Request,
+# große (Major) einzeln.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch

@@ -106,6 +106,19 @@
             </plugin>
 
             <!--
+                Javadoc: "./mvnw javadoc:javadoc" erzeugt die Dokumentation unter target/reports/apidocs. Fehler in
+                den Kommentaren (z. B. ein Verweis auf eine Klasse, die es nicht gibt) brechen ab; fehlende Kommentare
+                nicht.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <configuration>
+                    <doclint>all,-missing</doclint>
+                </configuration>
+            </plugin>
+
+            <!--
                 Spotless: einheitliche Formatierung (palantir-java-format, 4 Leerzeichen, 120 Zeichen).
                 "verify" bricht bei Abweichungen ab; "./mvnw spotless:apply" formatiert.
             -->
