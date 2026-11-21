@@ -67,6 +67,19 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(problem.status()).headers(responseHeaders).body(problem);
     }
 
+    /** Fehler, den die Anwendung selbst festgestellt hat: Code und Angaben stehen schon fest. */
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity<Object> known(ApiException ex, HttpServletRequest request) {
+        String path = request.getRequestURI();
+        Problem problem = ex.errors() == null ? Problem.of(ex.code(), path) : Problem.validation(path, ex.errors());
+        ResponseEntity.BodyBuilder response =
+                ResponseEntity.status(problem.status()).contentType(MediaType.APPLICATION_PROBLEM_JSON);
+        if (ex.retryAfterSeconds() != null) {
+            response.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()));
+        }
+        return response.body(problem);
+    }
+
     /** Unerwarteter Fehler: Einzelheiten nur ins Protokoll, nie in die Antwort (QZ-09). */
     @ExceptionHandler(Exception.class)
     ResponseEntity<Object> unexpected(Exception ex, HttpServletRequest request) {

@@ -6,8 +6,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import geschenkemanager.testsupport.ApiClient;
 import geschenkemanager.testsupport.ApiResponse;
-import geschenkemanager.testsupport.ApiTestBase;
 import geschenkemanager.testsupport.IntegrationTest;
+import geschenkemanager.testsupport.LoggedInApiTestBase;
 import geschenkemanager.testsupport.TestEndpoints;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
  */
 @IntegrationTest
 @DisplayName("Fehlerformat: Adresse, Methode, unerwarteter Fehler")
-class NotFoundAndMethodTest extends ApiTestBase {
+class NotFoundAndMethodTest extends LoggedInApiTestBase {
 
     @Test
     @DisplayName("Vertrag Problem NOT_FOUND: angemeldet ist eine unbekannte Adresse 404")

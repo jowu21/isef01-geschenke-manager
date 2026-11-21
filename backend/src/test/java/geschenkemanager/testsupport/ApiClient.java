@@ -13,6 +13,8 @@ import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -39,6 +41,8 @@ public final class ApiClient {
     private final URI base;
     private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
     private final HttpClient http;
+    private CsrfMode csrfMode = CsrfMode.FROM_COOKIE;
+    private String fixedCsrfToken;
 
     public ApiClient(int port) {
         this.base = URI.create("http://localhost:" + port);
@@ -93,6 +97,62 @@ public final class ApiClient {
         return send(builder.method(method, publisher));
     }
 
+    // ---------------------------------------------------------------- Anmeldung wie die SPA
+
+    /** {@code GET /auth/csrf}: holt das Cookie {@code XSRF-TOKEN}. */
+    public ApiResponse fetchCsrf() {
+        return get(API + "/auth/csrf");
+    }
+
+    /**
+     * Meldet an wie die SPA: holt bei Bedarf zuerst das CSRF-Cookie, dann {@code POST /auth/login}. Gibt die Antwort des
+     * Logins zurück; der Test prüft selbst, ob sie 200 ist. Nach {@link #useCsrfToken(String)} oder
+     * {@link #useNoCsrfToken()} holt er kein Cookie, damit Tests genau den gewünschten Fall bauen können.
+     */
+    public ApiResponse login(String username, String password) {
+        if (csrfMode == CsrfMode.FROM_COOKIE && cookie("XSRF-TOKEN").isEmpty()) {
+            fetchCsrf();
+        }
+        Map<String, String> body = new LinkedHashMap<>();
+        body.put("username", username);
+        body.put("password", password);
+        return post(API + "/auth/login", body);
+    }
+
+    /** Meldet ein Testkonto an. */
+    public ApiResponse login(TestAccounts.Account account) {
+        return login(account.username(), account.password());
+    }
+
+    /** {@code POST /auth/logout}. */
+    public ApiResponse logout() {
+        return post(API + "/auth/logout");
+    }
+
+    // ---------------------------------------------------------------- CSRF-Header gezielt steuern
+
+    /**
+     * Ab jetzt immer diesen Wert als {@code X-XSRF-TOKEN} senden, unabhängig vom Cookie (z. B. ein falsches oder ein
+     * veraltetes Token).
+     */
+    public ApiClient useCsrfToken(String token) {
+        this.csrfMode = CsrfMode.FIXED;
+        this.fixedCsrfToken = token;
+        return this;
+    }
+
+    /** Ab jetzt keinen {@code X-XSRF-TOKEN}-Header senden. */
+    public ApiClient useNoCsrfToken() {
+        this.csrfMode = CsrfMode.NONE;
+        return this;
+    }
+
+    /** Zurück zum Normalfall: Header aus dem aktuellen Cookie, wie die SPA. */
+    public ApiClient useCsrfCookie() {
+        this.csrfMode = CsrfMode.FROM_COOKIE;
+        return this;
+    }
+
     // ---------------------------------------------------------------- Cookies
 
     /** Aktueller Wert eines Cookies, falls gesetzt. */
@@ -101,6 +161,16 @@ public final class ApiClient {
                 .filter(c -> c.getName().equals(name))
                 .map(HttpCookie::getValue)
                 .findFirst();
+    }
+
+    /**
+     * Setzt ein Cookie von Hand, z. B. eine alte Session-ID in einem neuen Client („jemand hat das Cookie kopiert“).
+     */
+    public void setCookie(String name, String value) {
+        HttpCookie cookie = new HttpCookie(name, value);
+        cookie.setPath("/");
+        cookie.setVersion(0);
+        cookies.getCookieStore().add(base, cookie);
     }
 
     // ---------------------------------------------------------------- intern
@@ -118,8 +188,18 @@ public final class ApiClient {
     }
 
     private HttpRequest.Builder withCsrf(HttpRequest.Builder builder) {
-        cookie("XSRF-TOKEN").ifPresent(token -> builder.header("X-XSRF-TOKEN", token));
+        switch (csrfMode) {
+            case FROM_COOKIE -> cookie("XSRF-TOKEN").ifPresent(token -> builder.header("X-XSRF-TOKEN", token));
+            case FIXED -> builder.header("X-XSRF-TOKEN", fixedCsrfToken);
+            case NONE -> {}
+        }
         return builder;
+    }
+
+    private enum CsrfMode {
+        FROM_COOKIE,
+        FIXED,
+        NONE
     }
 
     private ApiResponse send(HttpRequest.Builder builder) {

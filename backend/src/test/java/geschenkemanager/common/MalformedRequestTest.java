@@ -3,8 +3,8 @@ package geschenkemanager.common;
 
 import static geschenkemanager.testsupport.ProblemAssertions.assertProblem;
 
-import geschenkemanager.testsupport.ApiTestBase;
 import geschenkemanager.testsupport.IntegrationTest;
+import geschenkemanager.testsupport.LoggedInApiTestBase;
 import geschenkemanager.testsupport.TestEndpoints;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
  */
 @IntegrationTest
 @DisplayName("Fehlerformat: Anfrage nicht lesbar (MALFORMED_REQUEST)")
-class MalformedRequestTest extends ApiTestBase {
+class MalformedRequestTest extends LoggedInApiTestBase {
 
     @Test
     @DisplayName("Vertrag Problem MALFORMED_REQUEST: kein gültiges JSON → 400")

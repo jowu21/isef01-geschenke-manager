@@ -4,8 +4,8 @@ package geschenkemanager.common;
 import static geschenkemanager.testsupport.ProblemAssertions.assertFieldError;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import geschenkemanager.testsupport.ApiTestBase;
 import geschenkemanager.testsupport.IntegrationTest;
+import geschenkemanager.testsupport.LoggedInApiTestBase;
 import geschenkemanager.testsupport.TestEndpoints;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
  */
 @IntegrationTest
 @DisplayName("Fehlerformat: Eingabefehler je Feld (VALIDATION_FAILED)")
-class ValidationErrorTest extends ApiTestBase {
+class ValidationErrorTest extends LoggedInApiTestBase {
 
     static final String ECHO = TestEndpoints.ECHO;
 
