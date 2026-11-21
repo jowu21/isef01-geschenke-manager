@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic) -->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Spring Boot gibt die Versionen aller Spring-Bibliotheken und der üblichen Maven-Plugins vor. -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.1</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>geschenkemanager</groupId>
+    <artifactId>geschenkemanager</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>Geschenke-Manager Backend</name>
+    <description>REST-API des Geschenke-Managers nach docs/api/openapi.yaml</description>
+
+    <properties>
+        <java.version>25</java.version>
+        <!--
+            Die Tests laufen absichtlich mit einer fremden Zeitzone des Rechners (UTC+14). „Heute“ muss trotzdem
+            nach Wiener Zeit gelten (docs/api/README.md); wer versehentlich die Zeitzone des Rechners verwendet,
+            fällt damit im Test auf.
+        -->
+        <test.timezone>Pacific/Kiritimati</test.timezone>
+    </properties>
+
+    <dependencies>
+        <!-- REST-API: Spring MVC mit eingebettetem Server und JSON -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <!-- Prüfung der Eingaben (Bean Validation) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <!-- Verbindung zur Datenbank (DataSource mit Verbindungspool) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- Nur lokal: startet beim Start der Anwendung die Datenbank aus compose.yaml; nicht im fertigen Jar -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-docker-compose</artifactId>
+            <scope>runtime</scope>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Tests: JUnit, AssertJ, Spring Test -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Tests: Der Vertragstest liest docs/api/openapi.yaml -->
+        <dependency>
+            <groupId>org.yaml</groupId>
+            <artifactId>snakeyaml</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Tests: PostgreSQL im Docker-Container (Testcontainers) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- baut das ausführbare Jar -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!-- führt die Tests aus (alle Klassen …Test, auch die Integrationstests) -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-Duser.timezone=${test.timezone}</argLine>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

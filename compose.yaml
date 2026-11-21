@@ -1,0 +1,23 @@
+# KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
+#
+# Lokale Entwicklungsdatenbank. Start von Hand mit "docker compose up -d" im Wurzelordner; beim Start des Backends
+# aus backend/ startet Spring Boot sie selbst.
+# Benutzer und Passwort gelten nur lokal; die Datenbank ist nur vom eigenen Rechner erreichbar (127.0.0.1).
+# Port 5433 statt 5432, damit sie neben einer anderen lokalen PostgreSQL-Datenbank laufen kann.
+name: geschenke-manager
+
+services:
+  postgres:
+    # fester Stand über den Prüfwert
+    image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+    environment:
+      POSTGRES_DB: geschenke
+      POSTGRES_USER: geschenke
+      POSTGRES_PASSWORD: geschenke
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - geschenke-db:/var/lib/postgresql
+
+volumes:
+  geschenke-db:
