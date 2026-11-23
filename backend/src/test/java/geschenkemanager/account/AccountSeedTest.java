@@ -95,6 +95,28 @@ class AccountSeedTest {
     }
 
     @Test
+    @DisplayName("R.4, E3.1: zweiter Start gegen dieselbe Datenbank → kein doppeltes Konto, die festen Anlässe bleiben"
+            + " je einmal")
+    void secondStartKeepsAccountsAndOccasions() throws Exception {
+        String database = newDatabase();
+        List<String> frieda = account(0, "frieda", "passwort-mit-genug-zeichen", "Startprobe 0");
+        start(database, frieda).close();
+
+        try (ConfigurableApplicationContext context = start(database, frieda)) {
+            JdbcClient jdbc = JdbcClient.create(context.getBean(DataSource.class));
+            assertThat(jdbc.sql("select count(*) from account where username = 'frieda'")
+                            .query(Integer.class)
+                            .single())
+                    .isEqualTo(1);
+            assertThat(jdbc.sql("select o.kind from occasion o join account a on a.id = o.account_id"
+                                    + " where a.username = 'frieda'")
+                            .query(String.class)
+                            .list())
+                    .containsExactlyInAnyOrder("BIRTHDAY", "CHRISTMAS");
+        }
+    }
+
+    @Test
     @DisplayName("R.4, QZ-09: geändertes Passwort in den Einstellungen → beim nächsten Start neuer Hash, das alte"
             + " Passwort gilt nicht mehr")
     void changedPasswordIsRehashed() throws Exception {

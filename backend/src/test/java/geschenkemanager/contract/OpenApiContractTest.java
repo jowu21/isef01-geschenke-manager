@@ -52,14 +52,7 @@ class OpenApiContractTest {
             // Konto (getCsrf, login, logout, getAccount umgesetzt)
             "deleteAccount",
             "resetTestData",
-            // Personen
-            "listPersons",
-            "createPerson",
-            "getPerson",
-            "updatePerson",
-            "deletePerson",
-            // Anlässe
-            "listOccasions",
+            // Anlässe (listOccasions umgesetzt)
             "createOccasion",
             "getOccasion",
             "updateOccasion",
@@ -169,9 +162,10 @@ class OpenApiContractTest {
     }
 
     @Test
-    @DisplayName("Vertrag OpenAPI, Gegenprobe: Endpunkte werden ausgelesen, mit Präfix /api/v1 aus Spring MVC")
+    @DisplayName("Vertrag OpenAPI, Gegenprobe: Endpunkte werden ausgelesen, mit Präfix /api/v1 aus Spring MVC und"
+            + " Pfadvariablen als {}")
     void mappingsAreReadWithPrefix() {
-        assertThat(allMappings).contains("POST " + TEST_ONLY_PREFIX + "echo");
+        assertThat(allMappings).contains("POST " + TEST_ONLY_PREFIX + "echo", "GET " + ApiClient.API + "/persons/{}");
     }
 
     // ---------------------------------------------------------------- Vertrag lesen

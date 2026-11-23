@@ -1,6 +1,7 @@
 // KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 package geschenkemanager.account;
 
+import geschenkemanager.occasion.OccasionRepository;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -16,10 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Überträgt beim Start die Konten aus den Einstellungen ({@link AccountProperties}) in die Datenbank.
  *
- * <p>Fehlende Konten werden angelegt; bei vorhandenen werden Passwort, Anzeigename und das Kennzeichen „Testkonto“
- * übernommen. Konten, die nicht mehr in den Einstellungen stehen, bleiben mit ihren Daten erhalten, können sich aber
- * nicht mehr anmelden. Sind die Einstellungen fehlerhaft, startet die Anwendung nicht: So fällt ein Fehler am Server
- * sofort auf und nicht erst beim ersten Anmeldeversuch.
+ * <p>Fehlende Konten werden angelegt, jedes mit seinen festen Anlässen Geburtstag und Weihnachten (E3.1); bei
+ * vorhandenen werden Passwort, Anzeigename und das Kennzeichen „Testkonto“ übernommen. Konten, die nicht mehr in den
+ * Einstellungen stehen, bleiben mit ihren Daten erhalten, können sich aber nicht mehr anmelden. Sind die
+ * Einstellungen fehlerhaft, startet die Anwendung nicht: So fällt ein Fehler am Server sofort auf und nicht erst beim
+ * ersten Anmeldeversuch.
  */
 @Component
 public class AccountSeeder implements ApplicationRunner {
@@ -32,11 +34,17 @@ public class AccountSeeder implements ApplicationRunner {
     private final AccountProperties properties;
     private final AccountRepository accounts;
     private final PasswordEncoder passwordEncoder;
+    private final OccasionRepository occasions;
 
-    AccountSeeder(AccountProperties properties, AccountRepository accounts, PasswordEncoder passwordEncoder) {
+    AccountSeeder(
+            AccountProperties properties,
+            AccountRepository accounts,
+            PasswordEncoder passwordEncoder,
+            OccasionRepository occasions) {
         this.properties = properties;
         this.accounts = accounts;
         this.passwordEncoder = passwordEncoder;
+        this.occasions = occasions;
     }
 
     @Override
@@ -46,9 +54,10 @@ public class AccountSeeder implements ApplicationRunner {
         accounts.deactivateAll();
         for (AccountProperties.Entry entry : properties.accounts()) {
             Optional<Account> existing = accounts.findAnyByUsername(entry.username());
+            UUID id = existing.map(Account::id).orElseGet(UUID::randomUUID);
             if (existing.isEmpty()) {
                 accounts.insert(new Account(
-                        UUID.randomUUID(),
+                        id,
                         entry.username(),
                         passwordEncoder.encode(entry.password()),
                         entry.displayName(),
@@ -62,6 +71,7 @@ public class AccountSeeder implements ApplicationRunner {
                 accounts.update(
                         new Account(account.id(), account.username(), hash, entry.displayName(), entry.testAccount()));
             }
+            occasions.createFixedOccasions(id);
         }
         if (properties.accounts().isEmpty()) {
             LOG.warn("Keine Konten in den Einstellungen (geschenke.accounts); niemand kann sich anmelden.");

@@ -20,8 +20,6 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.exc.MismatchedInputException;
 
 /**
  * Übersetzt Fehler aus allen Controllern in das Fehlerformat der API ({@link Problem}).
@@ -96,16 +94,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     /**
      * Der Body ließ sich nicht in die erwartete Eingabe umwandeln. Kann die JSON-Bibliothek Jackson das Feld nennen
-     * (falscher Typ, falsches Format), ist es ein Feldfehler {@code MALFORMED}. Sonst ist die Anfrage als Ganzes
-     * nicht lesbar: kein gültiges JSON, kein Body oder kein Objekt an der Wurzel.
+     * (falscher Typ, falsches Format, Zahl zu groß), ist es ein Feldfehler {@code MALFORMED}. Sonst ist die Anfrage
+     * als Ganzes nicht lesbar: kein gültiges JSON, kein Body oder kein Objekt an der Wurzel.
      */
     private static Problem unreadableBody(HttpMessageNotReadableException ex, String path) {
-        if (ex.getCause() instanceof MismatchedInputException mismatch
-                && !mismatch.getPath().isEmpty()) {
-            FieldError error = FieldError.of(fieldPath(mismatch.getPath()), FieldErrorCode.MALFORMED);
-            return Problem.validation(path, List.of(error));
-        }
-        return Problem.of(ProblemCode.MALFORMED_REQUEST, path);
+        return JsonBodies.malformedField(ex.getCause())
+                .map(field -> Problem.validation(path, List.of(FieldError.of(field, FieldErrorCode.MALFORMED))))
+                .orElseGet(() -> Problem.of(ProblemCode.MALFORMED_REQUEST, path));
     }
 
     /**
@@ -117,21 +112,5 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             return Problem.of(ProblemCode.NOT_FOUND, path);
         }
         return Problem.validation(path, List.of(FieldError.of(ex.getName(), FieldErrorCode.MALFORMED)));
-    }
-
-    /** Baut aus dem Weg durch das JSON den Feldnamen, z. B. {@code inner.value} oder {@code refs[1]}. */
-    private static String fieldPath(List<JacksonException.Reference> references) {
-        StringBuilder path = new StringBuilder();
-        for (JacksonException.Reference reference : references) {
-            if (reference.getPropertyName() != null) {
-                if (!path.isEmpty()) {
-                    path.append('.');
-                }
-                path.append(reference.getPropertyName());
-            } else {
-                path.append('[').append(reference.getIndex()).append(']');
-            }
-        }
-        return path.toString();
     }
 }
