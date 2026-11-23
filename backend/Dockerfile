@@ -1,0 +1,33 @@
+# KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
+#
+# Image des Backends in zwei Stufen: Die erste baut das Jar mit dem Maven Wrapper, die zweite enthält nur noch die
+# Java-Laufzeit und das Jar. Wer das Image baut, braucht deshalb weder Java noch Maven, nur Docker.
+# Die Basis-Images sind über ihren Prüfwert auf einen festen Stand festgelegt; neue Stände schlägt Dependabot vor.
+
+# ---- Stufe 1: bauen
+FROM eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe02ec39f572c652cacfd3 AS build
+WORKDIR /src
+# Zuerst nur, was die Abhängigkeiten bestimmt: Solange sich pom.xml nicht ändert, nimmt Docker die heruntergeladenen
+# Bibliotheken beim nächsten Bauen aus dem Zwischenspeicher.
+COPY .mvn/ .mvn/
+COPY mvnw pom.xml ./
+RUN chmod +x mvnw && ./mvnw -B -ntp -q dependency:go-offline
+COPY src/ src/
+# Ohne Tests: Sie brauchen selbst Docker (Testcontainers) und laufen in der CI und mit "./mvnw verify".
+RUN ./mvnw -B -ntp -q -DskipTests package && cp target/geschenkemanager-*.jar /app.jar
+
+# ---- Stufe 2: ausführen
+FROM eclipse-temurin:25-jre@sha256:4ed132f6832e9804b123e89a849a7b4502756ae64a4ee08ebab939d9d5d0a9fa
+# eigener Benutzer ohne besondere Rechte statt root
+RUN useradd --system --uid 10001 --home-dir /app geschenke && mkdir -p /app && chown geschenke /app
+WORKDIR /app
+COPY --from=build /app.jar app.jar
+USER geschenke
+# höchstens 60 % des Speichers, den der Container bekommt, für Java
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60"
+EXPOSE 8080
+# Gesund ist der Container, sobald die Anwendung auf Port 8080 Verbindungen annimmt; geprüft mit Bordmitteln der Shell,
+# ohne zusätzliche Pakete.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=6 \
+    CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1
+ENTRYPOINT ["java", "-jar", "app.jar"]

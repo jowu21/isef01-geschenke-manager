@@ -1,0 +1,54 @@
+# KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
+#
+# Backend und Datenbank lokal starten, z. B. für die Arbeit am Frontend: "docker compose up --build" im Wurzelordner.
+# Schritt für Schritt: backend/README.md.
+#
+# - Beide Dienste sind nur vom eigenen Rechner erreichbar (127.0.0.1).
+# - Die Konten für die Anmeldung kommen aus der Datei .env (Vorlage: .env.example); sie steht nicht im Repository.
+# - Benutzer und Passwort der Datenbank gelten nur für diese lokale Datenbank.
+# - Port 5433 statt 5432, damit die Datenbank neben einer anderen lokalen PostgreSQL-Datenbank laufen kann.
+name: geschenke-manager
+
+services:
+  postgres:
+    # fester Stand über den Prüfwert, wie die Basis-Images im Dockerfile
+    image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+    environment:
+      POSTGRES_DB: geschenke
+      POSTGRES_USER: geschenke
+      POSTGRES_PASSWORD: geschenke
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - geschenke-db:/var/lib/postgresql
+    # "gesund", sobald die Datenbank Verbindungen annimmt; darauf wartet das Backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U geschenke -d geschenke"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    # wird aus dem Quelltext in backend/ gebaut (backend/Dockerfile)
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/geschenke
+      SPRING_DATASOURCE_USERNAME: geschenke
+      SPRING_DATASOURCE_PASSWORD: geschenke
+      # Konten aus .env (Einstellungen geschenke.accounts[0] und [1] der Anwendung)
+      GESCHENKE_ACCOUNTS_0_USERNAME: ${KONTO_1_BENUTZERNAME:?Die Datei .env fehlt - bitte .env.example nach .env kopieren}
+      GESCHENKE_ACCOUNTS_0_PASSWORD: ${KONTO_1_PASSWORT:?KONTO_1_PASSWORT fehlt in .env}
+      GESCHENKE_ACCOUNTS_0_DISPLAYNAME: ${KONTO_1_ANZEIGENAME:?KONTO_1_ANZEIGENAME fehlt in .env}
+      GESCHENKE_ACCOUNTS_0_TESTACCOUNT: "true"
+      GESCHENKE_ACCOUNTS_1_USERNAME: ${KONTO_2_BENUTZERNAME:?KONTO_2_BENUTZERNAME fehlt in .env}
+      GESCHENKE_ACCOUNTS_1_PASSWORD: ${KONTO_2_PASSWORT:?KONTO_2_PASSWORT fehlt in .env}
+      GESCHENKE_ACCOUNTS_1_DISPLAYNAME: ${KONTO_2_ANZEIGENAME:?KONTO_2_ANZEIGENAME fehlt in .env}
+      GESCHENKE_ACCOUNTS_1_TESTACCOUNT: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  geschenke-db:

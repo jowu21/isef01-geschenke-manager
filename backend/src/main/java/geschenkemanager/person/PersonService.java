@@ -1,0 +1,110 @@
+// KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
+package geschenkemanager.person;
+
+import geschenkemanager.common.ApiException;
+import geschenkemanager.common.ProblemCode;
+import java.text.Collator;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Personen eines Kontos lesen, anlegen, ändern und löschen (E1.1, E1.2, E3.3).
+ *
+ * <p>Jede Methode bekommt das Konto des angemeldeten Benutzers; eine Person eines anderen Kontos gilt als nicht
+ * vorhanden (404), damit sich fremde Kennungen nicht einmal bestätigen lassen (QZ-08). Anlegen, Ändern und Löschen
+ * laufen je in einer Transaktion: Person und Zuweisungen werden ganz oder gar nicht gespeichert (QZ-06).
+ */
+@Service
+public class PersonService {
+
+    private final PersonRepository persons;
+    private final PersonValidator validator;
+    private final Clock clock;
+
+    PersonService(PersonRepository persons, PersonValidator validator, Clock clock) {
+        this.persons = persons;
+        this.validator = validator;
+        this.clock = clock;
+    }
+
+    /**
+     * Alle Personen des Kontos, sortiert nach Name wie im deutschen Wörterbuch: ohne Unterschied von Groß- und
+     * Kleinschreibung, Umlaute wie die Grundbuchstaben.
+     */
+    @Transactional(readOnly = true)
+    public List<Person> list(UUID accountId) {
+        Map<UUID, List<UUID>> occasionIds = persons.occasionIdsByPerson(accountId);
+        LocalDate today = LocalDate.now(clock);
+        Collator german = Collator.getInstance(Locale.GERMAN);
+        german.setStrength(Collator.PRIMARY);
+        return persons.findAll(accountId).stream()
+                .sorted(Comparator.comparing(PersonRepository.Row::name, german)
+                        .thenComparing(PersonRepository.Row::id))
+                .map(row -> person(row, occasionIds.getOrDefault(row.id(), List.of()), today))
+                .toList();
+    }
+
+    /** Eine Person des Kontos; 404, wenn es sie dort nicht gibt. */
+    @Transactional(readOnly = true)
+    public Person get(UUID accountId, UUID id) {
+        PersonRepository.Row row =
+                persons.find(accountId, id).orElseThrow(() -> ApiException.of(ProblemCode.NOT_FOUND));
+        List<UUID> occasionIds = persons.occasionIdsByPerson(accountId).getOrDefault(id, List.of());
+        return person(row, occasionIds, LocalDate.now(clock));
+    }
+
+    /** Legt eine Person an und weist sie den genannten Anlässen zu. */
+    @Transactional
+    public Person create(UUID accountId, JsonNode body) {
+        PersonData data = validator.validate(body, accountId, false);
+        UUID id = UUID.randomUUID();
+        persons.insert(accountId, id, data);
+        persons.replaceOccasions(id, data.occasionIds());
+        return get(accountId, id);
+    }
+
+    /** Ändert alle Angaben der Person; die genannten Anlässe ersetzen die bisherigen Zuweisungen. */
+    @Transactional
+    public Person update(UUID accountId, UUID id, JsonNode body) {
+        if (persons.find(accountId, id).isEmpty()) {
+            throw ApiException.of(ProblemCode.NOT_FOUND);
+        }
+        PersonData data = validator.validate(body, accountId, true);
+        if (!persons.update(accountId, id, data)) {
+            // inzwischen von einer anderen Anfrage gelöscht
+            throw ApiException.of(ProblemCode.NOT_FOUND);
+        }
+        persons.replaceOccasions(id, data.occasionIds());
+        return get(accountId, id);
+    }
+
+    /** Löscht die Person mit allem, was an ihr hängt (E1.2); 404, wenn es sie in diesem Konto nicht gibt. */
+    @Transactional
+    public void delete(UUID accountId, UUID id) {
+        if (!persons.delete(accountId, id)) {
+            throw ApiException.of(ProblemCode.NOT_FOUND);
+        }
+    }
+
+    private static Person person(PersonRepository.Row row, List<UUID> occasionIds, LocalDate today) {
+        Birthday birthday = row.birthday();
+        return new Person(
+                row.id(),
+                row.name(),
+                row.relation(),
+                birthday,
+                row.note(),
+                occasionIds,
+                List.of(),
+                birthday == null ? null : birthday.age(today),
+                birthday == null ? null : birthday.next(today));
+    }
+}
