@@ -1,6 +1,39 @@
 
 <script setup>
-import { ref, watch } from 'vue'
+
+import { ref, watch, computed } from 'vue'
+
+
+const API_BASIS_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+
+async function apiAntwortPruefen(response) {
+  
+if (!response.ok) {
+  const fehlerdaten = await response.json().catch(() => null)
+
+  const fehlercode = fehlerdaten?.code
+
+  throw new Error(
+    fehlercode
+      ? `API-Fehler: ${fehlercode} (HTTP ${response.status})`
+      : `API-Anfrage fehlgeschlagen (HTTP ${response.status})`
+  )
+}
+
+
+  return response.json()
+}
+
+
+
+function itemsAusApi(apiAntwort) {
+  if (!Array.isArray(apiAntwort?.items)) {
+    throw new Error('Ungültiges Listenformat der API-Antwort')
+  }
+
+  return apiAntwort.items
+}
+
 
 const emit = defineEmits(['eintrag-oeffnen'])
 
@@ -10,6 +43,12 @@ function eintragAnklicken(typ, id) {
 
 const formularSichtbar = ref(false)
 
+const apiFehler = ref('')
+
+const apiLaedt = ref(false)
+
+const apiDatenGeladen = ref(false)
+
 const name = ref('')
 const beziehung = ref('')
 
@@ -18,14 +57,67 @@ const notiz = ref('')
 const geburtstag = ref('')
 const geburtsjahr = ref('')
 
-const manuelleAltersgruppe = ref('')
-
 const geburtstagAktiv = ref(true)
 const weihnachtenAktiv = ref(true)
 
 const eigeneAnlaesse = ref(
   JSON.parse(localStorage.getItem('geschenke-manager-anlaesse') || '[]')
 )
+
+const festeAnlaesseAusApi = ref([])
+
+function anlassAusApi(apiAnlass) {
+  return {
+    ...apiAnlass,
+    personenIds: apiAnlass.personIds || []
+  }
+}
+
+
+function eigeneAnlaesseAusApi(apiAnlaesse) {
+  return apiAnlaesse
+    .filter(anlass => anlass.kind === 'CUSTOM')
+    .map(anlassAusApi)
+}
+
+function anlassListeAusApi(apiAntwort) {
+  return eigeneAnlaesseAusApi(
+    itemsAusApi(apiAntwort)
+  )
+}
+
+function festeAnlaesseFiltern(apiAnlaesse) {
+  return apiAnlaesse.filter(
+    anlass =>
+      anlass.kind === 'BIRTHDAY' ||
+      anlass.kind === 'CHRISTMAS'
+  )
+}
+
+async function anlaesseVonApiLaden() {
+  try {
+    
+const response = await fetch(`${API_BASIS_URL}/occasions`, {
+  credentials: 'include'
+})
+
+const daten = await apiAntwortPruefen(response)
+
+festeAnlaesseAusApi.value = festeAnlaesseFiltern(
+  itemsAusApi(daten)
+)
+
+return anlassListeAusApi(daten)
+
+
+    
+  } catch (fehler) {
+    apiFehler.value = 'Die Anlässe konnten nicht geladen werden.'
+    console.error('Fehler beim Laden der Anlässe:', fehler)
+    return null
+  }
+}
+
 
 const ausgewaehlteAnlassIds = ref([])
 
@@ -61,6 +153,55 @@ watch(
   { deep: true }
 )
 
+function personenSeiteAusApi(personenAntwort, geschenkeAntwort, anlaesseAntwort) {
+  return {
+    personen: personenListeAusApi(personenAntwort),
+    geschenke: geschenkeListeAusApi(geschenkeAntwort),
+    anlaesse: anlassListeAusApi(anlaesseAntwort)
+  }
+}
+
+async function personenSeiteLaden() {
+  apiLaedt.value = true
+  apiFehler.value = ''
+
+  try {
+    const [geladenePersonen, geladeneGeschenke, geladeneAnlaesse] =
+      await Promise.all([
+        personenVonApiLaden(),
+        geschenkeVonApiLaden(),
+        anlaesseVonApiLaden()
+      ])
+
+    
+if (
+  geladenePersonen === null ||
+  geladeneGeschenke === null ||
+  geladeneAnlaesse === null
+) {
+  apiFehler.value =
+    'Die Daten konnten nicht vollständig geladen werden. Bitte versuche es erneut.'
+  return null
+}
+
+
+    return {
+      personen: geladenePersonen,
+      geschenke: geladeneGeschenke,
+      anlaesse: geladeneAnlaesse
+    }
+  } finally {
+    apiLaedt.value = false
+  }
+}
+
+const sortiertePersonen = computed(() => {
+  return [...personen.value].sort((a, b) =>
+    a.name.localeCompare(b.name, 'de')
+  )
+})
+
+
 const bearbeitetePersonId = ref(null)
 
 const geoeffnetePersonId = ref(null)
@@ -82,6 +223,16 @@ const bearbeiteterGeschenktitel = ref('')
 const bearbeitetesSchenkdatum = ref('')
 const bearbeiteterGeschenklink = ref('')
 
+function vergangenesGeschenkFuerApi(geschenk) {
+  return {
+    title: bearbeiteterGeschenktitel.value.trim(),
+    description: geschenk.beschreibung || null,
+    url: bearbeiteterGeschenklink.value.trim() || null,
+    occasionId: geschenk.occasionId || null,
+    givenDate: bearbeitetesSchenkdatum.value
+  }
+}
+
 function vergangenesGeschenkAenderungenSpeichern() {
   const titel = bearbeiteterGeschenktitel.value.trim()
   const datum = bearbeitetesSchenkdatum.value
@@ -91,6 +242,14 @@ function vergangenesGeschenkAenderungenSpeichern() {
     alert('Bitte gib einen Geschenktitel ein.')
     return
   }
+
+const link = bearbeiteterGeschenklink.value.trim()
+
+if (link.length > 2000 || (link && !/^https?:\/\/.+/i.test(link))) {
+  alert('Bitte gib einen gültigen Link mit maximal 2000 Zeichen ein, der mit http:// oder https:// beginnt.')
+  return
+}
+
 
   const datumGueltig =
     /^\d{4}-\d{2}-\d{2}$/.test(datum) &&
@@ -173,6 +332,63 @@ const geschenkideen = ref(
   )
 )
 
+function geschenkAusApi(apiGeschenk) {
+  return {
+    ...apiGeschenk,
+    titel: apiGeschenk.title,
+    beschreibung: apiGeschenk.description || '',
+    link: apiGeschenk.url || '',
+    bild: apiGeschenk.imageUrl || '',
+    geschenktAm: apiGeschenk.givenDate || ''
+  }
+}
+
+
+
+function geschenkeAusApiAufteilen(apiGeschenke) {
+  const geschenke = apiGeschenke.map(geschenkAusApi)
+
+  return {
+    ideen: geschenke.filter(
+      geschenk => geschenk.status === 'IDEA'
+    ),
+    geplant: geschenke.filter(
+      geschenk =>
+        geschenk.status === 'IN_PROGRESS' ||
+        geschenk.status === 'READY'
+    ),
+    vergangen: geschenke.filter(
+      geschenk => geschenk.status === 'GIVEN'
+    )
+  }
+}
+
+function geschenkeListeAusApi(apiAntwort) {
+  return geschenkeAusApiAufteilen(
+    itemsAusApi(apiAntwort)
+  )
+}
+
+async function geschenkeVonApiLaden() {
+  try {
+    
+const response = await fetch(`${API_BASIS_URL}/gifts`, {
+  credentials: 'include'
+})
+
+
+    const daten = await apiAntwortPruefen(response)
+
+    return geschenkeListeAusApi(daten)
+  } catch (fehler) {
+    apiFehler.value = 'Die Geschenke konnten nicht geladen werden.'
+    console.error('Fehler beim Laden der Geschenke:', fehler)
+    return null
+  }
+}
+
+
+
 function geschenkideenDerPerson(personId) {
   return geschenkideen.value.filter(
     idee => idee.personId === personId
@@ -216,6 +432,104 @@ function kategorieIstOffen(personId, kategorie) {
 
   return !!geoeffneteKategorien.value[schluessel]
 }
+
+
+
+function geburtstagFuerApi() {
+  if (!geburtstag.value) {
+    return null
+  }
+
+  const [tag, monat] = geburtstag.value.split('.').map(Number)
+
+  return {
+    day: tag,
+    month: monat,
+    year: geburtsjahr.value ? Number(geburtsjahr.value) : null
+  }
+}
+
+function anlassIdsFuerApi() {
+  const ids = [...ausgewaehlteAnlassIds.value]
+
+  
+const geburtstagsAnlass = festeAnlaesseAusApi.value.find(
+  anlass => anlass.kind === 'BIRTHDAY'
+)
+
+
+  
+const weihnachtsAnlass = festeAnlaesseAusApi.value.find(
+  anlass => anlass.kind === 'CHRISTMAS'
+)
+
+
+  if (geburtstag.value && geburtstagAktiv.value && geburtstagsAnlass) {
+    ids.push(geburtstagsAnlass.id)
+  }
+
+  if (weihnachtenAktiv.value && weihnachtsAnlass) {
+    ids.push(weihnachtsAnlass.id)
+  }
+
+  return [...new Set(ids)]
+}
+
+function personFuerApi() {
+  return {
+    name: name.value.trim(),
+    relation: beziehung.value.trim(),
+    birthday: geburtstagFuerApi(),
+    note: notiz.value.trim() || null,
+
+
+occasionIds: anlassIdsFuerApi()
+  }
+}
+
+function personAusApi(apiPerson) {
+  const birthday = apiPerson.birthday
+
+  return {
+    ...apiPerson,
+
+occasionIds: apiPerson.occasionIds || [],
+
+    beziehung: apiPerson.relation,
+    notiz: apiPerson.note || '',
+    geburtstag: birthday
+      ? `${String(birthday.day).padStart(2, '0')}.${String(birthday.month).padStart(2, '0')}`
+      : '',
+    geburtsjahr: birthday?.year ? String(birthday.year) : ''
+  }
+}
+
+
+function personenListeAusApi(apiAntwort) {
+  return itemsAusApi(apiAntwort).map(personAusApi)
+}
+
+
+async function personenVonApiLaden() {
+  try {
+    
+const response = await fetch(`${API_BASIS_URL}/persons`, {
+  credentials: 'include'
+})
+
+
+    const daten = await apiAntwortPruefen(response)
+
+    return personenListeAusApi(daten)
+  } catch (fehler) {
+    apiFehler.value = 'Die Personen konnten nicht geladen werden.'
+
+
+console.error('Fehler beim Laden der Personen:', fehler)
+    return null
+  }
+}
+
 
 
 function geburtstagIstGueltig() {
@@ -275,7 +589,7 @@ function altersgruppeBerechnen(person) {
 
   
 if (alter === null) {
-  return person.manuelleAltersgruppe || 'Unbekannt'
+  return 'Unbekannt'
 }
 
 
@@ -302,7 +616,7 @@ function personSpeichern() {
   }
 
 if (!geburtstagIstGueltig()) {
-  alert('Bitte gib einen gültigen Geburtstag im Format TT.MM ein. Das Geburtsjahr ist optional.')
+  alert('Bitte gib einen gültigen Geburtstag im Format TT.MM ein. Ein Geburtsjahr kann nur zusammen mit Tag und Monat angegeben werden.')
   return
 }
 
@@ -319,9 +633,6 @@ if (!geburtstagIstGueltig()) {
 
 person.geburtstag = geburtstag.value
 person.geburtsjahr = geburtsjahr.value
-person.manuelleAltersgruppe = geburtsjahr.value
-  ? ''
-  : manuelleAltersgruppe.value
 
 anlassZuordnungenSpeichern(person.id)
 
@@ -342,11 +653,7 @@ personen.value.push({
   beziehung: beziehung.value.trim(),
   notiz: notiz.value.trim(),
   geburtstag: geburtstag.value,
-  geburtsjahr: geburtsjahr.value,
-  manuelleAltersgruppe: geburtsjahr.value
-  ? ''
-  : manuelleAltersgruppe.value
-
+  geburtsjahr: geburtsjahr.value
 })
 
 anlassZuordnungenSpeichern(neuePersonId)
@@ -362,7 +669,6 @@ beziehung.value = ''
 notiz.value = ''
 geburtstag.value = ''
 geburtsjahr.value = ''
-manuelleAltersgruppe.value = ''
 bearbeitetePersonId.value = null
 formularSichtbar.value = false
 
@@ -497,20 +803,35 @@ function personBearbeiten(person) {
 
 geburtstag.value = person.geburtstag || ''
 geburtsjahr.value = person.geburtsjahr || ''
-manuelleAltersgruppe.value = person.manuelleAltersgruppe || ''
-
-geburtstagAktiv.value = !geburtstagAusnahmen.value.includes(person.id)
-weihnachtenAktiv.value = !weihnachtenAusnahmen.value.includes(person.id)
 
 
+geburtstagAktiv.value = person.occasionIds
+  ? person.occasionIds.some(id =>
+      festeAnlaesseAusApi.value.some(
+        anlass => anlass.id === id && anlass.kind === 'BIRTHDAY'
+      )
+    )
+  : !geburtstagAusnahmen.value.includes(person.id)
 
-  const gespeicherteAnlaesse = JSON.parse(
-    localStorage.getItem('geschenke-manager-anlaesse') || '[]'
-  )
+weihnachtenAktiv.value = person.occasionIds
+  ? person.occasionIds.some(id =>
+      festeAnlaesseAusApi.value.some(
+        anlass => anlass.id === id && anlass.kind === 'CHRISTMAS'
+      )
+    )
+  : !weihnachtenAusnahmen.value.includes(person.id)
 
-  ausgewaehlteAnlassIds.value = gespeicherteAnlaesse
-    .filter(anlass => (anlass.personenIds || []).includes(person.id))
-    .map(anlass => anlass.id)
+
+
+  
+ausgewaehlteAnlassIds.value = person.occasionIds
+  ? person.occasionIds.filter(id =>
+      eigeneAnlaesse.value.some(anlass => anlass.id === id)
+    )
+  : eigeneAnlaesse.value
+      .filter(anlass => (anlass.personenIds || []).includes(person.id))
+      .map(anlass => anlass.id)
+
 
   formularSichtbar.value = true
 }
@@ -525,7 +846,6 @@ function formularSchliessen() {
 
 geburtstag.value = ''
 geburtsjahr.value = ''
-manuelleAltersgruppe.value = ''
 
 geburtstagAktiv.value = true
 weihnachtenAktiv.value = true
@@ -553,6 +873,15 @@ function formularOeffnen() {
   <section>
     <h1>Personen</h1>
 
+<p v-if="apiFehler" role="alert" class="api-fehler">
+  {{ apiFehler }}
+</p>
+
+<p v-if="apiLaedt" role="status" class="api-ladehinweis">
+  ⏳ Personen und Geschenke werden geladen ...
+</p>
+
+
     <p>Hier verwaltest du die Personen, für die du Geschenke planst.</p>
 
     
@@ -573,11 +902,10 @@ function formularOeffnen() {
 </h2>
 
   <label for="name">Name</label>
-  <input id="name" type="text" v-model="name" />
-
+<input id="name" type="text" v-model="name" maxlength="200" />
   <label for="beziehung">Beziehung</label>
-  <input id="beziehung" type="text" v-model="beziehung" />
 
+<input id="beziehung" type="text" v-model="beziehung" maxlength="100" />
 <label for="geburtstag">Geburtstag (optional)</label>
 <input
   id="geburtstag"
@@ -587,40 +915,29 @@ function formularOeffnen() {
   maxlength="5"
 />
 
-<label for="geburtsjahr">Geburtsjahr (optional)</label>
+<label for="geburtsjahr">Geburtsjahr (optional, nur mit Geburtstag)</label>
+
 <input
   id="geburtsjahr"
   type="number"
   v-model="geburtsjahr"
   placeholder="Zum Beispiel 1998"
   min="1900"
-  max="2100"
+  :max="new Date().getFullYear()"
 />
 
-<label v-if="!geburtsjahr" for="altersgruppe">
-  Altersgruppe (optional)
-</label>
-
-<select
-  v-if="!geburtsjahr"
-  id="altersgruppe"
-  v-model="manuelleAltersgruppe"
->
-  <option value="">Bitte auswählen</option>
-  <option value="Kind">Kind (0–7 Jahre)</option>
-  <option value="Jugendlicher">Jugendlicher (8–18 Jahre)</option>
-  <option value="Erwachsener">Erwachsener (19–65 Jahre)</option>
-  <option value="Senior">Senior (ab 66 Jahren)</option>
-</select>
 
 
 <label for="notiz">Notiz (optional)</label>
+
 <textarea
   id="notiz"
   v-model="notiz"
   rows="3"
+  maxlength="2000"
   placeholder="Zum Beispiel Hobbys, Wünsche oder Vorlieben"
 ></textarea>
+
 
 <h3>Geschenkanlässe</h3>
 
@@ -683,7 +1000,9 @@ function formularOeffnen() {
       
 <div v-else class="personen-grid">
   <article
-    v-for="person in personen"
+    
+v-for="person in sortiertePersonen"
+
     :key="person.id"
     class="personen-karte"
   >
@@ -697,13 +1016,6 @@ function formularOeffnen() {
 <p v-if="alterBerechnen(person) !== null" class="beziehung">
   Alter: {{ alterBerechnen(person) }} Jahre
   · {{ altersgruppeBerechnen(person) }}
-</p>
-
-<p
-  v-else-if="person.manuelleAltersgruppe"
-  class="beziehung"
->
-  Altersgruppe: {{ altersgruppeBerechnen(person) }}
 </p>
 
 
@@ -904,11 +1216,14 @@ function formularOeffnen() {
     Geschenktitel
   </label>
 
-  <input
-    :id="'titel-' + geschenk.id"
-    v-model="bearbeiteterGeschenktitel"
-    type="text"
-  />
+  
+<input
+  :id="'titel-' + geschenk.id"
+  v-model="bearbeiteterGeschenktitel"
+  type="text"
+  maxlength="200"
+/>
+
 
   <label :for="'datum-' + geschenk.id">
     Tatsächliches Schenkdatum
@@ -927,12 +1242,15 @@ function formularOeffnen() {
   Link zum Geschenk (optional)
 </label>
 
+
 <input
   :id="'link-' + geschenk.id"
   v-model="bearbeiteterGeschenklink"
   type="url"
+  maxlength="2000"
   placeholder="https://www.beispiel.de"
 />
+
 
 <div class="vergangenes-geschenk-formular-aktionen">
     <button
@@ -1300,6 +1618,26 @@ function formularOeffnen() {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+}
+
+.api-fehler {
+  padding: 12px 16px;
+  margin: 16px 0;
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.api-ladehinweis {
+  padding: 12px 16px;
+  margin: 16px 0;
+  background-color: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 14px;
 }
 
 

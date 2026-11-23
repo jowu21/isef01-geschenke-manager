@@ -16,6 +16,49 @@ const wiederholung = ref('jaehrlich')
 
 const bearbeiteterAnlassId = ref(null)
 
+function wiederholungFuerApi() {
+  return wiederholung.value === 'jaehrlich' ? 'YEARLY' : 'ONCE'
+}
+
+
+
+function anlassFuerApi() {
+  return {
+    name: name.value.trim(),
+    date: datum.value,
+    recurrence: wiederholungFuerApi()
+  }
+}
+
+function anlassPersonenFuerApi(anlass) {
+  return {
+    personIds: [...(anlass.personenIds || [])]
+  }
+}
+
+function geburtstagAusApi(birthday) {
+  if (!birthday) return null
+
+  return `${String(birthday.day).padStart(2, '0')}.${String(birthday.month).padStart(2, '0')}`
+}
+
+function festeAnlaesseAusApi(alleAnlaesse) {
+  return {
+    geburtstag: alleAnlaesse.find(
+      anlass => anlass.kind === 'BIRTHDAY'
+    ) || null,
+    weihnachten: alleAnlaesse.find(
+      anlass => anlass.kind === 'CHRISTMAS'
+    ) || null
+  }
+}
+
+function istPersonLautApiZugeordnet(anlass, personId) {
+  return anlass?.personIds?.includes(personId) ?? false
+}
+
+
+
 
 
 const anlasse = ref(

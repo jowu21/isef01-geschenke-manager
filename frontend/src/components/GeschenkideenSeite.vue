@@ -40,14 +40,27 @@ const link = ref('')
 
 const bild = ref('')
 
+const bildDatei = ref(null)
+
 function bildEntfernen() {
   bild.value = ''
+
+bildDatei.value = null
 
   const dateiEingabe = document.getElementById('bild')
 
   if (dateiEingabe) {
     dateiEingabe.value = ''
   }
+}
+
+function geschenkideeBildFuerApi() {
+  if (!bildDatei.value) return null
+
+  const formData = new FormData()
+  formData.append('file', bildDatei.value)
+
+  return formData
 }
 
 function bildAuswaehlen(event) {
@@ -67,7 +80,8 @@ function bildAuswaehlen(event) {
     return
   }
 
-  const reader = new FileReader()
+bildDatei.value = datei
+ const reader = new FileReader()
 
   reader.onload = () => {
     bild.value = reader.result
@@ -79,6 +93,31 @@ function bildAuswaehlen(event) {
 const neueAufgabe = ref('')
 
 const aufgaben = ref([])
+
+function neueAufgabeFuerApi() {
+  return {
+    text: neueAufgabe.value.trim()
+  }
+}
+
+
+function zusaetzlicheAufgabenFuerApi() {
+  return aufgaben.value
+    .filter(aufgabe => aufgabe.text.trim())
+    .map(aufgabe => ({
+      text: aufgabe.text.trim()
+    }))
+}
+
+
+
+function aufgabeAktualisierenFuerApi(aufgabe) {
+  return {
+    text: aufgabe.text.trim(),
+    done: aufgabe.erledigt
+  }
+}
+
 
 function aufgabeHinzufuegen() {
   if (!neueAufgabe.value.trim()) return
@@ -94,16 +133,45 @@ function aufgabeHinzufuegen() {
   neueAufgabe.value = ''
 }
 
+
 function aufgabeLoeschen(id) {
   aufgaben.value = aufgaben.value.filter(
     aufgabe => aufgabe.id !== id
   )
+
+  if (aufgaben.value.length === 0 && bearbeiteteIdeeId.value !== null) {
+    aufgaben.value.push({
+      id: Date.now(),
+      text: 'Besorgen',
+      erledigt: false
+    })
+  }
 }
+
 
 
 const personen = ref([])
 
 const anlaesse = ref([])
+
+function anlassIdFuerApi(anlassId) {
+  if (!anlassId) return null
+
+  const festerAnlass = {
+    weihnachten: 'CHRISTMAS',
+    geburtstag: 'BIRTHDAY'
+  }
+
+  const kind = festerAnlass[anlassId]
+
+  if (!kind) return anlassId
+
+  const anlass = anlaesse.value.find(
+    eintrag => eintrag.kind === kind
+  )
+
+  return anlass?.id || null
+}
 
 const ausgewaehlterAnlass = ref('')
 const ausgewaehltePersonId = ref('')
@@ -134,13 +202,16 @@ const geburtstagVerfuegbar = computed(() => {
   return !ausnahmen.includes(ausgewaehltePersonId.value)
 })
 
+
 const verfuegbareEigeneAnlaesse = computed(() => {
   if (!ausgewaehltePersonId.value) return []
 
   return anlaesse.value.filter(anlass =>
+    (!anlass.kind || anlass.kind === 'CUSTOM') &&
     anlass.personenIds?.includes(ausgewaehltePersonId.value)
   )
 })
+
 
 watch(ausgewaehltePersonId, () => {
   ausgewaehlterAnlass.value = ''
@@ -148,6 +219,48 @@ watch(ausgewaehltePersonId, () => {
 
 
 const geschenkideen = ref([])
+
+function geschenkideeAusApi(apiIdee) {
+  return {
+    ...apiIdee,
+    titel: apiIdee.title,
+    beschreibung: apiIdee.description || '',
+    link: apiIdee.url || '',
+    anlassId: apiIdee.occasionId || '',
+    bild: apiIdee.imageUrl || '',
+    aufgaben: (apiIdee.tasks || []).map(aufgabe => ({
+      id: aufgabe.id,
+      text: aufgabe.text,
+      erledigt: aufgabe.done
+    }))
+  }
+}
+
+
+function geschenkideeFuerApi() {
+  return {
+    title: titel.value.trim(),
+
+personId: ausgewaehltePersonId.value,
+    description: beschreibung.value.trim() || null,
+    url: link.value.trim() || null,
+    
+
+occasionId: anlassIdFuerApi(ausgewaehlterAnlass.value),
+givenDate: null
+
+  }
+}
+
+function geschenkideeAktualisierenFuerApi() {
+  return {
+    title: titel.value.trim(),
+    description: beschreibung.value.trim() || null,
+    url: link.value.trim() || null,
+    occasionId: anlassIdFuerApi(ausgewaehlterAnlass.value),
+    givenDate: null
+  }
+}
 
 
 const sichtbareGeschenkideen = computed(() => {
@@ -161,6 +274,7 @@ const bearbeiteteIdeeId = ref(null)
 
 const formularSichtbar = ref(false)
 
+
 function anlassNameErmitteln(anlassId) {
   if (!anlassId) return 'Kein Anlass'
 
@@ -168,11 +282,17 @@ function anlassNameErmitteln(anlassId) {
   if (anlassId === 'geburtstag') return '🎂 Geburtstag'
 
   const anlass = anlaesse.value.find(
-    anlass => anlass.id === anlassId
+    eintrag => eintrag.id === anlassId
   )
 
-  return anlass?.name || 'Unbekannter Anlass'
+  if (!anlass) return 'Unbekannter Anlass'
+
+  if (anlass.kind === 'CHRISTMAS') return '🎄 Weihnachten'
+  if (anlass.kind === 'BIRTHDAY') return '🎂 Geburtstag'
+
+  return anlass.name
 }
+
 
 function aufgabenStatusErmitteln(idee) {
   if (!idee.aufgaben?.length) return 'Keine Aufgaben'
@@ -184,27 +304,11 @@ function aufgabenStatusErmitteln(idee) {
   return `${erledigteAufgaben.length} von ${idee.aufgaben.length} erledigt`
 }
 
+
 function geschenkideeStatusErmitteln(idee) {
-  const aufgaben = idee.aufgaben || []
-
-  if (aufgaben.length === 0) {
-    return 'Offen'
-  }
-
-  const erledigteAufgaben = aufgaben.filter(
-    aufgabe => aufgabe.erledigt
-  ).length
-
-  if (erledigteAufgaben === aufgaben.length) {
-    return 'Fertig'
-  }
-
-  if (erledigteAufgaben > 0) {
-    return 'In Arbeit'
-  }
-
-  return 'Offen'
+  return 'Idee'
 }
+
 
 
 function aufgabenSpeichern() {
@@ -215,11 +319,34 @@ function aufgabenSpeichern() {
 }
 
 
+
+function sollGeschenkideeUmgewandeltWerden() {
+  return Boolean(ausgewaehlterAnlass.value)
+}
+
+
+function geschenkideeUmwandelnFuerApi() {
+  return {
+    occasionId: anlassIdFuerApi(ausgewaehlterAnlass.value)
+  }
+}
+
+
 function geschenkideeSpeichern() {
   if (!titel.value.trim()) {
     alert('Bitte gib einen Titel für die Geschenkidee ein.')
     return
   }
+
+if (!ausgewaehltePersonId.value) {
+  alert('Bitte wähle eine Person für die Geschenkidee aus.')
+  return
+}
+
+if (link.value.trim() && !/^https?:\/\/.+/i.test(link.value.trim())) {
+  alert('Bitte gib einen gültigen Link ein, der mit http:// oder https:// beginnt.')
+  return
+}
 
 
   
@@ -241,7 +368,9 @@ idee.bild = bild.value
   idee.anlassId = ausgewaehlterAnlass.value
   idee.aufgaben = aufgaben.value.map(aufgabe => ({ ...aufgabe }))
 
-if (idee.personId && idee.anlassId) {
+
+if (sollGeschenkideeUmgewandeltWerden()) {
+
   geschenke.value.push({ ...idee })
 
   geschenkideen.value = geschenkideen.value.filter(
@@ -268,12 +397,17 @@ const neueGeschenkidee = {
   link: link.value.trim(),
   bild: bild.value,
   anlassId: ausgewaehlterAnlass.value,
-  aufgaben: [...aufgaben.value]
+  
+aufgaben: aufgaben.value.length > 0
+  ? [...aufgaben.value]
+  : [{ id: Date.now() + 1, text: 'Besorgen', erledigt: false }]
+
 }
 
 
 
-if (neueGeschenkidee.personId && neueGeschenkidee.anlassId) {
+
+if (sollGeschenkideeUmgewandeltWerden()) {
   geschenke.value.push(neueGeschenkidee)
 
   localStorage.setItem(
@@ -299,6 +433,8 @@ titel.value = ''
 beschreibung.value = ''
 
 bild.value = ''
+
+bildDatei.value = null
 
 link.value = ''
 
@@ -356,6 +492,8 @@ link.value = idee.link || ''
 
 bild.value = idee.bild || ''
 
+bildDatei.value = null
+
 
 aufgaben.value = (idee.aufgaben || []).map(
   aufgabe => ({ ...aufgabe })
@@ -383,6 +521,9 @@ if (dateiEingabe) {
 link.value = ''
 
 bild.value = ''
+
+bildDatei.value = null
+
 
   ausgewaehltePersonId.value = ''
   ausgewaehlterAnlass.value = ''
@@ -468,13 +609,25 @@ zurGeschenkideeScrollen()
   id="titel"
   v-model="titel"
   type="text"
+
+maxlength="200"
+
   placeholder="z. B. Konzertkarten"
 />
 
 
 <label for="person">Für welche Person?</label>
 
-<select id="person" v-model="ausgewaehltePersonId">
+
+<select
+  id="person"
+  v-model="ausgewaehltePersonId"
+  
+
+:disabled="bearbeiteteIdeeId !== null"
+
+>
+
   <option value="">Bitte Person auswählen</option>
 
   <option
@@ -491,6 +644,9 @@ zurGeschenkideeScrollen()
 <textarea
   id="beschreibung"
   v-model="beschreibung"
+
+maxlength="2000"
+
   placeholder="z. B. Konzertkarten für die Lieblingsband"
   rows="4"
 ></textarea>
@@ -500,6 +656,9 @@ zurGeschenkideeScrollen()
   id="link"
   v-model="link"
   type="url"
+
+maxlength="2000"
+
   placeholder="https://www.beispiel.de"
 />
 
@@ -559,6 +718,9 @@ v-for="anlass in verfuegbareEigeneAnlaesse"
   id="neueAufgabe"
   v-model="neueAufgabe"
   type="text"
+
+maxlength="200"
+
   placeholder="z. B. Geschenk bestellen"
 />
 
@@ -687,11 +849,13 @@ v-for="anlass in verfuegbareEigeneAnlaesse"
   <li v-for="aufgabe in idee.aufgaben" :key="aufgabe.id">
     <label>
       
+
 <input
   type="checkbox"
-  v-model="aufgabe.erledigt"
-  @change="aufgabenSpeichern"
+  :checked="aufgabe.erledigt"
+  disabled
 />
+
 
       {{ aufgabe.text }}
     </label>

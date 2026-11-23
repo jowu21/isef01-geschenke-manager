@@ -32,6 +32,39 @@ const geschenke = ref([])
 const personen = ref([])
 
 const vergangeneGeschenke = ref([])
+
+function vergangeneGeschenkeAusApi(alleGeschenke) {
+  return alleGeschenke.filter(
+    geschenk => geschenk.status === 'GIVEN'
+  )
+}
+
+function geplanteGeschenkeAusApi(alleGeschenke) {
+  return alleGeschenke.filter(
+    geschenk =>
+      geschenk.status === 'IN_PROGRESS' ||
+      geschenk.status === 'READY'
+  )
+}
+
+function geschenkAusApi(apiGeschenk) {
+  return {
+    ...apiGeschenk,
+    titel: apiGeschenk.title,
+    beschreibung: apiGeschenk.description || '',
+    link: apiGeschenk.url || '',
+    anlassId: apiGeschenk.occasionId || '',
+    bild: apiGeschenk.imageUrl || '',
+    aufgaben: (apiGeschenk.tasks || []).map(aufgabe => ({
+      id: aufgabe.id,
+      text: aufgabe.text,
+      erledigt: aufgabe.done
+    })),
+    geschenktAm: apiGeschenk.givenDate || null
+  }
+}
+
+
 const vergangenesGeschenkFormularSichtbar = ref(false)
 
 const vergangenerTitel = ref('')
@@ -51,12 +84,46 @@ const titel = ref('')
 const beschreibung = ref('')
 const link = ref('')
 const bild = ref('')
+
+const bildDatei = ref(null)
+
 const ausgewaehltePersonId = ref('')
 const ausgewaehlterAnlass = ref('')
 const aufgaben = ref([])
 const neueAufgabe = ref('')
 
+
+function geschenkFuerApi() {
+  return {
+    title: titel.value.trim(),
+    description: beschreibung.value.trim() || null,
+    url: link.value.trim() || null,
+    occasionId: anlassIdFuerApi(ausgewaehlterAnlass.value) || null,
+    givenDate: null
+  }
+}
+
+
 const anlaesse = ref([])
+
+function anlassIdFuerApi(anlassId) {
+  if (!anlassId) return null
+
+  const festerAnlass = {
+    weihnachten: 'CHRISTMAS',
+    geburtstag: 'BIRTHDAY'
+  }
+
+  const kind = festerAnlass[anlassId]
+
+  if (!kind) return anlassId
+
+  const anlass = anlaesse.value.find(
+    eintrag => eintrag.kind === kind
+  )
+
+  return anlass?.id || null
+}
 
 const passendeAnlaesse = computed(() => {
   if (!ausgewaehltePersonId.value) {
@@ -154,6 +221,8 @@ function geschenkSpeichern() {
     JSON.stringify(geschenke.value)
   )
 
+bildDatei.value = null
+
   bearbeitetesGeschenkId.value = null
   formularSichtbar.value = false
 }
@@ -171,6 +240,17 @@ function geschenkAlsVerschenktMarkieren(geschenk) {
 function verschenkenAbbrechen() {
   zuVerschenkendesGeschenkId.value = null
   schenkdatum.value = ''
+}
+
+function schenkdatumFuerApi() {
+  return schenkdatum.value || null
+}
+
+function verschenkenFuerApi(geschenk) {
+  return {
+    givenDate: schenkdatumFuerApi(),
+    occasionId: anlassIdFuerApi(geschenk.anlassId)
+  }
 }
 
 function verschenkenBestaetigen(geschenk) {
@@ -207,6 +287,18 @@ function verschenkenBestaetigen(geschenk) {
   verschenkenAbbrechen()
 }
 
+
+function vergangenesGeschenkFuerApi() {
+  return {
+    title: vergangenerTitel.value.trim(),
+    personId: vergangenePersonId.value,
+    description: null,
+    url: vergangenerGeschenklink.value.trim() || null,
+    status: 'GIVEN',
+    givenDate: vergangenesSchenkdatum.value,
+    occasionId: null
+  }
+}
 
 function vergangenesGeschenkSpeichern() {
   if (!vergangenerTitel.value.trim()) {
@@ -278,8 +370,18 @@ function geschenkLoeschen(geschenk) {
 }
 
 function bearbeitungAbbrechen() {
+     bildDatei.value = null
   bearbeitetesGeschenkId.value = null
   formularSichtbar.value = false
+}
+
+function geschenkBildFuerApi() {
+  if (!bildDatei.value) return null
+
+  const formData = new FormData()
+  formData.append('file', bildDatei.value)
+
+  return formData
 }
 
 function bildAuswaehlen(event) {
@@ -293,11 +395,15 @@ function bildAuswaehlen(event) {
     return
   }
 
-  if (datei.size > 1024 * 1024) {
-    alert('Das Bild darf maximal 1 MB groß sein.')
-    event.target.value = ''
-    return
-  }
+  
+if (datei.size > 15 * 1024 * 1024) {
+  alert('Das Bild darf maximal 15 MB groß sein.')
+  event.target.value = ''
+  return
+}
+
+
+bildDatei.value = datei
 
   const reader = new FileReader()
 
@@ -312,12 +418,35 @@ function bildAuswaehlen(event) {
 function bildEntfernen() {
   bild.value = ''
 
+bildDatei.value = null
+
   const dateiEingabe = document.getElementById('geschenk-bild')
 
   if (dateiEingabe) {
     dateiEingabe.value = ''
   }
 }
+
+function aufgabenFuerApi() {
+  return aufgaben.value.map(aufgabe => ({
+    text: aufgabe.text.trim(),
+    done: aufgabe.erledigt
+  }))
+}
+
+function neueAufgabeFuerApi() {
+  return {
+    text: neueAufgabe.value.trim()
+  }
+}
+
+function aufgabeAktualisierenFuerApi(aufgabe) {
+  return {
+    text: aufgabe.text.trim(),
+    done: aufgabe.erledigt
+  }
+}
+
 
 function aufgabeHinzufuegen() {
   if (!neueAufgabe.value.trim()) return
@@ -347,6 +476,9 @@ function geschenkBearbeiten(geschenk) {
   beschreibung.value = geschenk.beschreibung || ''
   link.value = geschenk.link || ''
   bild.value = geschenk.bild || ''
+
+bildDatei.value = null
+
   ausgewaehltePersonId.value = geschenk.personId || ''
   ausgewaehlterAnlass.value = geschenk.anlassId || ''
 
@@ -386,6 +518,33 @@ function aufgabenSpeichern() {
     'geschenke-manager-geschenke',
     JSON.stringify(geschenke.value)
   )
+}
+
+function geschenkStatusFuerApi(geschenk) {
+  const aufgaben = geschenk.aufgaben || []
+
+  if (aufgaben.length === 0) {
+    return 'IN_PROGRESS'
+  }
+
+  const alleErledigt = aufgaben.every(
+    aufgabe => aufgabe.erledigt
+  )
+
+  return alleErledigt ? 'READY' : 'IN_PROGRESS'
+}
+
+function geschenkStatusAusApi(status) {
+  switch (status) {
+    case 'IN_PROGRESS':
+      return 'In Arbeit'
+    case 'READY':
+      return 'Fertig'
+    case 'GIVEN':
+      return 'Verschenkt'
+    default:
+      return 'Offen'
+  }
 }
 
 function geschenkStatusErmitteln(geschenk) {
