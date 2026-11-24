@@ -147,12 +147,21 @@ function naechstesDatum(tag, monat) {
   const heute = new Date()
   heute.setHours(0, 0, 0, 0)
 
+  function datumImJahr(jahr) {
+    const letzterTag = new Date(jahr, monat, 0).getDate()
+
+    return new Date(
+      jahr,
+      monat - 1,
+      Math.min(tag, letzterTag)
+    )
+  }
+
   let jahr = heute.getFullYear()
-  let datum = new Date(jahr, monat - 1, tag)
+  let datum = datumImJahr(jahr)
 
   if (datum < heute) {
-    jahr++
-    datum = new Date(jahr, monat - 1, tag)
+    datum = datumImJahr(jahr + 1)
   }
 
   return datum
@@ -399,39 +408,50 @@ async function weihnachtenZuordnungAendern(personId, zugeordnet) {
 
 onMounted(anlaesseSeiteLaden)
 
-function anlassSpeichern() {
+async function anlassSpeichern() {
+  if (apiLaedt.value || !apiDatenGeladen.value) return
+
   if (!name.value.trim() || !datum.value) {
     alert('Bitte gib einen Namen und ein Datum ein.')
     return
   }
 
-  if (bearbeiteterAnlassId.value !== null) {
-    const anlass = anlasse.value.find(
-      anlass => anlass.id === bearbeiteterAnlassId.value
-    )
+  if (name.value.trim().length > 200) {
+    alert('Der Name darf maximal 200 Zeichen enthalten.')
+    return
+  }
 
-    if (anlass) {
-      anlass.name = name.value.trim()
-      anlass.datum = datum.value
-      anlass.wiederholung = wiederholung.value
+  apiLaedt.value = true
+  apiFehler.value = ''
+
+  try {
+    const daten = anlassFuerApi()
+
+    if (bearbeiteterAnlassId.value !== null) {
+      await apiSchreiben(
+        `/occasions/${bearbeiteterAnlassId.value}`,
+        'PUT',
+        daten
+      )
+    } else {
+      await apiSchreiben(
+        '/occasions',
+        'POST',
+        daten
+      )
     }
- 
-} else {
-  anlasse.value.push({
-    id: crypto.randomUUID(),
-    name: name.value.trim(),
-    datum: datum.value,
-    wiederholung: wiederholung.value,
-    personenIds: []
-  })
-}
 
+    formularSchliessen()
 
-  name.value = ''
-  datum.value = ''
-  wiederholung.value = 'jaehrlich'
-  bearbeiteterAnlassId.value = null
-  formularSichtbar.value = false
+    await anlaesseSeiteLaden()
+  } catch (fehler) {
+    apiFehler.value =
+      'Der Anlass konnte nicht gespeichert werden.'
+
+    console.error('Fehler beim Speichern:', fehler)
+  } finally {
+    apiLaedt.value = false
+  }
 }
 
 
@@ -460,38 +480,49 @@ function anlassBearbeiten(anlass) {
 
 
 
-function anlassLoeschen(id) {
+async function anlassLoeschen(id) {
+  if (apiLaedt.value || !apiDatenGeladen.value) return
+
   const anlass = anlasse.value.find(
     anlass => anlass.id === id
   )
 
-  if (!anlass) {
-    return
-  }
-
-  const zugeordnetePersonen = personen.value.filter(
-    person => (anlass.personenIds || []).includes(person.id)
-  )
-
-  const personenText = zugeordnetePersonen.length > 0
-    ? `Folgende Personen sind zugeordnet: ${zugeordnetePersonen.map(person => person.name).join(', ')}.`
-    : 'Diesem Anlass sind keine Personen zugeordnet.'
+  if (!anlass) return
 
   const bestaetigt = confirm(
     `Möchtest du den Anlass "${anlass.name}" wirklich löschen?
 
-${personenText}
+Die Zuordnungen werden entfernt.
+Geplante Geschenke werden wieder zu Geschenkideen.
+Vergangene Geschenke bleiben erhalten.
 
-Die Zuordnungen werden ebenfalls entfernt.`
+Dieser Vorgang kann nicht rückgängig gemacht werden.`
   )
 
-  if (!bestaetigt) {
-    return
+  if (!bestaetigt) return
+
+  apiLaedt.value = true
+  apiFehler.value = ''
+
+  try {
+    await apiSchreiben(
+      `/occasions/${id}`,
+      'DELETE'
+    )
+
+    if (bearbeiteterAnlassId.value === id) {
+      formularSchliessen()
+    }
+
+    await anlaesseSeiteLaden()
+  } catch (fehler) {
+    apiFehler.value =
+      'Der Anlass konnte nicht gelöscht werden.'
+
+    console.error('Fehler beim Löschen:', fehler)
+  } finally {
+    apiLaedt.value = false
   }
-
-  anlasse.value = anlasse.value.filter(
-    anlass => anlass.id !== id
-  )
 }
 
 
@@ -622,29 +653,26 @@ function formularOeffnen() {
 
 
     <h2>Eigene Anlässe</h2>
-<p class="api-hinweis">
-  Eigene Anlässe sind momentan noch nicht verfügbar.
-</p>
 
 <button
   class="hinzufuegen-button"
   @click="formularOeffnen"
-  disabled
+  :disabled="apiLaedt || !apiDatenGeladen"
 >
-
   {{ formularSichtbar ? 'Abbrechen' : '+ Anlass hinzufügen' }}
 </button>
 
 <div v-if="formularSichtbar" class="anlass-formular">
-  <label for="anlass-name">Name</label>
+  <label for="anlass-name">Name (Pflichtfeld)</label>
   <input
     id="anlass-name"
     type="text"
     v-model="name"
     placeholder="Zum Beispiel Hochzeitstag"
+    maxlength="200"
   />
 
-  <label for="anlass-datum">Datum</label>
+  <label for="anlass-datum">Datum (Pflichtfeld)</label>
   <input
     id="anlass-datum"
     type="date"
@@ -658,7 +686,11 @@ function formularOeffnen() {
   </select>
 
   
-<button type="button" @click="anlassSpeichern">
+<button
+  type="button"
+  @click="anlassSpeichern"
+  :disabled="apiLaedt || !apiDatenGeladen"
+>
   {{ bearbeiteterAnlassId !== null ? 'Änderungen speichern' : 'Anlass speichern' }}
 </button>
 
@@ -716,7 +748,7 @@ v-for="anlass in sortierteEigeneAnlaesse"
 <button
   type="button"
   @click="anlassBearbeiten(anlass)"
-  disabled
+  :disabled="apiLaedt || !apiDatenGeladen"
 >
   Bearbeiten
 </button>
@@ -724,7 +756,7 @@ v-for="anlass in sortierteEigeneAnlaesse"
 <button
   type="button"
   @click="anlassLoeschen(anlass.id)"
-  disabled
+  :disabled="apiLaedt || !apiDatenGeladen"
 >
   Löschen
 </button>
