@@ -3,6 +3,7 @@ package geschenkemanager.testsupport;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.CookieHandler;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
 import java.net.HttpCookie;
@@ -14,8 +15,10 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -27,9 +30,24 @@ import tools.jackson.databind.json.JsonMapper;
  *       aus dem aktuellen Cookie, wie es {@code openapi.yaml} verlangt – sofern das Cookie vorhanden ist.
  *   <li>Er folgt keinen Weiterleitungen, damit Tests den tatsächlichen Status sehen.
  *   <li>Er spricht HTTP/1.1 wie der Browser hinter Caddy, ohne Versuch eines Wechsels auf HTTP/2.
+ *   <li>Er schickt bei jeder Anfrage {@code X-Forwarded-For} mit, so wie Caddy die Adresse des Browsers weitergibt
+ *       (außer nach {@link #withoutForwardedFor()}).
  * </ul>
  *
  * <p>Jeder neue {@code ApiClient} ist ein „frischer Browser“ ohne Cookies; zwei Konten nutzen zwei Clients.
+ *
+ * <p><b>Adresse des Clients:</b> Am Server steht die Anwendung hinter dem Reverse-Proxy Caddy; die Verbindung kommt von
+ * einer internen Adresse, die Adresse des Browsers steht in {@code X-Forwarded-For}. Die Tests sprechen die Anwendung
+ * über 127.0.0.1 bzw. ::1 an, also ebenfalls von einer internen Adresse. Jeder neue {@code ApiClient} bekommt deshalb
+ * eine eigene, eindeutige Adresse aus dem Bereich 198.18.0.0/15 (für Tests reserviert, RFC 2544), fortlaufend über
+ * {@link #newAddress()}. So sperren die vielen Fehlversuche der Tests nicht gemeinsam eine Adresse (Sperre je
+ * Client-Adresse, QZ-09), und auch Tests, die die {@link TestClock} zurückstellen, treffen nie auf Zähler eines früheren
+ * Tests. Mit {@link #fromAddress(String)} teilen sich mehrere Clients gezielt eine Adresse („mehrere Browser hinter
+ * demselben Anschluss“); {@link #withoutForwardedFor()} lässt den Header ganz weg.
+ *
+ * <p><b>HTTPS hinter dem Proxy:</b> {@link #viaHttps()} sendet {@code X-Forwarded-Proto: https}, als hätte der Browser
+ * mit Caddy über HTTPS gesprochen. Dann schickt der Client auch Cookies mit dem Attribut {@code Secure} zurück, wie es
+ * ein Browser über HTTPS tut; ohne diesen Modus würde {@code java.net.CookieManager} sie über http zurückhalten.
  */
 public final class ApiClient {
 
@@ -38,17 +56,26 @@ public final class ApiClient {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    /** Größe des Adressbereichs 198.18.0.0/15. */
+    private static final int ADDRESS_RANGE = 1 << 17;
+
+    /** Fortlaufende Nummer für {@link #newAddress()}; gemeinsam für alle Clients dieser JVM. */
+    private static final AtomicInteger NEXT_ADDRESS = new AtomicInteger(1);
+
     private final URI base;
     private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
     private final HttpClient http;
     private CsrfMode csrfMode = CsrfMode.FROM_COOKIE;
     private String fixedCsrfToken;
+    private String address = newAddress();
+    private boolean forwardedFor = true;
+    private boolean https;
 
     public ApiClient(int port) {
         this.base = URI.create("http://localhost:" + port);
         this.http = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
-                .cookieHandler(cookies)
+                .cookieHandler(new ProxyAwareCookies())
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .connectTimeout(Duration.ofSeconds(5))
                 .build();
@@ -153,6 +180,47 @@ public final class ApiClient {
         return this;
     }
 
+    // ---------------------------------------------------------------- Adresse und HTTPS hinter dem Proxy
+
+    /**
+     * Eine neue, in dieser JVM eindeutige Adresse aus 198.18.0.0/15, z. B. für einen Test, der mehrere Clients mit
+     * {@link #fromAddress(String)} von derselben Adresse kommen lässt.
+     */
+    public static String newAddress() {
+        int n = Math.floorMod(NEXT_ADDRESS.getAndIncrement(), ADDRESS_RANGE);
+        return "198." + (18 + (n >> 16)) + "." + ((n >> 8) & 0xFF) + "." + (n & 0xFF);
+    }
+
+    /** Ab jetzt diese Adresse als {@code X-Forwarded-For} senden (statt der eigenen aus {@link #newAddress()}). */
+    public ApiClient fromAddress(String ip) {
+        this.address = ip;
+        return this;
+    }
+
+    /** Adresse, die dieser Client als {@code X-Forwarded-For} sendet. */
+    public String address() {
+        return address;
+    }
+
+    /**
+     * Ab jetzt <b>keinen</b> {@code X-Forwarded-For}-Header senden, wie ein Aufruf ohne Proxy davor. Dann gilt die
+     * Adresse der Verbindung selbst (127.0.0.1 bzw. ::1), und die teilen sich alle Clients ohne den Header: Ein Test
+     * damit darf diese Adresse nicht für andere Tests gesperrt zurücklassen.
+     */
+    public ApiClient withoutForwardedFor() {
+        this.forwardedFor = false;
+        return this;
+    }
+
+    /**
+     * Ab jetzt so tun, als käme die Anfrage über HTTPS bei Caddy an: Header {@code X-Forwarded-Proto: https}, und Cookies
+     * mit {@code Secure} werden mitgeschickt wie im Browser.
+     */
+    public ApiClient viaHttps() {
+        this.https = true;
+        return this;
+    }
+
     // ---------------------------------------------------------------- Cookies
 
     /** Aktueller Wert eines Cookies, falls gesetzt. */
@@ -182,9 +250,35 @@ public final class ApiClient {
     }
 
     private HttpRequest.Builder request(String path) {
-        return HttpRequest.newBuilder(base.resolve(path))
+        HttpRequest.Builder builder = HttpRequest.newBuilder(base.resolve(path))
                 .timeout(Duration.ofSeconds(30))
                 .header("Accept", "application/json, application/problem+json");
+        if (forwardedFor) {
+            builder.header("X-Forwarded-For", address);
+        }
+        if (https) {
+            builder.header("X-Forwarded-Proto", "https");
+        }
+        return builder;
+    }
+
+    /**
+     * Cookies wie im Browser hinter Caddy: Im Modus {@link #viaHttps()} spricht der „Browser“ HTTPS mit dem Proxy und
+     * schickt deshalb auch Cookies mit {@code Secure}. Der {@link CookieManager} entscheidet das am Schema der Adresse;
+     * deshalb fragt dieser Handler ihn dann mit der https-Fassung der Adresse.
+     */
+    private final class ProxyAwareCookies extends CookieHandler {
+
+        @Override
+        public Map<String, List<String>> get(URI uri, Map<String, List<String>> requestHeaders) throws IOException {
+            URI asSeenByBrowser = https ? URI.create(uri.toString().replaceFirst("^http:", "https:")) : uri;
+            return cookies.get(asSeenByBrowser, requestHeaders);
+        }
+
+        @Override
+        public void put(URI uri, Map<String, List<String>> responseHeaders) throws IOException {
+            cookies.put(uri, responseHeaders);
+        }
     }
 
     private HttpRequest.Builder withCsrf(HttpRequest.Builder builder) {
