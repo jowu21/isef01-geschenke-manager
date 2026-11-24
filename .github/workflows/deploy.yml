@@ -1,0 +1,153 @@
+# KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
+#
+# Auslieferung des Backends an den Server (QZ-15):
+# - automatisch, sobald der Workflow "Backend" (Tests, gitleaks) auf main erfolgreich war, also nach jedem Merge;
+# - von Hand: Actions → Auslieferung → Run workflow (nur vom Branch main). Mit einem Tag im Feld "image_tag" wird nichts gebaut, sondern
+#   ein früherer Stand wieder in Betrieb genommen (z. B. sha-3b31f3e).
+#
+# Ablauf: Image bauen → mit Trivy auf bekannte Sicherheitslücken prüfen → in die Registry von GitHub (GHCR) legen →
+# über SSH deploy/deploy.sh am Server starten (Sicherung, Start, Probe, bei Fehler zurück zum alten Stand) → Probe
+# von außen. Einrichtung des Servers und der Secrets: deploy/README.md.
+#
+# Fremde Actions sind auf einen festen Commit festgelegt (die Version steht als Kommentar daneben).
+name: Auslieferung
+
+on:
+  workflow_run:
+    workflows: [Backend]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Leer = aktuellen Stand von main bauen und ausliefern. Sonst: diesen Tag ausliefern, z. B. sha-3b31f3e"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/jowu21/isef01-geschenke-manager-backend
+
+jobs:
+  image:
+    name: Image bauen und prüfen
+    # nach "Backend" nur, wenn es erfolgreich war und durch einen Push auf main ausgelöst wurde (nicht durch einen
+    # Pull Request); von Hand nur, wenn kein fertiger Tag angegeben ist
+    if: >-
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && inputs.image_tag == '' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # das Image in die Registry legen
+      packages: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # genau der Commit, den "Backend" geprüft hat (von Hand: der gewählte Branch)
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Tag aus dem Commit
+        id: tag
+        run: echo "tag=sha-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Image bauen
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          platforms: linux/amd64
+          # erst nur lokal im Runner; hochgeladen wird nach der Prüfung
+          load: true
+          push: false
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
+            ${{ env.IMAGE }}:main
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Sicherheitslücken im Image (Trivy)
+        # Trivy als Image mit festem Prüfwert statt als Action. Der Lauf scheitert bei Lücken der Stufen HIGH und
+        # CRITICAL, für die es schon eine Korrektur gibt.
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock:ro \
+            aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
+            image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
+            "$IMAGE:${{ steps.tag.outputs.tag }}"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image hochladen
+        run: |
+          docker push "$IMAGE:${{ steps.tag.outputs.tag }}"
+          docker push "$IMAGE:main"
+
+  deploy:
+    name: Am Server in Betrieb nehmen
+    needs: image
+    # auch ohne den Job "image", wenn von Hand ein fertiger Tag angegeben ist
+    if: >-
+      !cancelled()
+      && github.ref == 'refs/heads/main'
+      && (needs.image.result == 'success'
+        || (needs.image.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.image_tag != ''))
+    runs-on: ubuntu-latest
+    # mit Sicherung, Start der Dienste und möglichem Rollback
+    timeout-minutes: 20
+    environment: production
+    # immer nur eine Auslieferung zur selben Zeit; eine laufende wird nicht abgebrochen
+    concurrency:
+      group: auslieferung
+      cancel-in-progress: false
+    env:
+      # über die Umgebung statt direkt im Skript, damit eine Eingabe nie als Befehl gelesen wird
+      TAG: ${{ needs.image.outputs.tag || inputs.image_tag }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      DEPLOY_DOMAIN: ${{ vars.DEPLOY_DOMAIN }}
+    steps:
+      - name: Einstellungen vorhanden
+        run: |
+          fehlt=""
+          [ -n "$DEPLOY_SSH_KEY" ] || fehlt="$fehlt DEPLOY_SSH_KEY"
+          [ -n "$DEPLOY_HOST" ] || fehlt="$fehlt DEPLOY_HOST"
+          [ -n "$DEPLOY_KNOWN_HOSTS" ] || fehlt="$fehlt DEPLOY_KNOWN_HOSTS"
+          [ -n "$DEPLOY_DOMAIN" ] || fehlt="$fehlt DEPLOY_DOMAIN(Variable)"
+          if [ -n "$fehlt" ]; then
+            echo "::error::Es fehlen:$fehlt (deploy/README.md, Abschnitt GitHub)"
+            exit 1
+          fi
+      - name: deploy.sh am Server
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          (umask 077; printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy)
+          # Der Server führt für diesen Schlüssel nur deploy-ssh.sh aus, egal was hier steht; es bekommt den Tag.
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "deploy@$DEPLOY_HOST" "$TAG"
+          rm -f ~/.ssh/deploy
+      - name: Probe von außen
+        # so, wie ein Browser die Anwendung erreicht: über das Internet, mit dem öffentlichen Zertifikat
+        run: |
+          for versuch in 1 2 3 4 5 6; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' -m 15 "https://$DEPLOY_DOMAIN/api/v1/auth/csrf" || echo 000)
+            [ "$code" = 204 ] && break
+            sleep 10
+          done
+          echo "https://$DEPLOY_DOMAIN/api/v1/auth/csrf -> $code"
+          {
+            echo "### Ausgeliefert"
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Image | \`$IMAGE:$TAG\` |"
+            echo "| Probe | \`GET /api/v1/auth/csrf\` → $code |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" = 204 ]

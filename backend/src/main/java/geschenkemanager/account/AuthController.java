@@ -75,7 +75,9 @@ public class AuthController {
             @Valid @RequestBody LoginRequest login, HttpServletRequest request, HttpServletResponse response) {
         // Versuche für denselben Benutzernamen laufen nacheinander: Sonst kämen viele gleichzeitige Versuche alle an
         // der Sperre vorbei, bevor der erste als Fehlversuch gezählt ist.
-        Account account = loginAttempts.oneAtATime(login.username(), () -> checkPassword(login));
+        // Adresse des Clients: hinter dem Proxy die aus X-Forwarded-For (server.forward-headers-strategy).
+        String address = request.getRemoteAddr();
+        Account account = loginAttempts.oneAtATime(login.username(), () -> checkPassword(login, address));
 
         // Neue Sitzung mit neuer Kennung: Eine Kennung von vor der Anmeldung (auch eine untergeschobene) gilt nicht
         // weiter.
@@ -95,8 +97,8 @@ public class AuthController {
     }
 
     /** Prüft Sperre und Passwort; gibt das Konto zurück oder bricht mit 429 bzw. 401 ab. */
-    private Account checkPassword(LoginRequest login) {
-        OptionalLong locked = loginAttempts.secondsLocked(login.username());
+    private Account checkPassword(LoginRequest login, String address) {
+        OptionalLong locked = loginAttempts.secondsLocked(login.username(), address);
         if (locked.isPresent()) {
             throw ApiException.retryAfter(ProblemCode.TOO_MANY_ATTEMPTS, locked.getAsLong());
         }
@@ -104,7 +106,7 @@ public class AuthController {
         String hash = account.map(Account::passwordHash).orElse(unknownUserHash);
         boolean passwordMatches = passwordEncoder.matches(login.password(), hash);
         if (account.isEmpty() || !passwordMatches) {
-            loginAttempts.failed(login.username());
+            loginAttempts.failed(login.username(), address);
             throw ApiException.of(ProblemCode.BAD_CREDENTIALS);
         }
         loginAttempts.succeeded(login.username());
