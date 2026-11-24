@@ -1,0 +1,46 @@
+# KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
+#
+# Caddy nimmt alle Anfragen von außen an: Er holt und erneuert das Zertifikat für GM_DOMAIN selbst (Let's Encrypt),
+# leitet http auf https um und reicht /api/* an das Backend weiter. GM_DOMAIN kommt aus .env.
+#
+# Caddy setzt bei jeder weitergereichten Anfrage X-Forwarded-For (Adresse des Clients) und X-Forwarded-Proto neu;
+# Werte, die ein Client selbst mitschickt, verwirft er. Darauf verlässt sich das Backend bei der Sperre je Adresse
+# und bei den Secure-Cookies.
+{$GM_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		# Browser sprechen diese Adresse ein Jahr lang nur noch über https an
+		Strict-Transport-Security "max-age={$GM_HSTS_SEKUNDEN}"
+		# Dateien werden nur als der Typ behandelt, den der Server nennt
+		X-Content-Type-Options "nosniff"
+		# nicht verraten, welcher Server antwortet
+		-Server
+	}
+
+	# Die API des Backends
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# Fertige Seiten aus dem Ordner seiten/: /impressum → impressum.html usw.
+	@seiten path /impressum /datenschutz /cookies
+	handle @seiten {
+		root * /srv/seiten
+		rewrite * {path}.html
+		file_server
+	}
+
+	# Geteilte Geschenkelisten: Der Link selbst ist der Zugang. Er darf deshalb weder an andere Seiten
+	# weitergegeben werden (Referrer) noch in Suchmaschinen landen. Die Seite selbst kommt mit dem Frontend.
+	handle /geteilt/* {
+		header Referrer-Policy "no-referrer"
+		header X-Robots-Tag "noindex, nofollow"
+		respond 404
+	}
+
+	# Alles andere gibt es noch nicht (später: das Frontend)
+	handle {
+		respond 404
+	}
+}

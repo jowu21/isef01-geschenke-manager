@@ -1,0 +1,6 @@
+# Liegt nur am Server, nie im Repository
+.env
+secrets/
+seiten/
+backups/
+verlauf.log

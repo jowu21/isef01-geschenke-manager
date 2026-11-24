@@ -1,0 +1,110 @@
+# KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
+#
+# Der Geschenke-Manager am Server: Caddy (HTTPS, einziger Dienst mit offenen Ports), Backend und Datenbank.
+# Gestartet und aktualisiert wird mit deploy.sh; Einrichtung des Servers: README.md in diesem Ordner.
+#
+# - Neben dieser Datei liegen am Server (nicht im Repository): .env (Vorlage .env.example), secrets/ und seiten/.
+# - Das Image des Backends baut die CI (.github/workflows/deploy.yml); welcher Stand läuft, steht als
+#   GM_BACKEND_TAG in .env und wird von deploy.sh gesetzt.
+# - Backend und Datenbank hängen nur am Netz "intern": Sie sind von außen nicht erreichbar und kommen selbst nicht
+#   ins Internet. Nur Caddy hängt zusätzlich am Netz "web".
+name: geschenke
+
+# Protokolle der Container begrenzen, damit die Platte nicht vollläuft
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  caddy:
+    # fester Stand über den Prüfwert, wie die Basis-Images im Dockerfile
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      GM_DOMAIN: ${GM_DOMAIN:?GM_DOMAIN fehlt in .env}
+      GM_HSTS_SEKUNDEN: ${GM_HSTS_SEKUNDEN:-31536000}
+    ports:
+      - "80:80"
+      - "443:443"
+      # HTTP/3
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Impressum, Datenschutz, Cookies als fertige HTML-Dateien
+      - ./seiten:/srv/seiten:ro
+      # Zertifikate und ihr Schlüssel; müssen einen Neustart überleben
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [web, intern]
+    # "gesund", sobald Caddy seine Einstellungen geladen hat (Verwaltungsschnittstelle, nur im Container erreichbar)
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    logging: *logging
+
+  backend:
+    image: ghcr.io/jowu21/isef01-geschenke-manager-backend:${GM_BACKEND_TAG:?GM_BACKEND_TAG fehlt in .env}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/geschenke
+      SPRING_DATASOURCE_USERNAME: geschenke
+      # Passwort der Datenbank und Konten kommen aus Dateien (secrets unten), nicht aus der Umgebung:
+      # - /run/geheim/db/spring.datasource.password: Der Dateiname ist der Name der Einstellung, der Inhalt ihr Wert.
+      # - /run/geheim/konten.properties: die Konten als geschenke.accounts[0].username=… (Vorlage in README.md).
+      SPRING_CONFIG_IMPORT: configtree:/run/geheim/db/,file:/run/geheim/konten.properties
+      # Sitzungs-Cookie nur über HTTPS; das Cookie XSRF-TOKEN richtet sich nach der Anfrage (hinter Caddy: HTTPS)
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
+    secrets:
+      - source: db_password
+        target: /run/geheim/db/spring.datasource.password
+      - source: konten
+        target: /run/geheim/konten.properties
+    networks: [intern]
+    logging: *logging
+
+  db:
+    # derselbe Stand wie in compose.yaml im Wurzelordner
+    image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: geschenke
+      POSTGRES_USER: geschenke
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - geschenke-db:/var/lib/postgresql
+    networks: [intern]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U geschenke -d geschenke"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+secrets:
+  db_password:
+    file: ./secrets/db_password
+  konten:
+    file: ./secrets/konten.properties
+
+networks:
+  web:
+  intern:
+    # kein Weg nach außen
+    internal: true
+
+volumes:
+  geschenke-db:
+  caddy-data:
+  caddy-config:

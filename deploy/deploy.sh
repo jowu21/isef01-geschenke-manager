@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
+#
+# Bringt einen Stand des Backends, den die CI gebaut hat, am Server in Betrieb:
+#   sudo /opt/geschenke/deploy/deploy.sh <tag>          z. B. sha-3b31f3e
+#   sudo /opt/geschenke/deploy/deploy.sh --rollback     zurück zum letzten guten Stand vor dem jetzigen
+# Gestartet von Hand oder vom Workflow deploy.yml über SSH (Benutzer deploy, deploy-ssh.sh). Anleitung: README.md.
+#
+# 1. Sicherung der Datenbank in backups/ (eine Migration der Datenbank lässt sich nicht zurückdrehen)
+# 2. GM_BACKEND_TAG=<tag> in .env (compose.yaml nimmt den Tag von dort)
+# 3. Image holen, Dienste starten und warten, bis alle laufen und gesund sind
+# 4. Probe über Caddy mit dem echten Zertifikat: GET /api/v1/auth/csrf muss 204 liefern
+# 5. Schlägt etwas fehl: vorheriger Stand wieder in Betrieb (Rollback), das Skript endet mit Fehler
+# Jeder Lauf steht in verlauf.log (Zeit, Ergebnis, Tag, Tag davor).
+set -euo pipefail
+
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ENV_FILE=$DIR/.env
+BACKUP_DIR=$DIR/backups
+VERLAUF=$DIR/verlauf.log
+# so lange dürfen die Dienste bis "gesund" brauchen (Sekunden)
+WARTEN=${WARTEN:-300}
+# so viele Sicherungen bleiben liegen
+SICHERUNGEN=${SICHERUNGEN:-10}
+
+log() { echo "deploy: $*"; }
+compose() { docker compose --project-directory "$DIR" "$@"; }
+wert() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
+verlauf() { printf '%s %s %s (davor: %s)\n' "$(date -Iseconds)" "$1" "$2" "${3:--}" >>"$VERLAUF"; }
+
+(($# == 1)) || {
+    echo "Aufruf: deploy.sh <tag|--rollback>" >&2
+    exit 2
+}
+tag=$1
+# Der Tag landet in .env und in einer Befehlszeile: nur, was Docker in einem Tag erlaubt
+if [[ $tag != --rollback && ! $tag =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+    log "ungültiger Tag: $tag"
+    exit 2
+fi
+[[ -f $ENV_FILE ]] || {
+    log "$ENV_FILE fehlt (Vorlage: .env.example)"
+    exit 1
+}
+domain=$(wert GM_DOMAIN)
+[[ -n $domain ]] || {
+    log "GM_DOMAIN fehlt in $ENV_FILE"
+    exit 1
+}
+
+# nie zwei Läufe gleichzeitig
+exec 9>/run/lock/geschenke-deploy.lock
+flock -w 600 9 || {
+    log "ein anderer Lauf ist noch nicht fertig"
+    exit 1
+}
+
+vorher=$(wert GM_BACKEND_TAG)
+if [[ $tag == --rollback ]]; then
+    # der jüngste gute Stand im Verlauf, der nicht der laufende ist; ein zweites --rollback wechselt deshalb wieder
+    # zurück. Für einen noch älteren Stand den Tag angeben.
+    tag=$( (grep ' ok ' "$VERLAUF" 2>/dev/null || true) | awk '{ print $3 }' | grep -vxF -- "$vorher" | tail -n 1 || true)
+    [[ -n $tag ]] || {
+        log "kein früherer guter Stand in $VERLAUF"
+        exit 1
+    }
+    log "Rollback auf $tag"
+fi
+
+tag_setzen() {
+    if grep -q '^GM_BACKEND_TAG=' "$ENV_FILE"; then
+        sed -i "s|^GM_BACKEND_TAG=.*|GM_BACKEND_TAG=$1|" "$ENV_FILE"
+    else
+        printf 'GM_BACKEND_TAG=%s\n' "$1" >>"$ENV_FILE"
+    fi
+}
+
+# Sicherung nur, wenn die Datenbank schon läuft (beim allerersten Deploy gibt es noch nichts zu sichern)
+sichern() {
+    if [[ -z $vorher ]]; then
+        log "keine Sicherung: erster Deploy (noch kein GM_BACKEND_TAG in .env)"
+        return 0
+    fi
+    # Die Datenbank muss für die Sicherung laufen; war sie gestoppt, wird sie hier gestartet. Scheitert das, bricht
+    # das Skript ab, statt ohne Sicherung weiterzumachen.
+    compose up -d --wait --wait-timeout "$WARTEN" db </dev/null
+    install -d -m 700 "$BACKUP_DIR"
+    local datei
+    datei=$BACKUP_DIR/$(date +%Y-%m-%d_%H%M%S)_vor_$tag.dump
+    # erst unter anderem Namen schreiben: eine abgebrochene Sicherung sieht dann nie wie eine fertige aus
+    if ! compose exec -T db pg_dump -U geschenke -Fc geschenke >"$datei.teil" </dev/null; then
+        rm -f "$datei.teil"
+        log "Sicherung FEHLGESCHLAGEN; es wurde nichts geändert, es läuft weiter $vorher"
+        verlauf sicherung-fehlgeschlagen "$tag" "$vorher"
+        exit 1
+    fi
+    mv "$datei.teil" "$datei"
+    log "Sicherung: $datei ($(du -h "$datei" | cut -f1))"
+    # nur die jüngsten behalten; von Hand abgelegte Dateien mit anderem Namen bleiben liegen
+    find "$BACKUP_DIR" -name '*_vor_*.dump' -printf '%T@ %p\n' | sort -rn | tail -n +$((SICHERUNGEN + 1)) | cut -d' ' -f2- \
+        | xargs -r rm -f
+}
+
+# Statuscode von https://<domain><pfad>, gefragt beim Caddy auf diesem Server (ohne DNS, mit dem echten Zertifikat)
+status() {
+    curl -sS -o /dev/null -w '%{http_code}' -m 15 --resolve "$domain:443:127.0.0.1" "https://$domain$1" 2>/dev/null \
+        || echo 000
+}
+probe() {
+    local code="" _
+    # beim ersten Start holt Caddy erst das Zertifikat; deshalb mehrere Versuche
+    for _ in $(seq 1 12); do
+        code=$(status /api/v1/auth/csrf)
+        [[ $code == 204 ]] && break
+        sleep 5
+    done
+    log "Probe: https://$domain/api/v1/auth/csrf -> $code"
+    [[ $code == 204 ]]
+}
+starten() {
+    compose pull --quiet backend </dev/null \
+        && compose up -d --wait --wait-timeout "$WARTEN" </dev/null \
+        && probe
+}
+
+log "${vorher:-kein Stand} -> $tag"
+sichern
+tag_setzen "$tag"
+if starten; then
+    verlauf ok "$tag" "$vorher"
+    log "$tag läuft und ist gesund"
+    # alte Images wegräumen
+    docker image prune -f >/dev/null
+    exit 0
+fi
+
+log "$tag ist FEHLGESCHLAGEN"
+compose ps </dev/null || true
+compose logs --tail 40 backend </dev/null || true
+verlauf fehlgeschlagen "$tag" "$vorher"
+if [[ -z $vorher || $vorher == "$tag" ]]; then
+    log "kein anderer Stand, auf den es zurückgehen könnte; Fehler beheben und neu ausliefern"
+    exit 1
+fi
+log "Rollback auf $vorher"
+tag_setzen "$vorher"
+if starten; then
+    verlauf rollback "$vorher" "$tag"
+    log "Rollback auf $vorher fertig; es läuft der alte Stand"
+    log "Hinweis: Eine Migration der Datenbank aus $tag bleibt bestehen. Läuft der alte Stand damit nicht, die"
+    log "Sicherung von vor dem Deploy einspielen (README.md, Abschnitt Wiederherstellen)."
+else
+    verlauf rollback-fehlgeschlagen "$vorher" "$tag"
+    log "ROLLBACK FEHLGESCHLAGEN: Die Anwendung steht (README.md, Abschnitt Wiederherstellen)"
+fi
+exit 1
