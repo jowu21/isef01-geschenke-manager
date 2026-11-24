@@ -10,11 +10,27 @@
 # 2. GM_BACKEND_TAG=<tag> in .env (compose.yaml nimmt den Tag von dort)
 # 3. Image holen, Dienste starten und warten, bis alle laufen und gesund sind
 # 4. Probe über Caddy mit dem echten Zertifikat: GET /api/v1/auth/csrf muss 204 liefern
-# 5. Schlägt etwas fehl: vorheriger Stand wieder in Betrieb (Rollback), das Skript endet mit Fehler
-# Jeder Lauf steht in verlauf.log (Zeit, Ergebnis, Tag, Tag davor).
+# 5. Schlägt etwas fehl: letzter guter Stand wieder in Betrieb (Rollback), das Skript endet mit Fehler
+# Jeder Lauf steht in verlauf.log (Zeit, Ergebnis, Tag, Tag davor), seine ganze Ausgabe in deploy.log.
 set -euo pipefail
 
 DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+# Die eigentliche Arbeit läuft losgelöst vom Aufrufer und schreibt nach deploy.log; der Aufrufer liest nur mit.
+# Bricht die SSH-Verbindung der CI mitten im Lauf ab, läuft der Deploy deshalb zu Ende (samt Rollback und Verlauf),
+# statt halb fertig stehen zu bleiben.
+if [[ -z ${GM_DEPLOY_LOSGELOEST:-} ]]; then
+    PROTOKOLL=$DIR/deploy.log
+    touch "$PROTOKOLL"
+    anfang=$(stat -c %s "$PROTOKOLL")
+    GM_DEPLOY_LOSGELOEST=1 setsid "$0" "$@" >>"$PROTOKOLL" 2>&1 </dev/null &
+    lauf=$!
+    # zeigt, was dieser Lauf schreibt, und endet mit ihm
+    tail -c "+$((anfang + 1))" -f --pid="$lauf" "$PROTOKOLL" 2>/dev/null || true
+    ergebnis=0
+    wait "$lauf" || ergebnis=$?
+    exit "$ergebnis"
+fi
 ENV_FILE=$DIR/.env
 BACKUP_DIR=$DIR/backups
 VERLAUF=$DIR/verlauf.log
@@ -56,7 +72,14 @@ flock -w 600 9 || {
 }
 
 vorher=$(wert GM_BACKEND_TAG)
+# Stand, zu dem es bei einem Fehler zurückgeht: der letzte, der laut Verlauf gesund lief (nicht einfach der Wert aus
+# .env, denn der kann von einem gescheiterten Lauf stammen). Ohne Verlauf der Stand aus .env.
+zurueck=$( (grep -E ' (ok|rollback) ' "$VERLAUF" 2>/dev/null || true) | awk '{ print $3 }' | tail -n 1 || true)
+[[ -n $zurueck ]] || zurueck=$vorher
+# Ein neuer Stand wird aus der Registry geholt; bei einem Rollback liegt das Image schon auf dem Server.
+holen=ja
 if [[ $tag == --rollback ]]; then
+    holen=nein
     # der jüngste gute Stand im Verlauf, der nicht der laufende ist; ein zweites --rollback wechselt deshalb wieder
     # zurück. Für einen noch älteren Stand den Tag angeben.
     tag=$( (grep ' ok ' "$VERLAUF" 2>/dev/null || true) | awk '{ print $3 }' | grep -vxF -- "$vorher" | tail -n 1 || true)
@@ -83,7 +106,11 @@ sichern() {
     fi
     # Die Datenbank muss für die Sicherung laufen; war sie gestoppt, wird sie hier gestartet. Scheitert das, bricht
     # das Skript ab, statt ohne Sicherung weiterzumachen.
-    compose up -d --wait --wait-timeout "$WARTEN" db </dev/null
+    if ! compose up -d --wait --wait-timeout "$WARTEN" db </dev/null; then
+        log "Die Datenbank startet nicht; es wurde nichts geändert"
+        verlauf db-start-fehlgeschlagen "$tag" "$vorher"
+        exit 1
+    fi
     install -d -m 700 "$BACKUP_DIR"
     local datei
     datei=$BACKUP_DIR/$(date +%Y-%m-%d_%H%M%S)_vor_$tag.dump
@@ -117,19 +144,21 @@ probe() {
     log "Probe: https://$domain/api/v1/auth/csrf -> $code"
     [[ $code == 204 ]]
 }
+# $1 = ja: Image vorher aus der Registry holen
 starten() {
-    compose pull --quiet backend </dev/null \
-        && compose up -d --wait --wait-timeout "$WARTEN" </dev/null \
-        && probe
+    if [[ $1 == ja ]]; then
+        compose pull --quiet backend </dev/null || return 1
+    fi
+    compose up -d --wait --wait-timeout "$WARTEN" </dev/null && probe
 }
 
 log "${vorher:-kein Stand} -> $tag"
 sichern
 tag_setzen "$tag"
-if starten; then
+if starten "$holen"; then
     verlauf ok "$tag" "$vorher"
     log "$tag läuft und ist gesund"
-    # alte Images wegräumen
+    # Reste ohne Namen wegräumen; ältere Stände (sha-…) bleiben für einen Rollback liegen (README.md, Aufräumen)
     docker image prune -f >/dev/null
     exit 0
 fi
@@ -138,19 +167,19 @@ log "$tag ist FEHLGESCHLAGEN"
 compose ps </dev/null || true
 compose logs --tail 40 backend </dev/null || true
 verlauf fehlgeschlagen "$tag" "$vorher"
-if [[ -z $vorher || $vorher == "$tag" ]]; then
+if [[ -z $zurueck || $zurueck == "$tag" ]]; then
     log "kein anderer Stand, auf den es zurückgehen könnte; Fehler beheben und neu ausliefern"
     exit 1
 fi
-log "Rollback auf $vorher"
-tag_setzen "$vorher"
-if starten; then
-    verlauf rollback "$vorher" "$tag"
-    log "Rollback auf $vorher fertig; es läuft der alte Stand"
+log "Rollback auf $zurueck"
+tag_setzen "$zurueck"
+if starten nein; then
+    verlauf rollback "$zurueck" "$tag"
+    log "Rollback auf $zurueck fertig; es läuft der alte Stand"
     log "Hinweis: Eine Migration der Datenbank aus $tag bleibt bestehen. Läuft der alte Stand damit nicht, die"
     log "Sicherung von vor dem Deploy einspielen (README.md, Abschnitt Wiederherstellen)."
 else
-    verlauf rollback-fehlgeschlagen "$vorher" "$tag"
-    log "ROLLBACK FEHLGESCHLAGEN: Die Anwendung steht (README.md, Abschnitt Wiederherstellen)"
+    verlauf rollback-fehlgeschlagen "$zurueck" "$tag"
+    log "ROLLBACK FEHLGESCHLAGEN: Zustand prüfen mit 'docker compose ps' (README.md, Abschnitt Wiederherstellen)"
 fi
 exit 1

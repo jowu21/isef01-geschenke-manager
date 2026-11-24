@@ -2,7 +2,7 @@
 
 *KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)*
 
-Der Geschenke-Manager läuft auf einem Server mit Ubuntu 24.04 in drei Containern: Caddy (HTTPS, einziger Dienst mit
+Der Geschenke-Manager läuft auf einem Server mit Ubuntu 26.04 in drei Containern: Caddy (HTTPS, einziger Dienst mit
 offenen Ports), Backend und Datenbank ([`compose.yaml`](compose.yaml)). Jeder Merge auf `main` wird automatisch
 ausgeliefert ([`../.github/workflows/deploy.yml`](../.github/workflows/deploy.yml)).
 
@@ -47,7 +47,7 @@ Jeder Block nennt, wo er läuft (am PC oder am Server).
 
 ### 1. Server und Firewall (Konsole des Anbieters)
 
-- Ubuntu 24.04, Anmeldung mit SSH-Schlüssel (kein Passwort für root).
+- Ubuntu 26.04, Anmeldung mit SSH-Schlüssel (kein Passwort für root).
 - Firewall des Anbieters, eingehend nur: TCP 22 (SSH), TCP 80 und 443 (Web), UDP 443 (HTTP/3). Docker öffnet Ports
   an der Firewall des Betriebssystems vorbei; deshalb die Firewall des Anbieters und keine `ufw`.
 - Tägliche Sicherung des ganzen Servers einschalten (bei Hetzner „Backups“, 7 Tage).
@@ -217,12 +217,13 @@ EOF
 sudo sshd -t && sudo systemctl reload ssh
 ```
 
-Probe am PC (beide Aufrufe müssen mit `deploy-ssh: erwartet genau ein Wort …` ablehnen):
+Probe am PC. Beide Aufrufe müssen ablehnen: der erste mit `deploy-ssh: erwartet genau ein Wort …`, der zweite mit
+`deploy-ssh: erwartet sha-<commit> oder --rollback`. Eine Shell bekommt dieser Benutzer nie.
 
 ```sh
 ssh-keyscan -t ed25519 <ip> > known_hosts_geschenke && ssh-keygen -lf known_hosts_geschenke
-ssh -i geschenke-deploy deploy@<ip>
-ssh -i geschenke-deploy -t deploy@<ip> bash
+ssh -i geschenke-deploy -o IdentitiesOnly=yes deploy@<ip>
+ssh -i geschenke-deploy -o IdentitiesOnly=yes deploy@<ip> bash
 ```
 
 Der Fingerabdruck aus `ssh-keygen -lf` muss derselbe sein wie am Server
@@ -230,7 +231,10 @@ Der Fingerabdruck aus `ssh-keygen -lf` muss derselbe sein wie am Server
 
 ### 9. GitHub
 
-Repository → *Settings* → *Secrets and variables* → *Actions*:
+Zuerst unter *Settings* → *Environments* das Environment `production` anlegen und unter *Deployment branches* nur
+`main` zulassen. Die drei Secrets dort als **Secrets des Environments** eintragen, nicht als Secrets des
+Repositorys: Nur so kommt ein Workflow von einem anderen Branch nicht an den Schlüssel für den Server. Die Variable
+steht unter *Settings* → *Secrets and variables* → *Actions*.
 
 | Art | Name | Inhalt |
 |---|---|---|
@@ -239,11 +243,12 @@ Repository → *Settings* → *Secrets and variables* → *Actions*:
 | Secret | `DEPLOY_KNOWN_HOSTS` | Inhalt von `known_hosts_geschenke` |
 | Variable | `DEPLOY_DOMAIN` | `<domain>`, dieselbe wie `GM_DOMAIN` in `.env` |
 
-Danach `geschenke-deploy` und `known_hosts_geschenke` am PC löschen. Das Environment `production`, das der Workflow
-nennt, vorher unter *Settings* → *Environments* anlegen und, wo der Tarif es erlaubt, unter *Deployment branches*
-nur `main` zulassen.
+Danach `geschenke-deploy` und `known_hosts_geschenke` am PC löschen.
 
 ### 10. Erster Start
+
+Vorher muss `<domain>` auf den Server zeigen: ein A-Eintrag auf `<ip>`, kein AAAA-Eintrag (Abschnitt 11). Caddy holt
+das Zertifikat beim ersten Start; ohne den Eintrag scheitern der Abruf und damit die Probe.
 
 Sobald „Auslieferung“ einmal gelaufen ist, läuft die Anwendung. Ohne CI geht es mit einem vorhandenen Tag auch von
 Hand: `sudo /opt/geschenke/deploy/deploy.sh sha-<commit>` (nicht `main`: dieser Tag wandert mit jedem Bau weiter und
@@ -267,7 +272,7 @@ IPv4, von zwei verschiedenen Netzen aus (z. B. PC im WLAN und Handy im Mobilfunk
    die Adresse wird gar nicht gesperrt.)
 2. Sofort danach vom Handy mit einem echten Konto anmelden. Das muss gelingen. Ist auch das Handy gesperrt, sieht
    das Backend nur eine gemeinsame Adresse.
-3. 15 Minuten warten oder das Backend neu starten (`sudo docker compose restart backend`), dann ist die Sperre weg.
+3. 15 Minuten warten oder das Backend neu starten (`sudo docker compose --project-directory /opt/geschenke/deploy restart backend`), dann ist die Sperre weg.
 
 IPv6:
 
@@ -289,10 +294,25 @@ Vor jedem Deploy legt `deploy.sh` eine Sicherung der Datenbank nach `backups/` (
 ```sh
 cd /opt/geschenke/deploy
 sudo docker compose stop backend                                    # niemand schreibt mehr in die Datenbank
+# Die Datenbank leeren: Sonst bleiben Tabellen liegen, die es zum Zeitpunkt der Sicherung noch nicht gab, und die
+# nächste Migration scheitert daran.
+sudo docker compose exec -T db psql -U geschenke -d geschenke -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
 # in einer Shell als root, weil nur root den Ordner backups/ lesen darf
-sudo sh -c 'docker compose exec -T db pg_restore -U geschenke -d geschenke --clean --if-exists < backups/<datei>.dump'
+sudo sh -c 'docker compose exec -T db pg_restore -U geschenke -d geschenke < backups/<datei>.dump'
 sudo ./deploy.sh <tag, der zu dieser Sicherung passt>
 ```
 
+Die ganze Ausgabe jedes Laufs von `deploy.sh` steht in `deploy.log`, auch wenn die Verbindung der CI abgebrochen ist.
+
 Ist der ganze Server verloren: Sicherung des Anbieters zurückspielen (höchstens ein Tag alt). Ohne diese: Abschnitte
 1 bis 10 erneut, die Daten sind dann verloren.
+
+## Aufräumen
+
+Ältere Stände des Backends (`sha-…`) bleiben als Images liegen, damit ein Rollback ohne Registry geht. Gelegentlich:
+
+```sh
+sudo docker image prune -a      # entfernt alle Images, die kein laufender Container benutzt
+```
+
+Danach kann `deploy.sh --rollback` den vorherigen Stand nur noch starten, wenn er sich aus der Registry holen lässt.

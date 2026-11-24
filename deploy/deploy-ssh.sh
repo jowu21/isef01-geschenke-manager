@@ -11,5 +11,10 @@ if ((${#woerter[@]} != 1)); then
     echo "deploy-ssh: erwartet genau ein Wort, den Tag des Images" >&2
     exit 2
 fi
-# deploy.sh prüft den Tag selbst (es läuft als root, dieses Skript als deploy)
+# Die CI liefert nur Stände aus, die sie selbst gebaut hat (sha-<commit>), oder geht einen Schritt zurück. Ein
+# beliebiges Wort wie "bash" oder "main" wird hier abgewiesen; deploy.sh prüft den Tag zusätzlich selbst.
+if [[ ! ${woerter[0]} =~ ^(sha-[0-9a-f]{7,40}|--rollback)$ ]]; then
+    echo "deploy-ssh: erwartet sha-<commit> oder --rollback" >&2
+    exit 2
+fi
 exec sudo -n /opt/geschenke/deploy/deploy.sh "${woerter[0]}"

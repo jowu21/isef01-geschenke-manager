@@ -27,11 +27,6 @@ on:
 permissions:
   contents: read
 
-# immer nur eine Auslieferung zur selben Zeit; eine laufende wird nicht abgebrochen
-concurrency:
-  group: auslieferung
-  cancel-in-progress: false
-
 env:
   IMAGE: ghcr.io/jowu21/isef01-geschenke-manager-backend
 
@@ -107,6 +102,10 @@ jobs:
     # mit Sicherung, Start der Dienste und möglichem Rollback
     timeout-minutes: 20
     environment: production
+    # immer nur eine Auslieferung zur selben Zeit; eine laufende wird nicht abgebrochen
+    concurrency:
+      group: auslieferung
+      cancel-in-progress: false
     env:
       # über die Umgebung statt direkt im Skript, damit eine Eingabe nie als Befehl gelesen wird
       TAG: ${{ needs.image.outputs.tag || inputs.image_tag }}

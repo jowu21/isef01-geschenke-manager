@@ -60,7 +60,8 @@ public class LoginAttempts {
      *
      * <p>Jeder Benutzername gehört über seinen Hashwert fest zu einer von {@value #PARALLEL_CHECKS} Reihen; wer in
      * derselben Reihe steht, wartet aufeinander. Versuche von einer Adresse mit verschiedenen Benutzernamen können
-     * gleichzeitig laufen; die Sperre je Adresse kann deshalb um höchstens so viele Versuche später greifen.
+     * gleichzeitig laufen; nach dem 20. Fehlversuch können deshalb noch bis zu 15 Versuche zu Ende
+     * laufen, die die Prüfung der Sperre schon hinter sich hatten.
      */
     public <T> T oneAtATime(String username, Supplier<T> attempt) {
         synchronized (turns[Math.floorMod(username.hashCode(), turns.length)]) {

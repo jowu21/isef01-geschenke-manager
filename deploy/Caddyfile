@@ -6,9 +6,7 @@
 # Caddy setzt bei jeder weitergereichten Anfrage X-Forwarded-For (Adresse des Clients) und X-Forwarded-Proto neu;
 # Werte, die ein Client selbst mitschickt, verwirft er. Darauf verlässt sich das Backend bei der Sperre je Adresse
 # und bei den Secure-Cookies.
-{$GM_DOMAIN} {
-	encode zstd gzip
-
+(kopfzeilen) {
 	header {
 		# Browser sprechen diese Adresse ein Jahr lang nur noch über https an
 		Strict-Transport-Security "max-age={$GM_HSTS_SEKUNDEN}"
@@ -16,6 +14,17 @@
 		X-Content-Type-Options "nosniff"
 		# nicht verraten, welcher Server antwortet
 		-Server
+	}
+}
+
+{$GM_DOMAIN} {
+	encode zstd gzip
+	import kopfzeilen
+
+	# Dieselben Kopfzeilen bei Fehlern, die Caddy selbst meldet (z. B. 502, solange das Backend neu startet)
+	handle_errors {
+		import kopfzeilen
+		respond {err.status_code}
 	}
 
 	# Die API des Backends

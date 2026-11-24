@@ -33,8 +33,8 @@ import org.springframework.beans.factory.annotation.Autowired;
  * verlängern sie nicht; Eingabefehler (400) und Abweisungen wegen der Sperre eines Benutzernamens (429) zählen nicht.
  *
  * <p>Die Adresse kommt wie am Server aus {@code X-Forwarded-For}, weil die Anwendung hinter Caddy steht und die
- * Verbindung selbst von einer internen Adresse kommt. Stehen dort mehrere Adressen, gilt die rechteste, die keine interne
- * ist (die hat Caddy selbst angehängt; links davon kann der Client Beliebiges eintragen). IPv6-Adressen zählen je
+ * Verbindung selbst von einer internen Adresse kommt. Caddy setzt den Header bei jeder Anfrage neu; kämen
+ * doch mehrere Adressen an (anderer Proxy davor), gilt die rechteste, die keine interne ist. IPv6-Adressen zählen je
  * /64-Präfix, weil ein Anschluss meist ein ganzes /64 bekommt und daraus beliebig viele Adressen wählen kann. Jeder Test nutzt eine eigene Adresse ({@link ApiClient#newAddress()})
  * und für jeden Fehlversuch einen eigenen zufälligen Benutzernamen, damit die Sperre je Benutzername (5 Fehlversuche)
  * nicht dazwischenkommt und die Zähler im gemeinsamen Anwendungskontext keinen anderen Test stören. Die Zeit kommt aus

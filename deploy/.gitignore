@@ -1,6 +1,9 @@
+# KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
+#
 # Liegt nur am Server, nie im Repository
 .env
 secrets/
 seiten/
 backups/
 verlauf.log
+deploy.log
