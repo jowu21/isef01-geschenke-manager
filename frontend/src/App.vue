@@ -1,17 +1,66 @@
 
 <script setup>
-
-import { ref, nextTick } from 'vue'
-
+import { ref, nextTick, onMounted } from 'vue'
 
 import PersonenSeite from './components/PersonenSeite.vue'
-
 import AnlaesseSeite from './components/AnlaesseSeite.vue'
-
 import GeschenkideenSeite from './components/GeschenkideenSeite.vue'
-
 import GeschenkeSeite from './components/GeschenkeSeite.vue'
+import LoginSeite from './components/LoginSeite.vue'
 
+import { kontoAbrufen, abmelden } from './api.js'
+
+// Authentifizierung
+
+const konto = ref(null)
+const anmeldungWirdGeprueft = ref(true)
+const authentifizierungsFehler = ref('')
+const abmeldungLaeuft = ref(false)
+
+async function anmeldungPruefen() {
+  anmeldungWirdGeprueft.value = true
+  authentifizierungsFehler.value = ''
+
+  try {
+    konto.value = await kontoAbrufen()
+  } catch (error) {
+    authentifizierungsFehler.value =
+      'Die Verbindung zum Server konnte nicht hergestellt werden.'
+  } finally {
+    anmeldungWirdGeprueft.value = false
+  }
+}
+
+function anmeldungErfolgreich(angemeldetesKonto) {
+  konto.value = angemeldetesKonto
+  authentifizierungsFehler.value = ''
+  aktuelleSeite.value = 'Personen'
+  ausgewaehlterEintrag.value = null
+}
+
+async function abmeldungDurchfuehren() {
+  if (abmeldungLaeuft.value) return
+
+  abmeldungLaeuft.value = true
+  authentifizierungsFehler.value = ''
+
+  try {
+    await abmelden()
+
+    konto.value = null
+    aktuelleSeite.value = 'Personen'
+    ausgewaehlterEintrag.value = null
+  } catch (error) {
+    authentifizierungsFehler.value =
+      'Die Abmeldung ist fehlgeschlagen. Bitte versuche es erneut.'
+  } finally {
+    abmeldungLaeuft.value = false
+  }
+}
+
+onMounted(anmeldungPruefen)
+
+// Navigation
 
 const aktuelleSeite = ref('Personen')
 
@@ -47,76 +96,95 @@ const seiten = [
   'Geschenkideen',
   'Geschenke'
 ]
-
 </script>
 
 <template>
-  <div class="app-layout">
+  <div v-if="anmeldungWirdGeprueft" class="start-status">
+    <p>Anmeldung wird überprüft ...</p>
+  </div>
+
+  <div
+    v-else-if="!konto && authentifizierungsFehler"
+    class="start-status"
+  >
+    <p role="alert">{{ authentifizierungsFehler }}</p>
+
+    <button @click="anmeldungPruefen">
+      Erneut versuchen
+    </button>
+  </div>
+
+  <LoginSeite
+    v-else-if="!konto"
+    @angemeldet="anmeldungErfolgreich"
+  />
+
+  <div v-else class="app-layout">
     <aside class="sidebar">
       <h2>🎁 Geschenke-Manager</h2>
 
-      
+      <nav>
+        <button
+          v-for="seite in seiten"
+          :key="seite"
+          @click="seiteWechseln(seite)"
+          :class="{ aktiv: aktuelleSeite === seite }"
+        >
+          {{ seite }}
+        </button>
+      </nav>
 
+      <div class="konto-bereich">
+        <p>Angemeldet als</p>
+        <strong>{{ konto.displayName }}</strong>
 
-<nav>
-  <button
-    v-for="seite in seiten"
-    :key="seite"
-    
-@click="seiteWechseln(seite)"
+        <button
+          class="abmelden-button"
+          :disabled="abmeldungLaeuft"
+          @click="abmeldungDurchfuehren"
+        >
+          {{ abmeldungLaeuft ? 'Abmeldung läuft ...' : 'Abmelden' }}
+        </button>
 
-    :class="{ aktiv: aktuelleSeite === seite }"
-  >
-    {{ seite }}
-  </button>
-</nav>
-
-
-
+        <p
+          v-if="authentifizierungsFehler"
+          class="auth-fehler"
+          role="alert"
+        >
+          {{ authentifizierungsFehler }}
+        </p>
+      </div>
     </aside>
 
-    
+    <main class="content">
+      <PersonenSeite
+        v-if="aktuelleSeite === 'Personen'"
+        @eintrag-oeffnen="eintragOeffnen"
+      />
 
+      <AnlaesseSeite
+        v-else-if="aktuelleSeite === 'Anlässe'"
+      />
 
+      <GeschenkideenSeite
+        v-else-if="aktuelleSeite === 'Geschenkideen'"
+        :ausgewaehlter-eintrag-id="ausgewaehlterEintrag?.id"
+      />
 
-<main class="content">
+      <GeschenkeSeite
+        v-else-if="aktuelleSeite === 'Geschenke'"
+        :ausgewaehlter-eintrag-id="
+          ausgewaehlterEintrag?.typ === 'geschenk'
+            ? ausgewaehlterEintrag.id
+            : null
+        "
+      />
 
-  <PersonenSeite
-    v-if="aktuelleSeite === 'Personen'"
-    @eintrag-oeffnen="eintragOeffnen"
-  />
-
-  <AnlaesseSeite
-    v-else-if="aktuelleSeite === 'Anlässe'"
-  />
-
-  
-
-<GeschenkideenSeite
-  v-else-if="aktuelleSeite === 'Geschenkideen'"
-  :ausgewaehlter-eintrag-id="ausgewaehlterEintrag?.id"
-/>
-
-
-<GeschenkeSeite
-  v-else-if="aktuelleSeite === 'Geschenke'"
-  :ausgewaehlter-eintrag-id="
-    ausgewaehlterEintrag?.typ === 'geschenk'
-      ? ausgewaehlterEintrag.id
-      : null
-  "
-/>
-
-
-  <template v-else>
-    <h1>{{ aktuelleSeite }}</h1>
-    <p>Hier entsteht die Seite für {{ aktuelleSeite }}.</p>
-  </template>
-</main>
-
-
-
-
+      <template v-else>
+        <h1>{{ aktuelleSeite }}</h1>
+        <p>Hier entsteht die Seite für {{ aktuelleSeite }}.</p>
+      </template>
+    </main>
   </div>
 </template>
 
@@ -125,7 +193,6 @@ const seiten = [
   display: flex;
   min-height: 100vh;
 }
-
 
 .sidebar {
   width: 240px;
@@ -138,8 +205,10 @@ const seiten = [
   height: 100vh;
   box-sizing: border-box;
   flex-shrink: 0;
-}
 
+  display: flex;
+  flex-direction: column;
+}
 
 .sidebar nav {
   display: flex;
@@ -156,7 +225,6 @@ const seiten = [
   flex: 1;
   padding: 32px;
 }
-
 
 .sidebar nav button {
   background: none;
@@ -179,4 +247,50 @@ const seiten = [
   font-weight: bold;
 }
 
+.konto-bereich {
+  margin-top: auto;
+  padding-top: 24px;
+  border-top: 1px solid #3d4b66;
+}
+
+.konto-bereich p {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.abmelden-button {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  padding: 10px;
+  border: 1px solid #64748b;
+  border-radius: 6px;
+  background: none;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+.abmelden-button:hover {
+  background-color: #3d4b66;
+}
+
+.abmelden-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.konto-bereich .auth-fehler {
+  margin-top: 12px;
+  color: #fca5a5;
+}
+
+.start-status {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
 </style>

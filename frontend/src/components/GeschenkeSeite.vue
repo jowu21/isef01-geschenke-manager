@@ -4,7 +4,7 @@
 <script setup>
 
 import { ref, onMounted, computed, nextTick } from 'vue'
-
+import { API_BASIS_URL } from '../api.js'
 
 const props = defineProps({
   ausgewaehlterEintragId: {
@@ -32,6 +32,11 @@ const geschenke = ref([])
 const personen = ref([])
 
 const vergangeneGeschenke = ref([])
+const apiLaedt = ref(false)
+const apiFehler = ref('')
+const apiDatenGeladen = ref(false)
+const geschenkApiVerfuegbar = ref(false)
+const geschenkApiHinweis = ref('')
 
 function vergangeneGeschenkeAusApi(alleGeschenke) {
   return alleGeschenke.filter(
@@ -126,65 +131,132 @@ function anlassIdFuerApi(anlassId) {
 }
 
 const passendeAnlaesse = computed(() => {
-  if (!ausgewaehltePersonId.value) {
-    return []
-  }
+  if (!ausgewaehltePersonId.value) return []
 
   return anlaesse.value.filter(anlass =>
-    anlass.personenIds?.includes(ausgewaehltePersonId.value)
+    anlass.kind === 'CUSTOM' &&
+    anlass.personIds?.includes(ausgewaehltePersonId.value)
   )
 })
 
 const weihnachtenVerfuegbar = computed(() => {
   if (!ausgewaehltePersonId.value) return false
 
-  const ausnahmen = JSON.parse(
-    localStorage.getItem('geschenke-manager-weihnachten-ausnahmen') || '[]'
+  const anlass = anlaesse.value.find(
+    anlass => anlass.kind === 'CHRISTMAS'
   )
 
-  return !ausnahmen.includes(ausgewaehltePersonId.value)
+  return anlass?.personIds?.includes(
+    ausgewaehltePersonId.value
+  ) ?? false
 })
 
 const geburtstagVerfuegbar = computed(() => {
   const person = personen.value.find(
-    p => p.id === ausgewaehltePersonId.value
+    person => person.id === ausgewaehltePersonId.value
   )
 
-  if (!person?.geburtstag) return false
+  if (!person?.birthday) return false
 
-  const ausnahmen = JSON.parse(
-    localStorage.getItem('geschenke-manager-geburtstag-ausnahmen') || '[]'
+  const anlass = anlaesse.value.find(
+    anlass => anlass.kind === 'BIRTHDAY'
   )
 
-  return !ausnahmen.includes(ausgewaehltePersonId.value)
+  return anlass?.personIds?.includes(
+    ausgewaehltePersonId.value
+  ) ?? false
 })
 
+async function apiListeAbrufen(pfad) {
+  const response = await fetch(`${API_BASIS_URL}${pfad}`, {
+    credentials: 'include'
+  })
 
-onMounted(() => {
-  const gespeicherteGeschenke = localStorage.getItem('geschenke-manager-geschenke')
-
-  if (gespeicherteGeschenke) {
-    geschenke.value = JSON.parse(gespeicherteGeschenke)
+  if (!response.ok) {
+    const fehler = new Error(`HTTP ${response.status}`)
+    fehler.status = response.status
+    throw fehler
   }
 
-  const gespeichertePersonen = localStorage.getItem('geschenke-manager-personen')
+  const daten = await response.json()
 
-  if (gespeichertePersonen) {
-    personen.value = JSON.parse(gespeichertePersonen)
+  if (!Array.isArray(daten.items)) {
+    throw new Error('Ungültiges Listenformat')
   }
 
-const gespeicherteAnlaesse = localStorage.getItem('geschenke-manager-anlaesse')
-
-
-if (gespeicherteAnlaesse) {
-  anlaesse.value = JSON.parse(gespeicherteAnlaesse)
+  return daten.items
 }
 
-zumGeschenkScrollen()
-})
+
+async function geschenkeVonApiLaden() {
+  geschenkApiVerfuegbar.value = false
+  geschenkApiHinweis.value = ''
+
+  try {
+    const alleGeschenke = await apiListeAbrufen('/gifts')
+
+    geschenke.value = geplanteGeschenkeAusApi(alleGeschenke)
+      .map(geschenkAusApi)
+
+    vergangeneGeschenke.value =
+      vergangeneGeschenkeAusApi(alleGeschenke)
+        .map(geschenkAusApi)
+
+    geschenkApiVerfuegbar.value = true
+
+  } catch (fehler) {
+    if (fehler.status === 404) {
+      geschenkApiHinweis.value =
+        'Die Geschenkverwaltung ist momentan noch nicht verfügbar.'
+    } else {
+      geschenkApiHinweis.value =
+        'Die Geschenke konnten nicht geladen werden.'
+    }
+
+    console.error('Fehler beim Laden der Geschenke:', fehler)
+  }
+}
+
+
+async function geschenkeSeiteLaden() {
+  apiLaedt.value = true
+  apiFehler.value = ''
+  apiDatenGeladen.value = false
+
+  try {
+    const [geladenePersonen, geladeneAnlaesse] =
+      await Promise.all([
+        apiListeAbrufen('/persons'),
+        apiListeAbrufen('/occasions')
+      ])
+
+    personen.value = geladenePersonen
+    anlaesse.value = geladeneAnlaesse
+
+    apiDatenGeladen.value = true
+
+    await geschenkeVonApiLaden()
+
+    await zumGeschenkScrollen()
+
+  } catch (fehler) {
+    apiFehler.value =
+      'Die Personen und Anlässe konnten nicht geladen werden.'
+
+    console.error('Fehler beim Laden der Seite:', fehler)
+  } finally {
+    apiLaedt.value = false
+  }
+}
+
+
+onMounted(geschenkeSeiteLaden)
+
 
 
 function geschenkSpeichern() {
+    alert('Das Speichern über das Backend ist noch nicht verfügbar.')
+return
   if (!titel.value.trim()) {
     alert('Bitte gib einen Titel für das Geschenk ein.')
     return
@@ -254,6 +326,8 @@ function verschenkenFuerApi(geschenk) {
 }
 
 function verschenkenBestaetigen(geschenk) {
+    alert('Das Speichern über das Backend ist noch nicht verfügbar.')
+return
   const datum = schenkdatum.value
 
   if (!datum || datum > heutigesDatum) {
@@ -301,6 +375,8 @@ function vergangenesGeschenkFuerApi() {
 }
 
 function vergangenesGeschenkSpeichern() {
+    alert('Das Speichern über das Backend ist noch nicht verfügbar.')
+return
   if (!vergangenerTitel.value.trim()) {
     alert('Bitte gib einen Titel für das Geschenk ein.')
     return
@@ -353,6 +429,8 @@ gespeicherteVergangeneGeschenke.push({
 }
 
 function geschenkLoeschen(geschenk) {
+    alert('Das Speichern über das Backend ist noch nicht verfügbar.')
+return
   const bestaetigt = confirm(
     `Möchtest du das Geschenk "${geschenk.titel}" wirklich löschen?`
   )
@@ -395,15 +473,13 @@ function bildAuswaehlen(event) {
     return
   }
 
-  
-if (datei.size > 15 * 1024 * 1024) {
-  alert('Das Bild darf maximal 15 MB groß sein.')
-  event.target.value = ''
-  return
-}
+  if (datei.size > 1024 * 1024) {
+    alert('Das Bild darf maximal 1 MB groß sein.')
+    event.target.value = ''
+    return
+  }
 
-
-bildDatei.value = datei
+  bildDatei.value = datei
 
   const reader = new FileReader()
 
@@ -412,6 +488,8 @@ bildDatei.value = datei
   }
 
   reader.readAsDataURL(datei)
+
+  event.target.value = ''
 }
 
 
@@ -503,21 +581,18 @@ function anlassNameErmitteln(anlassId) {
   if (!anlassId) return 'Kein Anlass'
 
   if (anlassId === 'weihnachten') return '🎄 Weihnachten'
-
   if (anlassId === 'geburtstag') return '🎂 Geburtstag'
 
-  
-const anlass = anlaesse.value.find(a => a.id === anlassId)
-
-return anlass?.name || 'Unbekannter Anlass'
-
-}
-
-function aufgabenSpeichern() {
-  localStorage.setItem(
-    'geschenke-manager-geschenke',
-    JSON.stringify(geschenke.value)
+  const anlass = anlaesse.value.find(
+    anlass => anlass.id === anlassId
   )
+
+  if (!anlass) return 'Unbekannter Anlass'
+
+  if (anlass.kind === 'CHRISTMAS') return '🎄 Weihnachten'
+  if (anlass.kind === 'BIRTHDAY') return '🎂 Geburtstag'
+
+  return anlass.name
 }
 
 function geschenkStatusFuerApi(geschenk) {
@@ -590,10 +665,28 @@ function aufgabenStatusErmitteln(geschenk) {
   <section>
     <h1>Meine Geschenke 🎁</h1>
     <p>Hier kannst du deine geplanten Geschenke verwalten.</p>
+    <p v-if="apiLaedt">
+  Daten werden geladen ...
+</p>
 
+<p v-if="apiFehler" class="api-fehler" role="alert">
+  {{ apiFehler }}
+</p>
+
+<p v-if="geschenkApiHinweis" class="api-hinweis">
+  {{ geschenkApiHinweis }}
+</p>
+
+<button
+  v-if="apiFehler && !apiLaedt"
+  @click="geschenkeSeiteLaden"
+>
+  Erneut versuchen
+</button>
 <button
   type="button"
   class="btn-vergangen-hinzufuegen"
+  :disabled="apiLaedt || !apiDatenGeladen"
   @click="vergangenesGeschenkFormularSichtbar = !vergangenesGeschenkFormularSichtbar"
 >
   + Vergangenes Geschenk hinzufügen
@@ -652,6 +745,7 @@ function aufgabenStatusErmitteln(geschenk) {
       type="button"
       class="btn-bestaetigen"
       @click="vergangenesGeschenkSpeichern"
+      disabled
     >
       ✓ Geschenk speichern
     </button>
@@ -750,14 +844,14 @@ function aufgabenStatusErmitteln(geschenk) {
      
 <option
   v-if="weihnachtenVerfuegbar"
-  value="weihnachten"
+  :value="anlassIdFuerApi('weihnachten')"
 >
   🎄 Weihnachten
 </option>
 
 <option
   v-if="geburtstagVerfuegbar"
-  value="geburtstag"
+  :value="anlassIdFuerApi('geburtstag')"
 >
   🎂 Geburtstag
 </option>
@@ -820,6 +914,7 @@ function aufgabenStatusErmitteln(geschenk) {
 <button
   type="button"
   @click="geschenkSpeichern"
+  disabled
 >
   Änderungen speichern
 </button>
@@ -836,12 +931,11 @@ function aufgabenStatusErmitteln(geschenk) {
 
 
 
-    <div v-if="geschenke.length === 0">
-      <p>Du hast noch keine Geschenke geplant.</p>
-    </div>
+    <div v-if="geschenkApiVerfuegbar && geschenke.length === 0">
+  <p>Du hast noch keine Geschenke geplant.</p>
+</div>
 
-    
-<div v-else>
+<div v-else-if="geschenkApiVerfuegbar && geschenke.length > 0">
   <h2>Geplante Geschenke</h2>
 
   
@@ -923,10 +1017,10 @@ function aufgabenStatusErmitteln(geschenk) {
 >
   <label>
     <input
-      type="checkbox"
-      v-model="aufgabe.erledigt"
-      @change="aufgabenSpeichern"
-    />
+  type="checkbox"
+  :checked="aufgabe.erledigt"
+  disabled
+/>
     {{ aufgabe.text }}
   </label>
 </li>
@@ -938,7 +1032,8 @@ function aufgabenStatusErmitteln(geschenk) {
 <button
   type="button"
   @click="geschenkAlsVerschenktMarkieren(geschenk)"
->
+    disabled
+  >
   🎁 Als verschenkt markieren
 </button>
 
@@ -962,6 +1057,7 @@ function aufgabenStatusErmitteln(geschenk) {
       type="button"
       class="btn-bestaetigen"
       @click="verschenkenBestaetigen(geschenk)"
+      disabled
     >
       ✓ Verschenken bestätigen
     </button>
@@ -987,6 +1083,7 @@ function aufgabenStatusErmitteln(geschenk) {
 <button
   type="button"
   @click="geschenkLoeschen(geschenk)"
+  disabled
 >
   Geschenk löschen
 </button>
@@ -1181,5 +1278,19 @@ function aufgabenStatusErmitteln(geschenk) {
   font-weight: 600;
   cursor: pointer;
 }
+.api-fehler {
+  color: #b91c1c;
+  margin: 16px 0;
+}
 
+.api-hinweis {
+  color: #64748b;
+  font-size: 14px;
+}
+
+button:disabled,
+input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 </style>

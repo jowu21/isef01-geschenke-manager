@@ -3,8 +3,8 @@
 
 
 
-import { ref, watch, onMounted, computed } from 'vue'
-
+import { ref, onMounted, computed } from 'vue'
+import { API_BASIS_URL, apiSchreiben } from '../api.js'
 
 
 
@@ -61,11 +61,85 @@ function istPersonLautApiZugeordnet(anlass, personId) {
 
 
 
-const anlasse = ref(
-  JSON.parse(localStorage.getItem('geschenke-manager-anlaesse') || '[]')
-)
-
+const anlasse = ref([])
 const personen = ref([])
+const alleAnlaesse = ref([])
+
+const apiLaedt = ref(false)
+const apiFehler = ref('')
+const apiDatenGeladen = ref(false)
+
+const festeAnlaesse = computed(() =>
+  festeAnlaesseAusApi(alleAnlaesse.value)
+)
+async function apiListeAbrufen(pfad) {
+  const response = await fetch(`${API_BASIS_URL}${pfad}`, {
+    credentials: 'include'
+  })
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+
+  const daten = await response.json()
+
+  if (!Array.isArray(daten.items)) {
+    throw new Error('Ungültiges Listenformat')
+  }
+
+  return daten.items
+}
+
+function personAusApi(person) {
+  return {
+    ...person,
+    geburtstag: geburtstagAusApi(person.birthday)
+  }
+}
+
+function anlassAusApi(anlass) {
+  return {
+    ...anlass,
+    datum: anlass.date,
+    wiederholung: anlass.recurrence === 'YEARLY'
+      ? 'jaehrlich'
+      : 'einmalig',
+    personenIds: anlass.personIds || []
+  }
+}
+
+async function anlaesseSeiteLaden() {
+  apiLaedt.value = true
+  apiFehler.value = ''
+  apiDatenGeladen.value = false
+
+  try {
+    const [geladenePersonen, geladeneAnlaesse] =
+      await Promise.all([
+        apiListeAbrufen('/persons'),
+        apiListeAbrufen('/occasions')
+      ])
+
+    personen.value = geladenePersonen.map(personAusApi)
+
+    alleAnlaesse.value = geladeneAnlaesse
+
+    anlasse.value = geladeneAnlaesse
+      .filter(anlass => anlass.kind === 'CUSTOM')
+      .map(anlassAusApi)
+
+    apiDatenGeladen.value = true
+    return true
+  } catch (fehler) {
+    apiFehler.value =
+      'Die Anlässe konnten nicht geladen werden.'
+
+    console.error('Fehler beim Laden der Anlässe:', fehler)
+    return false
+  } finally {
+    apiLaedt.value = false
+  }
+}
 
 const weihnachtenPersonenSichtbar = ref(false)
 
@@ -110,11 +184,13 @@ const festeAnlaesseSortiert = computed(() => {
     }
   })
 
+  if (festeAnlaesse.value.weihnachten) {
   eintraege.push({
-    id: 'weihnachten',
+    id: festeAnlaesse.value.weihnachten.id,
     typ: 'weihnachten',
     datum: naechstesDatum(24, 12)
   })
+}
 
   return eintraege.sort((a, b) => a.datum - b.datum)
 })
@@ -233,42 +309,19 @@ return eintraege.sort((a, b) => a.datum - b.datum)
 })
 
 
-const geburtstagAusnahmen = ref(
-  JSON.parse(
-    localStorage.getItem('geschenke-manager-geburtstag-ausnahmen') || '[]'
-  )
-)
-
 function istGeburtstagZugeordnet(personId) {
-  return !geburtstagAusnahmen.value.includes(personId)
-}
-
-function geburtstagZuordnungAendern(personId) {
-  if (istGeburtstagZugeordnet(personId)) {
-    geburtstagAusnahmen.value.push(personId)
-  } else {
-    geburtstagAusnahmen.value = geburtstagAusnahmen.value.filter(
-      id => id !== personId
-    )
-  }
-}
-
-watch(
-  geburtstagAusnahmen,
-  (neueAusnahmen) => {
-    localStorage.setItem(
-      'geschenke-manager-geburtstag-ausnahmen',
-      JSON.stringify(neueAusnahmen)
-    )
-  },
-  { deep: true }
-)
-
-const weihnachtenAusnahmen = ref(
-  JSON.parse(
-    localStorage.getItem('geschenke-manager-weihnachten-ausnahmen') || '[]'
+  return istPersonLautApiZugeordnet(
+    festeAnlaesse.value.geburtstag,
+    personId
   )
-)
+}
+
+function istWeihnachtenZugeordnet(personId) {
+  return istPersonLautApiZugeordnet(
+    festeAnlaesse.value.weihnachten,
+    personId
+  )
+}
 
 const weihnachtenPersonen = computed(() => {
   return personen.value.filter(person =>
@@ -276,54 +329,75 @@ const weihnachtenPersonen = computed(() => {
   )
 })
 
-function istWeihnachtenZugeordnet(personId) {
-  return !weihnachtenAusnahmen.value.includes(personId)
-}
+async function personAnlassZuordnungAendern(
+  personId,
+  anlassId,
+  zugeordnet
+) {
+  if (apiLaedt.value || !apiDatenGeladen.value) return
+  if (!anlassId) return
 
-function weihnachtenZuordnungAendern(personId, zugeordnet) {
-  if (zugeordnet) {
-    weihnachtenAusnahmen.value = weihnachtenAusnahmen.value.filter(
-      id => id !== personId
-    )
-  } else {
-    if (!weihnachtenAusnahmen.value.includes(personId)) {
-      weihnachtenAusnahmen.value.push(personId)
+  const person = personen.value.find(
+    person => person.id === personId
+  )
+
+  if (!person) return
+
+  apiLaedt.value = true
+  apiFehler.value = ''
+
+  try {
+    const occasionIds = new Set(person.occasionIds || [])
+
+    if (zugeordnet) {
+      occasionIds.add(anlassId)
+    } else {
+      occasionIds.delete(anlassId)
     }
+
+    const daten = {
+      name: person.name,
+      relation: person.relation,
+      birthday: person.birthday ?? null,
+      note: person.note ?? null,
+      occasionIds: [...occasionIds],
+      tagIds: person.tagIds || []
+    }
+
+    await apiSchreiben(
+      `/persons/${personId}`,
+      'PUT',
+      daten
+    )
+
+    await anlaesseSeiteLaden()
+  } catch (fehler) {
+    apiFehler.value =
+      'Die Anlasszuordnung konnte nicht geändert werden.'
+
+    console.error('Fehler bei der Anlasszuordnung:', fehler)
+  } finally {
+    apiLaedt.value = false
   }
 }
 
-watch(
-  weihnachtenAusnahmen,
-  (neueAusnahmen) => {
-    localStorage.setItem(
-      'geschenke-manager-weihnachten-ausnahmen',
-      JSON.stringify(neueAusnahmen)
-    )
-  },
-  { deep: true }
-)
-
-
-onMounted(() => {
-  personen.value = JSON.parse(
-    localStorage.getItem('geschenke-manager-personen') || '[]'
+async function geburtstagZuordnungAendern(personId) {
+  await personAnlassZuordnungAendern(
+    personId,
+    festeAnlaesse.value.geburtstag?.id,
+    !istGeburtstagZugeordnet(personId)
   )
-})
+}
 
+async function weihnachtenZuordnungAendern(personId, zugeordnet) {
+  await personAnlassZuordnungAendern(
+    personId,
+    festeAnlaesse.value.weihnachten?.id,
+    zugeordnet
+  )
+}
 
-watch(
-  anlasse,
-  (neueAnlaesse) => {
-    localStorage.setItem(
-      'geschenke-manager-anlaesse',
-      JSON.stringify(neueAnlaesse)
-    )
-  },
-  { deep: true }
-)
-
-
-
+onMounted(anlaesseSeiteLaden)
 
 function anlassSpeichern() {
   if (!name.value.trim() || !datum.value) {
@@ -452,7 +526,20 @@ function formularOeffnen() {
       Hier verwaltest du Geburtstage, Weihnachten
       und deine eigenen Anlässe.
     </p>
+<p v-if="apiLaedt">
+  Daten werden geladen ...
+</p>
 
+<p v-if="apiFehler" class="api-fehler" role="alert">
+  {{ apiFehler }}
+</p>
+
+<button
+  v-if="apiFehler && !apiDatenGeladen && !apiLaedt"
+  @click="anlaesseSeiteLaden"
+>
+  Erneut versuchen
+</button>
     <h2>Feste Anlässe</h2>
 
 
@@ -497,6 +584,7 @@ function formularOeffnen() {
 <input
   type="checkbox"
   :checked="istWeihnachtenZugeordnet(person.id)"
+  :disabled="apiLaedt || !apiDatenGeladen"
   @change="weihnachtenZuordnungAendern(person.id, $event.target.checked)"
 />
 
@@ -517,6 +605,7 @@ function formularOeffnen() {
 
   <button
     type="button"
+    :disabled="apiLaedt || !apiDatenGeladen"
     @click="geburtstagZuordnungAendern(eintrag.person.id)"
   >
     {{
@@ -533,11 +622,14 @@ function formularOeffnen() {
 
 
     <h2>Eigene Anlässe</h2>
-
+<p class="api-hinweis">
+  Eigene Anlässe sind momentan noch nicht verfügbar.
+</p>
 
 <button
   class="hinzufuegen-button"
   @click="formularOeffnen"
+  disabled
 >
 
   {{ formularSichtbar ? 'Abbrechen' : '+ Anlass hinzufügen' }}
@@ -573,8 +665,7 @@ function formularOeffnen() {
 </div>
 
 <div class="anlaesse-liste">
-  <p v-if="anlasse.length === 0">
-    Du hast noch keine eigenen Anlässe angelegt.
+<p v-if="apiDatenGeladen && anlasse.length === 0">    Du hast noch keine eigenen Anlässe angelegt.
   </p>
 
   <div v-else class="anlaesse-grid">
@@ -615,7 +706,8 @@ v-for="anlass in sortierteEigeneAnlaesse"
   <button
     type="button"
     @click="personVonAnlassEntfernen(anlass.id, person.id)"
-  >
+    disabled
+    >
     Deaktivieren
   </button>
 </div>
@@ -624,6 +716,7 @@ v-for="anlass in sortierteEigeneAnlaesse"
 <button
   type="button"
   @click="anlassBearbeiten(anlass)"
+  disabled
 >
   Bearbeiten
 </button>
@@ -631,6 +724,7 @@ v-for="anlass in sortierteEigeneAnlaesse"
 <button
   type="button"
   @click="anlassLoeschen(anlass.id)"
+  disabled
 >
   Löschen
 </button>
@@ -750,6 +844,20 @@ v-for="anlass in sortierteEigeneAnlaesse"
 .anlass-person button:hover {
   background-color: #e2e8f0;
 }
+.api-fehler {
+  color: #b91c1c;
+  margin: 16px 0;
+}
 
+.api-hinweis {
+  color: #64748b;
+  font-size: 14px;
+}
+
+button:disabled,
+input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 
 </style>
