@@ -6,6 +6,7 @@ import PersonenSeite from './components/PersonenSeite.vue'
 import AnlaesseSeite from './components/AnlaesseSeite.vue'
 import GeschenkideenSeite from './components/GeschenkideenSeite.vue'
 import GeschenkeSeite from './components/GeschenkeSeite.vue'
+import BenachrichtigungenSeite from './components/BenachrichtigungenSeite.vue'
 import LoginSeite from './components/LoginSeite.vue'
 
 import { kontoAbrufen, abmelden } from './api.js'
@@ -96,6 +97,7 @@ const seiten = [
   'Geschenkideen',
   'Geschenke'
 ]
+
 </script>
 
 <template>
@@ -157,6 +159,7 @@ const seiten = [
     </aside>
 
     <main class="content">
+  <BenachrichtigungenSeite />
       <PersonenSeite
         v-if="aktuelleSeite === 'Personen'"
         @eintrag-oeffnen="eintragOeffnen"
