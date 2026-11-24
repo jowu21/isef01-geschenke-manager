@@ -48,6 +48,8 @@ const apiFehler = ref('')
 const apiLaedt = ref(false)
 
 const apiDatenGeladen = ref(false)
+const geschenkApiVerfuegbar = ref(false)
+const geschenkApiHinweis = ref('')
 
 const name = ref('')
 const beziehung = ref('')
@@ -118,22 +120,6 @@ return anlassListeAusApi(daten)
 
 
 const ausgewaehlteAnlassIds = ref([])
-
-
-const geburtstagAusnahmen = ref(
-  JSON.parse(
-    localStorage.getItem('geschenke-manager-geburtstag-ausnahmen') || '[]'
-  )
-)
-
-const weihnachtenAusnahmen = ref(
-  JSON.parse(
-    localStorage.getItem('geschenke-manager-weihnachten-ausnahmen') || '[]'
-  )
-)
-
-
-
 
 
 const personen = ref([])
@@ -223,6 +209,8 @@ function vergangenesGeschenkFuerApi(geschenk) {
 }
 
 function vergangenesGeschenkAenderungenSpeichern() {
+    alert('Diese Funktion ist momentan noch nicht verfügbar.')
+return
   const titel = bearbeiteterGeschenktitel.value.trim()
   const datum = bearbeitetesSchenkdatum.value
   const heute = new Date().toLocaleDateString('sv-SE')
@@ -276,6 +264,8 @@ function vergangenesGeschenkBearbeitenAbbrechen() {
 }
 
 function vergangenesGeschenkBearbeiten(geschenk) {
+    alert('Diese Funktion ist momentan noch nicht verfügbar.')
+return
   bearbeitetesVergangenesGeschenkId.value = geschenk.id
   bearbeiteterGeschenktitel.value = geschenk.titel
   bearbeitetesSchenkdatum.value = geschenk.geschenktAm || ''
@@ -283,6 +273,8 @@ bearbeiteterGeschenklink.value = geschenk.link || ''
 }
 
 function vergangenesGeschenkLoeschen(geschenk) {
+    alert('Diese Funktion ist momentan noch nicht verfügbar.')
+return
   const bestaetigt = confirm(
     `Möchtest du das vergangene Geschenk "${geschenk.titel}" wirklich löschen?`
   )
@@ -355,19 +347,31 @@ function geschenkeListeAusApi(apiAntwort) {
 }
 
 async function geschenkeVonApiLaden() {
-  try {
-    
-const response = await fetch(`${API_BASIS_URL}/gifts`, {
-  credentials: 'include'
-})
+  geschenkApiVerfuegbar.value = false
+  geschenkApiHinweis.value = ''
 
+  geschenkideen.value = []
+  geschenke.value = []
+  vergangeneGeschenke.value = []
+
+  try {
+    const response = await fetch(
+      `${API_BASIS_URL}/gifts`,
+      { credentials: 'include' }
+    )
 
     const daten = await apiAntwortPruefen(response)
+    const ergebnis = geschenkeListeAusApi(daten)
 
-    return geschenkeListeAusApi(daten)
+    geschenkApiVerfuegbar.value = true
+
+    return ergebnis
   } catch (fehler) {
-apiFehler.value = 'Geschenkdaten sind momentan nicht verfügbar.'    
-console.error('Fehler beim Laden der Geschenke:', fehler)
+    geschenkApiHinweis.value =
+      'Die Geschenkdaten sind momentan nicht verfügbar.'
+
+    console.error('Fehler beim Laden der Geschenke:', fehler)
+
     return null
   }
 }
@@ -380,11 +384,7 @@ function geschenkideenDerPerson(personId) {
   )
 }
 
-const geschenke = ref(
-  JSON.parse(
-    localStorage.getItem('geschenke-manager-geschenke') || '[]'
-  )
-)
+const geschenke = ref([])
 
 function geschenkeDerPerson(personId) {
   return geschenke.value.filter(
@@ -405,13 +405,13 @@ function kategorieAufklappen(personId, kategorie) {
   const schluessel = `${personId}-${kategorie}`
 
   geoeffneteKategorien.value[schluessel] =
-    !geoeffneteKategorien.value[schluessel]
+    !kategorieIstOffen(personId, kategorie)
 }
 
 function kategorieIstOffen(personId, kategorie) {
   const schluessel = `${personId}-${kategorie}`
 
-  return !!geoeffneteKategorien.value[schluessel]
+  return geoeffneteKategorien.value[schluessel] ?? true
 }
 
 
@@ -527,21 +527,32 @@ function geburtstagIstGueltig() {
     ? Number(geburtsjahr.value)
     : 2000
 
+  const heute = new Date()
+
   if (
     geburtsjahr.value &&
-    (!Number.isInteger(jahr) || jahr < 1900 || jahr > new Date().getFullYear())
+    (!Number.isInteger(jahr) ||
+      jahr < 1900 ||
+      jahr > heute.getFullYear())
   ) {
     return false
   }
 
-  const datum = new Date(0)
-  datum.setFullYear(jahr, monat - 1, tag)
+  const datum = new Date(jahr, monat - 1, tag)
 
-  return (
-    datum.getFullYear() === jahr &&
-    datum.getMonth() === monat - 1 &&
-    datum.getDate() === tag
-  )
+  if (
+    datum.getFullYear() !== jahr ||
+    datum.getMonth() !== monat - 1 ||
+    datum.getDate() !== tag
+  ) {
+    return false
+  }
+
+  if (geburtsjahr.value && datum > heute) {
+    return false
+  }
+
+  return true
 }
 
 function alterBerechnen(person) {
@@ -640,78 +651,14 @@ async function personSpeichern() {
     apiLaedt.value = false
   }
 }
-function anlassZuordnungenSpeichern(personId) {
-  const geburtstagAusgeschlossen =
-    !geburtstag.value || !geburtstagAktiv.value
-
-  const geburtstagIds = new Set(
-    JSON.parse(
-      localStorage.getItem('geschenke-manager-geburtstag-ausnahmen') || '[]'
-    )
-  )
-
-  const weihnachtenIds = new Set(
-    JSON.parse(
-      localStorage.getItem('geschenke-manager-weihnachten-ausnahmen') || '[]'
-    )
-  )
-
-  if (geburtstagAusgeschlossen) {
-    geburtstagIds.add(personId)
-  } else {
-    geburtstagIds.delete(personId)
-  }
-
-  if (weihnachtenAktiv.value) {
-    weihnachtenIds.delete(personId)
-  } else {
-    weihnachtenIds.add(personId)
-  }
-
-  geburtstagAusnahmen.value = [...geburtstagIds]
-  weihnachtenAusnahmen.value = [...weihnachtenIds]
-
-  localStorage.setItem(
-    'geschenke-manager-geburtstag-ausnahmen',
-    JSON.stringify(geburtstagAusnahmen.value)
-  )
-
-  localStorage.setItem(
-    'geschenke-manager-weihnachten-ausnahmen',
-    JSON.stringify(weihnachtenAusnahmen.value)
-  )
-
-
-  const gespeicherteAnlaesse = JSON.parse(
-    localStorage.getItem('geschenke-manager-anlaesse') || '[]'
-  )
-
-  gespeicherteAnlaesse.forEach(anlass => {
-    const personenIds = new Set(anlass.personenIds || [])
-
-    if (ausgewaehlteAnlassIds.value.includes(anlass.id)) {
-      personenIds.add(personId)
-    } else {
-      personenIds.delete(personId)
-    }
-
-    anlass.personenIds = [...personenIds]
-  })
-
-  localStorage.setItem(
-    'geschenke-manager-anlaesse',
-    JSON.stringify(gespeicherteAnlaesse)
-  )
-
-}
 
 
 async function personLoeschen(id) {
   if (apiLaedt.value || !apiDatenGeladen.value) return
 
   const bestaetigt = confirm(
-    'Möchtest du diese Person wirklich löschen?'
-  )
+  'Möchtest du diese Person wirklich löschen? Dabei werden auch alle zugehörigen Geschenkideen, Geschenke, vergangenen Geschenke und Teilen-Links gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden.'
+)
 
   if (!bestaetigt) return
 
@@ -740,37 +687,26 @@ function personBearbeiten(person) {
   beziehung.value = person.beziehung
   notiz.value = person.notiz || ''
 
-geburtstag.value = person.geburtstag || ''
-geburtsjahr.value = person.geburtsjahr || ''
+  geburtstag.value = person.geburtstag || ''
+  geburtsjahr.value = person.geburtsjahr || ''
 
+  const anlassIds = person.occasionIds || []
 
-geburtstagAktiv.value = person.occasionIds
-  ? person.occasionIds.some(id =>
-      festeAnlaesseAusApi.value.some(
-        anlass => anlass.id === id && anlass.kind === 'BIRTHDAY'
-      )
+  geburtstagAktiv.value = anlassIds.some(id =>
+    festeAnlaesseAusApi.value.some(
+      anlass => anlass.id === id && anlass.kind === 'BIRTHDAY'
     )
-  : !geburtstagAusnahmen.value.includes(person.id)
+  )
 
-weihnachtenAktiv.value = person.occasionIds
-  ? person.occasionIds.some(id =>
-      festeAnlaesseAusApi.value.some(
-        anlass => anlass.id === id && anlass.kind === 'CHRISTMAS'
-      )
+  weihnachtenAktiv.value = anlassIds.some(id =>
+    festeAnlaesseAusApi.value.some(
+      anlass => anlass.id === id && anlass.kind === 'CHRISTMAS'
     )
-  : !weihnachtenAusnahmen.value.includes(person.id)
+  )
 
-
-
-  
-ausgewaehlteAnlassIds.value = person.occasionIds
-  ? person.occasionIds.filter(id =>
-      eigeneAnlaesse.value.some(anlass => anlass.id === id)
-    )
-  : eigeneAnlaesse.value
-      .filter(anlass => (anlass.personenIds || []).includes(person.id))
-      .map(anlass => anlass.id)
-
+  ausgewaehlteAnlassIds.value = anlassIds.filter(id =>
+    eigeneAnlaesse.value.some(anlass => anlass.id === id)
+  )
 
   formularSichtbar.value = true
 }
@@ -804,6 +740,95 @@ function formularOeffnen() {
     formularSichtbar.value = true
   }
 }
+const vorschlaegeProPerson = ref({})
+
+function vorschlagsStatus(personId) {
+  if (!vorschlaegeProPerson.value[personId]) {
+    vorschlaegeProPerson.value[personId] = {
+      items: [],
+      ausgewaehlteKeys: [],
+      laedt: false,
+      geladen: false,
+      fehler: '',
+      erfolg: ''
+    }
+  }
+
+  return vorschlaegeProPerson.value[personId]
+}
+
+async function vorschlaegeGenerieren(personId) {
+  const status = vorschlagsStatus(personId)
+
+  if (status.laedt || apiLaedt.value) return
+
+  status.laedt = true
+  status.geladen = false
+  status.fehler = ''
+  status.erfolg = ''
+  status.items = []
+  status.ausgewaehlteKeys = []
+
+  try {
+    const response = await fetch(
+      `${API_BASIS_URL}/persons/${personId}/suggestions`,
+      { credentials: 'include' }
+    )
+
+    const daten = await apiAntwortPruefen(response)
+
+    status.items = itemsAusApi(daten)
+    status.geladen = true
+  } catch (fehler) {
+    status.fehler =
+      'Geschenkvorschläge sind momentan nicht verfügbar.'
+
+    console.error('Fehler beim Laden der Vorschläge:', fehler)
+  } finally {
+    status.laedt = false
+  }
+}
+
+async function vorschlaegeUebernehmen(personId) {
+  const status = vorschlagsStatus(personId)
+
+  if (
+    status.laedt ||
+    apiLaedt.value ||
+    status.ausgewaehlteKeys.length === 0
+  ) return
+
+  status.laedt = true
+  status.fehler = ''
+  status.erfolg = ''
+
+  try {
+    const daten = await apiSchreiben(
+      `/persons/${personId}/suggestions/accept`,
+      'POST',
+      { keys: [...status.ausgewaehlteKeys] }
+    )
+
+    const uebernommeneIdeen = itemsAusApi(daten)
+
+    status.erfolg =
+      `${uebernommeneIdeen.length} Geschenkidee(n) übernommen.`
+
+    status.items = []
+    status.ausgewaehlteKeys = []
+    status.geladen = false
+
+    await personenSeiteLaden()
+  } catch (fehler) {
+    status.fehler =
+      'Die Vorschläge konnten nicht übernommen werden.'
+
+    console.error('Fehler beim Übernehmen:', fehler)
+  } finally {
+    status.laedt = false
+  }
+}
+
 onMounted(personenSeiteLaden)
 
 </script>
@@ -841,10 +866,9 @@ onMounted(personenSeiteLaden)
   {{ bearbeitetePersonId !== null ? 'Person bearbeiten' : 'Neue Person anlegen' }}
 </h2>
 
-  <label for="name">Name</label>
+<label for="name">Name (Pflichtfeld)</label>
 <input id="name" type="text" v-model="name" maxlength="200" />
-  <label for="beziehung">Beziehung</label>
-
+<label for="beziehung">Beziehung (Pflichtfeld)</label>
 <input id="beziehung" type="text" v-model="beziehung" maxlength="100" />
 <label for="geburtstag">Geburtstag (optional)</label>
 <input
@@ -923,7 +947,11 @@ onMounted(personenSeiteLaden)
 </p>
 
   
-<button type="button" @click="personSpeichern">
+<button
+  type="button"
+  @click="personSpeichern"
+  :disabled="apiLaedt || !apiDatenGeladen"
+>
   {{ bearbeitetePersonId !== null ? 'Änderungen speichern' : 'Person speichern' }}
 </button>
 
@@ -997,6 +1025,85 @@ v-for="person in sortiertePersonen"
   v-if="geoeffnetePersonId === person.id"
   class="personen-details"
 >
+<div class="vorschlags-bereich">
+  <h3>✨ Automatische Geschenkvorschläge</h3>
+
+  <p>
+    Entdecke passende Geschenkideen auf Grundlage
+    bisheriger Geschenkideen und vergangener Geschenke.
+  </p>
+
+  <button
+    type="button"
+    class="vorschlags-button"
+    :disabled="vorschlagsStatus(person.id).laedt || apiLaedt"
+    @click="vorschlaegeGenerieren(person.id)"
+  >
+    {{ vorschlagsStatus(person.id).laedt
+      ? 'Bitte warten ...'
+      : 'Vorschläge generieren' }}
+  </button>
+
+  <p
+    v-if="vorschlagsStatus(person.id).fehler"
+    class="api-hinweis"
+    role="alert"
+  >
+    {{ vorschlagsStatus(person.id).fehler }}
+  </p>
+
+  <p
+    v-if="vorschlagsStatus(person.id).erfolg"
+    class="vorschlags-erfolg"
+    role="status"
+  >
+    {{ vorschlagsStatus(person.id).erfolg }}
+  </p>
+
+  <template v-if="vorschlagsStatus(person.id).geladen">
+    <p v-if="vorschlagsStatus(person.id).items.length === 0">
+      Momentan sind keine neuen Vorschläge vorhanden.
+    </p>
+
+    <div v-else class="vorschlags-liste">
+      <label
+        v-for="vorschlag in vorschlagsStatus(person.id).items"
+        :key="vorschlag.key"
+        class="vorschlags-eintrag"
+      >
+        <input
+          type="checkbox"
+          :value="vorschlag.key"
+          v-model="vorschlagsStatus(person.id).ausgewaehlteKeys"
+          :disabled="vorschlagsStatus(person.id).laedt"
+        />
+
+        <span>{{ vorschlag.title }}</span>
+      </label>
+
+      <button
+        type="button"
+        class="vorschlags-button"
+        :disabled="
+          vorschlagsStatus(person.id).laedt ||
+          apiLaedt ||
+          vorschlagsStatus(person.id).ausgewaehlteKeys.length === 0
+        "
+        @click="vorschlaegeUebernehmen(person.id)"
+      >
+        {{ vorschlagsStatus(person.id).ausgewaehlteKeys.length }}
+        Vorschläge übernehmen
+      </button>
+    </div>
+  </template>
+</div>
+<p
+  v-if="geschenkApiHinweis"
+  class="api-hinweis"
+  role="status"
+>
+  {{ geschenkApiHinweis }}
+</p>
   <div
     v-for="kategorie in [
       { id: 'ideen', name: '💡 Geschenkideen' },
@@ -1005,6 +1112,7 @@ v-for="person in sortiertePersonen"
     ]"
     :key="kategorie.id"
     class="geschenk-kategorie"
+    v-show="geschenkApiVerfuegbar"
   >
     <button
       type="button"
@@ -1579,6 +1687,82 @@ v-for="person in sortiertePersonen"
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   font-size: 14px;
+}
+
+.api-hinweis {
+  padding: 12px 16px;
+  margin: 12px 0;
+  background-color: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.vorschlags-bereich {
+  padding: 16px;
+  margin: 12px 0;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+
+.vorschlags-bereich h3 {
+  margin-top: 0;
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+
+.vorschlags-bereich p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.vorschlags-button {
+  width: 100%;
+  padding: 10px 12px;
+  margin: 8px 0;
+  background-color: #253047;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.vorschlags-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vorschlags-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.vorschlags-eintrag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background-color: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.vorschlags-eintrag input {
+  width: auto;
+  margin: 0;
+  accent-color: #253047;
+}
+
+.vorschlags-erfolg {
+  padding: 10px;
+  background-color: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
 }
 
 </style>
