@@ -52,24 +52,7 @@ class OpenApiContractTest {
             // Konto (getCsrf, login, logout, getAccount umgesetzt)
             "deleteAccount",
             "resetTestData",
-            // Anlässe (listOccasions umgesetzt)
-            "createOccasion",
-            "getOccasion",
-            "updateOccasion",
-            "deleteOccasion",
-            "setOccasionPersons",
-            // Geschenke, Aufgaben, Gesamtliste
-            "listGifts",
-            "createGift",
-            "getGift",
-            "updateGift",
-            "deleteGift",
-            "convertGift",
-            "giveGift",
-            "revertGift",
-            "createTask",
-            "updateTask",
-            "deleteTask",
+            // Gesamtliste (Anlässe, Geschenke und Aufgaben umgesetzt)
             "getGiftList",
             // Bilder
             "putGiftImage",
