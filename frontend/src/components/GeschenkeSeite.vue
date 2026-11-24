@@ -4,7 +4,7 @@
 <script setup>
 
 import { ref, onMounted, computed, nextTick } from 'vue'
-import { API_BASIS_URL } from '../api.js'
+import { API_BASIS_URL, apiSchreiben } from '../api.js'
 
 const props = defineProps({
   ausgewaehlterEintragId: {
@@ -83,7 +83,16 @@ const formularSichtbar = ref(false)
 const zuVerschenkendesGeschenkId = ref(null)
 const schenkdatum = ref('')
 const heutigesDatum = new Date().toLocaleDateString('sv-SE')
+function schenkdatumIstGueltig(datum) {
+  const heute = new Date().toLocaleDateString('sv-SE')
 
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(datum) &&
+    !Number.isNaN(new Date(`${datum}T12:00:00`).getTime()) &&
+    new Date(`${datum}T12:00:00`).toLocaleDateString('sv-SE') === datum &&
+    datum <= heute
+  )
+}
 const titel = ref('')
 
 const beschreibung = ref('')
@@ -99,12 +108,18 @@ const neueAufgabe = ref('')
 
 
 function geschenkFuerApi() {
+  const geschenk = geschenke.value.find(
+    g => g.id === bearbeitetesGeschenkId.value
+  )
+
   return {
     title: titel.value.trim(),
     description: beschreibung.value.trim() || null,
     url: link.value.trim() || null,
-    occasionId: anlassIdFuerApi(ausgewaehlterAnlass.value) || null,
-    givenDate: null
+    occasionId: anlassIdFuerApi(ausgewaehlterAnlass.value),
+    tagIds: geschenk?.tagIds || [],
+    givenDate: null,
+    reaction: null
   }
 }
 
@@ -252,18 +267,88 @@ async function geschenkeSeiteLaden() {
 
 onMounted(geschenkeSeiteLaden)
 
+async function geschenkAufgabenSynchronisieren(apiGeschenk) {
+  let aktuellerStand = apiGeschenk
 
+  const gewuenschteAufgaben = aufgaben.value.map(
+    aufgabe => ({ ...aufgabe })
+  )
 
-function geschenkSpeichern() {
-    alert('Das Speichern über das Backend ist noch nicht verfügbar.')
-return
+  for (const aufgabe of gewuenschteAufgaben) {
+    let vorhandeneAufgabe = aktuellerStand.tasks.find(
+      eintrag => eintrag.id === aufgabe.id
+    )
+
+    if (!vorhandeneAufgabe) {
+      const bisherigeIds = new Set(
+        aktuellerStand.tasks.map(eintrag => eintrag.id)
+      )
+
+      aktuellerStand = await apiSchreiben(
+        `/gifts/${apiGeschenk.id}/tasks`,
+        'POST',
+        { text: aufgabe.text.trim() }
+      )
+
+      vorhandeneAufgabe = aktuellerStand.tasks.find(
+        eintrag => !bisherigeIds.has(eintrag.id)
+      )
+
+      if (!vorhandeneAufgabe) {
+        throw new Error('Die neue Aufgabe konnte nicht zugeordnet werden.')
+      }
+
+      const formularAufgabe = aufgaben.value.find(
+        eintrag => eintrag.id === aufgabe.id
+      )
+
+      if (formularAufgabe) {
+        formularAufgabe.id = vorhandeneAufgabe.id
+      }
+
+      aufgabe.id = vorhandeneAufgabe.id
+    }
+
+    if (
+      vorhandeneAufgabe.text !== aufgabe.text.trim() ||
+      vorhandeneAufgabe.done !== aufgabe.erledigt
+    ) {
+      aktuellerStand = await apiSchreiben(
+        `/gifts/${apiGeschenk.id}/tasks/${aufgabe.id}`,
+        'PUT',
+        aufgabeAktualisierenFuerApi(aufgabe)
+      )
+    }
+  }
+
+  const gewuenschteIds = new Set(
+    gewuenschteAufgaben.map(aufgabe => aufgabe.id)
+  )
+
+  const zuLoeschendeAufgaben = aktuellerStand.tasks.filter(
+    aufgabe => !gewuenschteIds.has(aufgabe.id)
+  )
+
+  for (const aufgabe of zuLoeschendeAufgaben) {
+    aktuellerStand = await apiSchreiben(
+      `/gifts/${apiGeschenk.id}/tasks/${aufgabe.id}`,
+      'DELETE'
+    )
+  }
+
+  return aktuellerStand
+}
+
+async function geschenkSpeichern() {
+  if (apiLaedt.value || !geschenkApiVerfuegbar.value) return
+
   if (!titel.value.trim()) {
-    alert('Bitte gib einen Titel für das Geschenk ein.')
+    alert('Bitte gib einen Titel ein.')
     return
   }
 
-  if (!ausgewaehltePersonId.value) {
-    alert('Bitte wähle eine Person aus.')
+  if (titel.value.trim().length > 200) {
+    alert('Der Titel darf maximal 200 Zeichen enthalten.')
     return
   }
 
@@ -272,31 +357,66 @@ return
     return
   }
 
-  const geschenk = geschenke.value.find(
-    g => g.id === bearbeitetesGeschenkId.value
-  )
+  if (beschreibung.value.length > 2000) {
+    alert('Die Beschreibung darf maximal 2000 Zeichen enthalten.')
+    return
+  }
 
-  if (!geschenk) return
+  if (
+    link.value.trim() &&
+    (!/^https?:\/\/.+/.test(link.value.trim()) ||
+      link.value.trim().length > 2000)
+  ) {
+    alert('Bitte gib einen gültigen Link ein.')
+    return
+  }
 
-  geschenk.titel = titel.value.trim()
-  geschenk.personId = ausgewaehltePersonId.value
-  geschenk.anlassId = ausgewaehlterAnlass.value
-  geschenk.beschreibung = beschreibung.value.trim()
-  geschenk.link = link.value.trim()
-  geschenk.bild = bild.value
-  geschenk.aufgaben = aufgaben.value.map(
-    aufgabe => ({ ...aufgabe })
-  )
+  const geschenkId = bearbeitetesGeschenkId.value
 
-  localStorage.setItem(
-    'geschenke-manager-geschenke',
-    JSON.stringify(geschenke.value)
-  )
+  if (!geschenkId) return
 
-bildDatei.value = null
+  apiLaedt.value = true
+  apiFehler.value = ''
 
-  bearbeitetesGeschenkId.value = null
-  formularSichtbar.value = false
+  try {
+    let apiGeschenk = await apiSchreiben(
+      `/gifts/${geschenkId}`,
+      'PUT',
+      geschenkFuerApi()
+    )
+
+    apiGeschenk = await geschenkAufgabenSynchronisieren(apiGeschenk)
+
+    if (bildDatei.value) {
+      apiGeschenk = await apiSchreiben(
+        `/gifts/${geschenkId}/image`,
+        'PUT',
+        geschenkBildFuerApi()
+      )
+
+      bildDatei.value = null
+      bild.value = apiGeschenk.imageUrl || ''
+
+    } else if (!bild.value && apiGeschenk.imageUrl) {
+      await apiSchreiben(
+        `/gifts/${geschenkId}/image`,
+        'DELETE'
+      )
+    }
+
+    bearbeitungAbbrechen()
+
+    await geschenkeSeiteLaden()
+
+  } catch (fehler) {
+    apiFehler.value =
+      'Nicht alle Änderungen konnten gespeichert werden. Bitte versuche es erneut.'
+
+    console.error('Fehler beim Speichern:', fehler)
+
+  } finally {
+    apiLaedt.value = false
+  }
 }
 
 function personGewechselt() {
@@ -325,40 +445,41 @@ function verschenkenFuerApi(geschenk) {
   }
 }
 
-function verschenkenBestaetigen(geschenk) {
-    alert('Das Speichern über das Backend ist noch nicht verfügbar.')
-return
-  const datum = schenkdatum.value
+async function verschenkenBestaetigen(geschenk) {
+  if (apiLaedt.value || !geschenkApiVerfuegbar.value) return
 
-  if (!datum || datum > heutigesDatum) {
+  if (!schenkdatumIstGueltig(schenkdatum.value)) {
     alert('Bitte wähle ein gültiges Datum, das nicht in der Zukunft liegt.')
     return
   }
 
-  const vergangeneGeschenke = JSON.parse(
-    localStorage.getItem('geschenke-manager-vergangene-geschenke') || '[]'
-  )
+  apiLaedt.value = true
+  apiFehler.value = ''
 
-  vergangeneGeschenke.push({
-    ...geschenk,
-    geschenktAm: datum
-  })
+  try {
+    await apiSchreiben(
+      `/gifts/${geschenk.id}/give`,
+      'POST',
+      verschenkenFuerApi(geschenk)
+    )
 
-  localStorage.setItem(
-    'geschenke-manager-vergangene-geschenke',
-    JSON.stringify(vergangeneGeschenke)
-  )
+    if (bearbeitetesGeschenkId.value === geschenk.id) {
+      bearbeitungAbbrechen()
+    }
 
-  geschenke.value = geschenke.value.filter(
-    g => g.id !== geschenk.id
-  )
+    verschenkenAbbrechen()
 
-  localStorage.setItem(
-    'geschenke-manager-geschenke',
-    JSON.stringify(geschenke.value)
-  )
+    await geschenkeSeiteLaden()
 
-  verschenkenAbbrechen()
+  } catch (fehler) {
+    apiFehler.value =
+      'Das Geschenk konnte nicht als verschenkt markiert werden.'
+
+    console.error('Fehler beim Verschenken:', fehler)
+
+  } finally {
+    apiLaedt.value = false
+  }
 }
 
 
@@ -368,17 +489,23 @@ function vergangenesGeschenkFuerApi() {
     personId: vergangenePersonId.value,
     description: null,
     url: vergangenerGeschenklink.value.trim() || null,
-    status: 'GIVEN',
     givenDate: vergangenesSchenkdatum.value,
-    occasionId: null
+    occasionId: null,
+    tagIds: [],
+    reaction: null
   }
 }
 
-function vergangenesGeschenkSpeichern() {
-    alert('Das Speichern über das Backend ist noch nicht verfügbar.')
-return
+async function vergangenesGeschenkSpeichern() {
+  if (apiLaedt.value || !apiDatenGeladen.value) return
+
   if (!vergangenerTitel.value.trim()) {
     alert('Bitte gib einen Titel für das Geschenk ein.')
+    return
+  }
+
+  if (vergangenerTitel.value.trim().length > 200) {
+    alert('Der Titel darf maximal 200 Zeichen enthalten.')
     return
   }
 
@@ -387,64 +514,88 @@ return
     return
   }
 
-  const datum = vergangenesSchenkdatum.value
-  const heute = new Date().toLocaleDateString('sv-SE')
-
-  const datumGueltig =
-    /^\d{4}-\d{2}-\d{2}$/.test(datum) &&
-    !Number.isNaN(new Date(`${datum}T12:00:00`).getTime()) &&
-    new Date(`${datum}T12:00:00`).toLocaleDateString('sv-SE') === datum
-
-  if (!datumGueltig || datum > heute) {
+  if (!schenkdatumIstGueltig(vergangenesSchenkdatum.value)) {
     alert('Bitte wähle ein gültiges Schenkdatum, das nicht in der Zukunft liegt.')
     return
   }
 
-  const gespeicherteVergangeneGeschenke = JSON.parse(
-    localStorage.getItem('geschenke-manager-vergangene-geschenke') || '[]'
-  )
+  const geschenklink = vergangenerGeschenklink.value.trim()
 
-  
-gespeicherteVergangeneGeschenke.push({
-  id: Date.now(),
-  titel: vergangenerTitel.value.trim(),
-  personId: vergangenePersonId.value,
-  geschenktAm: datum,
-  link: vergangenerGeschenklink.value.trim()
-})
+  if (
+    geschenklink &&
+    (!/^https?:\/\/.+/.test(geschenklink) ||
+      geschenklink.length > 2000)
+  ) {
+    alert('Bitte gib einen gültigen Link ein.')
+    return
+  }
 
+  apiLaedt.value = true
+  apiFehler.value = ''
 
-  localStorage.setItem(
-    'geschenke-manager-vergangene-geschenke',
-    JSON.stringify(gespeicherteVergangeneGeschenke)
-  )
+  try {
+    await apiSchreiben(
+      '/gifts',
+      'POST',
+      vergangenesGeschenkFuerApi()
+    )
 
-  vergangeneGeschenke.value = gespeicherteVergangeneGeschenke
+    vergangenerTitel.value = ''
+    vergangenePersonId.value = ''
+    vergangenesSchenkdatum.value = ''
+    vergangenerGeschenklink.value = ''
+    vergangenesGeschenkFormularSichtbar.value = false
 
-  vergangenerTitel.value = ''
-  vergangenePersonId.value = ''
-  vergangenesSchenkdatum.value = ''
-  vergangenerGeschenklink.value = ''
-  vergangenesGeschenkFormularSichtbar.value = false
+    await geschenkeSeiteLaden()
+
+  } catch (fehler) {
+    apiFehler.value =
+      'Das vergangene Geschenk konnte nicht gespeichert werden.'
+
+    console.error('Fehler beim Speichern:', fehler)
+
+  } finally {
+    apiLaedt.value = false
+  }
 }
 
-function geschenkLoeschen(geschenk) {
-    alert('Das Speichern über das Backend ist noch nicht verfügbar.')
-return
+async function geschenkLoeschen(geschenk) {
+  if (apiLaedt.value || !geschenkApiVerfuegbar.value) return
+
   const bestaetigt = confirm(
-    `Möchtest du das Geschenk "${geschenk.titel}" wirklich löschen?`
+    `Möchtest du das Geschenk "${geschenk.titel}" einschließlich seiner Aufgaben und seines Bildes wirklich löschen?`
   )
 
   if (!bestaetigt) return
 
-  geschenke.value = geschenke.value.filter(
-    g => g.id !== geschenk.id
-  )
+  apiLaedt.value = true
+  apiFehler.value = ''
 
-  localStorage.setItem(
-    'geschenke-manager-geschenke',
-    JSON.stringify(geschenke.value)
-  )
+  try {
+    await apiSchreiben(
+      `/gifts/${geschenk.id}`,
+      'DELETE'
+    )
+
+    if (bearbeitetesGeschenkId.value === geschenk.id) {
+      bearbeitungAbbrechen()
+    }
+
+    if (zuVerschenkendesGeschenkId.value === geschenk.id) {
+      verschenkenAbbrechen()
+    }
+
+    await geschenkeSeiteLaden()
+
+  } catch (fehler) {
+    apiFehler.value =
+      'Das Geschenk konnte nicht gelöscht werden.'
+
+    console.error('Fehler beim Löschen:', fehler)
+
+  } finally {
+    apiLaedt.value = false
+  }
 }
 
 function bearbeitungAbbrechen() {
@@ -467,14 +618,21 @@ function bildAuswaehlen(event) {
 
   if (!datei) return
 
-  if (!datei.type.startsWith('image/')) {
-    alert('Bitte wähle eine Bilddatei aus.')
+  const erlaubteBildtypen = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/heic'
+  ]
+
+  if (!erlaubteBildtypen.includes(datei.type)) {
+    alert('Bitte wähle ein Bild im Format JPEG, PNG, WebP oder HEIC.')
     event.target.value = ''
     return
   }
 
-  if (datei.size > 1024 * 1024) {
-    alert('Das Bild darf maximal 1 MB groß sein.')
+  if (datei.size > 15 * 1024 * 1024) {
+    alert('Das Bild darf maximal 15 MB groß sein.')
     event.target.value = ''
     return
   }
@@ -484,7 +642,9 @@ function bildAuswaehlen(event) {
   const reader = new FileReader()
 
   reader.onload = () => {
-    bild.value = reader.result
+    if (bildDatei.value === datei) {
+      bild.value = reader.result
+    }
   }
 
   reader.readAsDataURL(datei)
@@ -545,7 +705,38 @@ function aufgabeLoeschen(id) {
     aufgabe => aufgabe.id !== id
   )
 }
+async function aufgabenStatusAendern(geschenk, aufgabe, erledigt) {
+  if (apiLaedt.value || !geschenkApiVerfuegbar.value) return
 
+  apiLaedt.value = true
+  apiFehler.value = ''
+
+  try {
+    const apiGeschenk = await apiSchreiben(
+      `/gifts/${geschenk.id}/tasks/${aufgabe.id}`,
+      'PUT',
+      {
+        text: aufgabe.text,
+        done: erledigt
+      }
+    )
+
+    geschenke.value = geschenke.value.map(
+      eintrag => eintrag.id === geschenk.id
+        ? geschenkAusApi(apiGeschenk)
+        : eintrag
+    )
+
+  } catch (fehler) {
+    apiFehler.value =
+      'Der Aufgabenstatus konnte nicht geändert werden.'
+
+    console.error('Fehler beim Aktualisieren:', fehler)
+
+  } finally {
+    apiLaedt.value = false
+  }
+}
 
 function geschenkBearbeiten(geschenk) {
   bearbeitetesGeschenkId.value = geschenk.id
@@ -623,25 +814,7 @@ function geschenkStatusAusApi(status) {
 }
 
 function geschenkStatusErmitteln(geschenk) {
-  const aufgaben = geschenk.aufgaben || []
-
-  if (aufgaben.length === 0) {
-    return 'Offen'
-  }
-
-  const erledigteAufgaben = aufgaben.filter(
-    aufgabe => aufgabe.erledigt
-  ).length
-
-  if (erledigteAufgaben === aufgaben.length) {
-    return 'Fertig'
-  }
-
-  if (erledigteAufgaben > 0) {
-    return 'In Arbeit'
-  }
-
-  return 'Offen'
+  return geschenkStatusAusApi(geschenk.status)
 }
 
 function aufgabenStatusErmitteln(geschenk) {
@@ -745,7 +918,7 @@ function aufgabenStatusErmitteln(geschenk) {
       type="button"
       class="btn-bestaetigen"
       @click="vergangenesGeschenkSpeichern"
-      disabled
+      :disabled="apiLaedt || !apiDatenGeladen"
     >
       ✓ Geschenk speichern
     </button>
@@ -764,7 +937,10 @@ function aufgabenStatusErmitteln(geschenk) {
 <div v-if="formularSichtbar">
   <h2>Geschenk bearbeiten</h2>
 
-  <div class="geschenk-formular">
+  <fieldset
+  class="geschenk-formular"
+  :disabled="apiLaedt"
+>
 
     <label for="geschenk-titel">Titel des Geschenks</label>
     <input
@@ -776,10 +952,10 @@ function aufgabenStatusErmitteln(geschenk) {
 
     <label for="geschenk-person">Für welche Person?</label>
     <select
-      id="geschenk-person"
-      v-model="ausgewaehltePersonId"
-      @change="personGewechselt"
-    >
+  id="geschenk-person"
+  v-model="ausgewaehltePersonId"
+  disabled
+>
       <option value="">Bitte Person auswählen</option>
 
       <option
@@ -815,7 +991,7 @@ function aufgabenStatusErmitteln(geschenk) {
 <input
   id="geschenk-bild"
   type="file"
-  accept="image/*"
+  accept="image/jpeg,image/png,image/webp,image/heic,.heic"
   @change="bildAuswaehlen"
 />
 
@@ -877,9 +1053,9 @@ function aufgabenStatusErmitteln(geschenk) {
 >
   <label>
     <input
-      type="checkbox"
-      v-model="aufgabe.erledigt"
-    />
+  type="checkbox"
+  v-model="aufgabe.erledigt"
+/>
     {{ aufgabe.text }}
   </label>
 
@@ -914,7 +1090,7 @@ function aufgabenStatusErmitteln(geschenk) {
 <button
   type="button"
   @click="geschenkSpeichern"
-  disabled
+  :disabled="apiLaedt || !geschenkApiVerfuegbar"
 >
   Änderungen speichern
 </button>
@@ -926,7 +1102,7 @@ function aufgabenStatusErmitteln(geschenk) {
   Abbrechen
 </button>
 
-</div>
+</fieldset>
 </div>
 
 
@@ -1017,10 +1193,17 @@ function aufgabenStatusErmitteln(geschenk) {
 >
   <label>
     <input
-  type="checkbox"
-  :checked="aufgabe.erledigt"
-  disabled
-/>
+      type="checkbox"
+      :checked="aufgabe.erledigt"
+      :disabled="apiLaedt || !geschenkApiVerfuegbar || formularSichtbar"
+      @change="
+        aufgabenStatusAendern(
+          geschenk,
+          aufgabe,
+          $event.target.checked
+        )
+      "
+    />
     {{ aufgabe.text }}
   </label>
 </li>
@@ -1032,7 +1215,7 @@ function aufgabenStatusErmitteln(geschenk) {
 <button
   type="button"
   @click="geschenkAlsVerschenktMarkieren(geschenk)"
-    disabled
+    :disabled="apiLaedt || !geschenkApiVerfuegbar"
   >
   🎁 Als verschenkt markieren
 </button>
@@ -1057,7 +1240,7 @@ function aufgabenStatusErmitteln(geschenk) {
       type="button"
       class="btn-bestaetigen"
       @click="verschenkenBestaetigen(geschenk)"
-      disabled
+      :disabled="apiLaedt || !geschenkApiVerfuegbar"
     >
       ✓ Verschenken bestätigen
     </button>
@@ -1083,7 +1266,7 @@ function aufgabenStatusErmitteln(geschenk) {
 <button
   type="button"
   @click="geschenkLoeschen(geschenk)"
-  disabled
+  :disabled="apiLaedt || !geschenkApiVerfuegbar"
 >
   Geschenk löschen
 </button>
@@ -1292,5 +1475,10 @@ button:disabled,
 input:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+fieldset.geschenk-formular {
+  border: none;
+  padding: 0;
+  min-width: 0;
 }
 </style>
