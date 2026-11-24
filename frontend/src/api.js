@@ -89,22 +89,37 @@ export async function apiSchreiben(pfad, methode, daten = null) {
     throw new Error('Der CSRF-Token fehlt.')
   }
 
+  const istFormData = daten instanceof FormData
+
+  const headers = {
+    'X-XSRF-TOKEN': csrfToken,
+  }
+
+  if (!istFormData && daten !== null) {
+    headers['Content-Type'] = 'application/json'
+  }
+
   const response = await fetch(`${API_BASIS_URL}${pfad}`, {
     method: methode,
     credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-XSRF-TOKEN': csrfToken,
-    },
-    body: daten !== null ? JSON.stringify(daten) : undefined,
+    headers,
+    body: daten === null
+      ? undefined
+      : istFormData
+        ? daten
+        : JSON.stringify(daten),
   })
 
   if (!response.ok) {
     const fehlerdaten = await response.json().catch(() => null)
 
-    throw new Error(
+    const fehler = new Error(
       fehlerdaten?.code || `HTTP ${response.status}`
     )
+
+    fehler.status = response.status
+
+    throw fehler
   }
 
   if (response.status === 204) {

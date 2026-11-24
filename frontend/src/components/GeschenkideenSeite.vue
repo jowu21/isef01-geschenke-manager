@@ -6,7 +6,7 @@
 
 
 import { ref, onMounted, computed, watch, nextTick } from 'vue'
-import { API_BASIS_URL } from '../api.js'
+import { API_BASIS_URL, apiSchreiben } from '../api.js'
 
 const props = defineProps({
   ausgewaehlterEintragId: {
@@ -68,14 +68,21 @@ function bildAuswaehlen(event) {
 
   if (!datei) return
 
-  if (!datei.type.startsWith('image/')) {
-    alert('Bitte wähle eine Bilddatei aus.')
+  const erlaubteBildtypen = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/heic'
+  ]
+
+  if (!erlaubteBildtypen.includes(datei.type)) {
+    alert('Bitte wähle ein Bild im Format JPEG, PNG, WebP oder HEIC.')
     event.target.value = ''
     return
   }
 
-  if (datei.size > 1024 * 1024) {
-    alert('Das Bild darf maximal 1 MB groß sein.')
+  if (datei.size > 15 * 1024 * 1024) {
+    alert('Das Bild darf maximal 15 MB groß sein.')
     event.target.value = ''
     return
   }
@@ -226,6 +233,13 @@ const verfuegbareEigeneAnlaesse = computed(() => {
 
 watch(ausgewaehltePersonId, () => {
   ausgewaehlterAnlass.value = ''
+  direktUmwandeln.value = false
+})
+
+watch(ausgewaehlterAnlass, (anlassId) => {
+  if (!anlassId) {
+    direktUmwandeln.value = false
+  }
 })
 
 
@@ -264,12 +278,20 @@ givenDate: null
 }
 
 function geschenkideeAktualisierenFuerApi() {
+  const idee = geschenkideen.value.find(
+    idee => idee.id === bearbeiteteIdeeId.value
+  )
+
   return {
     title: titel.value.trim(),
     description: beschreibung.value.trim() || null,
     url: link.value.trim() || null,
-    occasionId: anlassIdFuerApi(ausgewaehlterAnlass.value),
-    givenDate: null
+    occasionId: anlassIdFuerApi(
+      ausgewaehlterAnlass.value
+    ),
+    tagIds: idee?.tagIds || [],
+    givenDate: null,
+    reaction: null
   }
 }
 
@@ -278,14 +300,11 @@ const sichtbareGeschenkideen = computed(() => {
   return geschenkideen.value
 })
 
-
-const geschenke = ref([])
-
 const bearbeiteteIdeeId = ref(null)
 
 const formularSichtbar = ref(false)
 
-
+const direktUmwandeln = ref(false)
 function anlassNameErmitteln(anlassId) {
   if (!anlassId) return 'Kein Anlass'
 
@@ -323,7 +342,8 @@ function geschenkideeStatusErmitteln(idee) {
 
 
 function sollGeschenkideeUmgewandeltWerden() {
-  return Boolean(ausgewaehlterAnlass.value)
+  return direktUmwandeln.value &&
+    Boolean(ausgewaehlterAnlass.value)
 }
 
 
@@ -332,160 +352,194 @@ function geschenkideeUmwandelnFuerApi() {
     occasionId: anlassIdFuerApi(ausgewaehlterAnlass.value)
   }
 }
+async function aufgabenMitApiSynchronisieren(apiIdee) {
+  const gewuenschteAufgaben = aufgaben.value
+    .map(aufgabe => aufgabe.text.trim())
+    .filter(Boolean)
 
+  if (gewuenschteAufgaben.length === 0) {
+    gewuenschteAufgaben.push('Besorgen')
+  }
 
-function geschenkideeSpeichern() {
-    alert('Das Speichern über das Backend ist noch nicht verfügbar.')
-return
+  let aktuellerStand = apiIdee
+  const verbleibendeAufgaben = [...gewuenschteAufgaben]
+  const zuLoeschendeAufgaben = []
+
+  for (const aufgabe of apiIdee.tasks || []) {
+    const index = verbleibendeAufgaben.indexOf(aufgabe.text)
+
+    if (index !== -1) {
+      verbleibendeAufgaben.splice(index, 1)
+    } else {
+      zuLoeschendeAufgaben.push(aufgabe)
+    }
+  }
+
+  for (const text of verbleibendeAufgaben) {
+    aktuellerStand = await apiSchreiben(
+      `/gifts/${apiIdee.id}/tasks`,
+      'POST',
+      { text }
+    )
+  }
+
+  for (const aufgabe of zuLoeschendeAufgaben) {
+    aktuellerStand = await apiSchreiben(
+      `/gifts/${apiIdee.id}/tasks/${aufgabe.id}`,
+      'DELETE'
+    )
+  }
+
+  return aktuellerStand
+}
+
+async function geschenkideeSpeichern() {
+  if (apiLaedt.value || !apiDatenGeladen.value) return
+
   if (!titel.value.trim()) {
     alert('Bitte gib einen Titel für die Geschenkidee ein.')
     return
   }
 
-if (!ausgewaehltePersonId.value) {
-  alert('Bitte wähle eine Person für die Geschenkidee aus.')
-  return
-}
+  if (!ausgewaehltePersonId.value) {
+    alert('Bitte wähle eine Person für die Geschenkidee aus.')
+    return
+  }
 
-if (link.value.trim() && !/^https?:\/\/.+/i.test(link.value.trim())) {
-  alert('Bitte gib einen gültigen Link ein, der mit http:// oder https:// beginnt.')
-  return
-}
+  if (titel.value.trim().length > 200) {
+    alert('Der Titel darf maximal 200 Zeichen enthalten.')
+    return
+  }
 
+  if (beschreibung.value.length > 2000) {
+    alert('Die Beschreibung darf maximal 2000 Zeichen enthalten.')
+    return
+  }
 
-  
-if (bearbeiteteIdeeId.value !== null) {
-  const idee = geschenkideen.value.find(
-    idee => idee.id === bearbeiteteIdeeId.value
-  )
+  if (
+    link.value.trim() &&
+    !/^https?:\/\/.+/i.test(link.value.trim())
+  ) {
+    alert('Bitte gib einen gültigen Link ein, der mit http:// oder https:// beginnt.')
+    return
+  }
 
-  
-if (idee) {
-  idee.titel = titel.value.trim()
-  idee.personId = ausgewaehltePersonId.value
-  idee.beschreibung = beschreibung.value.trim()
+  apiLaedt.value = true
+  apiFehler.value = ''
 
-idee.link = link.value.trim()
+  let ideeGespeichert = false
 
-idee.bild = bild.value
+  try {
+    let apiIdee
 
-  idee.anlassId = ausgewaehlterAnlass.value
-  idee.aufgaben = aufgaben.value.map(aufgabe => ({ ...aufgabe }))
+    if (bearbeiteteIdeeId.value !== null) {
+      apiIdee = await apiSchreiben(
+        `/gifts/${bearbeiteteIdeeId.value}`,
+        'PUT',
+        geschenkideeAktualisierenFuerApi()
+      )
+    } else {
+      apiIdee = await apiSchreiben(
+        '/gifts',
+        'POST',
+        geschenkideeFuerApi()
+      )
+    }
 
+    bearbeiteteIdeeId.value = apiIdee.id
+    ideeGespeichert = true
 
-if (sollGeschenkideeUmgewandeltWerden()) {
+    geschenkideen.value = [
+      ...geschenkideen.value.filter(
+        idee => idee.id !== apiIdee.id
+      ),
+      geschenkideeAusApi(apiIdee)
+    ]
 
-  geschenke.value.push({ ...idee })
+    apiIdee = await aufgabenMitApiSynchronisieren(apiIdee)
 
-  geschenkideen.value = geschenkideen.value.filter(
-    eintrag => eintrag.id !== idee.id
-  )
+    if (bildDatei.value) {
+      apiIdee = await apiSchreiben(
+        `/gifts/${apiIdee.id}/image`,
+        'PUT',
+        geschenkideeBildFuerApi()
+      )
 
-  localStorage.setItem(
-    'geschenke-manager-geschenke',
-    JSON.stringify(geschenke.value)
-  )
-}
+      bildDatei.value = null
+      bild.value = apiIdee.imageUrl || ''
 
-}
+    } else if (!bild.value && apiIdee.imageUrl) {
+      apiIdee = await apiSchreiben(
+        `/gifts/${apiIdee.id}/image`,
+        'DELETE'
+      )
+    }
 
-} else {
-  
+    if (sollGeschenkideeUmgewandeltWerden()) {
+      await apiSchreiben(
+        `/gifts/${apiIdee.id}/convert`,
+        'POST',
+        geschenkideeUmwandelnFuerApi()
+      )
+    }
 
+    bearbeitenAbbrechen()
 
-const neueGeschenkidee = {
-  id: Date.now(),
-  titel: titel.value.trim(),
-  personId: ausgewaehltePersonId.value,
-  beschreibung: beschreibung.value.trim(),
-  link: link.value.trim(),
-  bild: bild.value,
-  anlassId: ausgewaehlterAnlass.value,
-  
-aufgaben: aufgaben.value.length > 0
-  ? [...aufgaben.value]
-  : [{ id: Date.now() + 1, text: 'Besorgen', erledigt: false }]
+    await geschenkideenSeiteLaden()
 
-}
+  } catch (fehler) {
+    apiFehler.value = ideeGespeichert
+      ? 'Die Geschenkidee wurde gespeichert, aber nicht alle Änderungen konnten übernommen werden. Bitte versuche es erneut.'
+      : 'Die Geschenkidee konnte nicht gespeichert werden.'
 
+    console.error('Fehler beim Speichern:', fehler)
 
-
-
-if (sollGeschenkideeUmgewandeltWerden()) {
-  geschenke.value.push(neueGeschenkidee)
-
-  localStorage.setItem(
-    'geschenke-manager-geschenke',
-    JSON.stringify(geschenke.value)
-  )
-} else {
-  geschenkideen.value.push(neueGeschenkidee)
-}
-
-
-
-}
-
-
-  localStorage.setItem(
-    'geschenke-manager-geschenkideen',
-    JSON.stringify(geschenkideen.value)
-  )
-
-  
-titel.value = ''
-beschreibung.value = ''
-
-bild.value = ''
-
-bildDatei.value = null
-
-link.value = ''
-
-const dateiEingabe = document.getElementById('bild')
-
-if (dateiEingabe) {
-  dateiEingabe.value = ''
-}
-
-ausgewaehltePersonId.value = ''
-ausgewaehlterAnlass.value = ''
-
-aufgaben.value = []
-neueAufgabe.value = ''
-
-bearbeiteteIdeeId.value = null
-
-formularSichtbar.value = false
-
-
+  } finally {
+    apiLaedt.value = false
+  }
 }
 
 
 
+async function geschenkideeLoeschen(id) {
+  if (apiLaedt.value || !apiDatenGeladen.value) return
 
-function geschenkideeLoeschen(id) {
-    alert('Das Löschen über das Backend ist noch nicht verfügbar.')
-return
   const bestaetigt = confirm(
-    'Möchtest du diese Geschenkidee wirklich löschen?'
+    'Möchtest du diese Geschenkidee einschließlich ihrer Aufgaben und ihres Bildes wirklich löschen?'
   )
 
   if (!bestaetigt) return
 
-  geschenkideen.value = geschenkideen.value.filter(
-    idee => idee.id !== id
-  )
+  apiLaedt.value = true
+  apiFehler.value = ''
 
-  localStorage.setItem(
-    'geschenke-manager-geschenkideen',
-    JSON.stringify(geschenkideen.value)
-  )
+  try {
+    await apiSchreiben(
+      `/gifts/${id}`,
+      'DELETE'
+    )
+
+    if (bearbeiteteIdeeId.value === id) {
+      bearbeitenAbbrechen()
+    }
+
+    await geschenkideenSeiteLaden()
+
+  } catch (fehler) {
+    apiFehler.value =
+      'Die Geschenkidee konnte nicht gelöscht werden.'
+
+    console.error('Fehler beim Löschen:', fehler)
+
+  } finally {
+    apiLaedt.value = false
+  }
 }
 
 
 
 async function geschenkideeBearbeiten(idee) {
+    direktUmwandeln.value = false
   bearbeiteteIdeeId.value = idee.id
 
 formularSichtbar.value = true
@@ -513,6 +567,7 @@ aufgaben.value = (idee.aufgaben || []).map(
 
 
 function bearbeitenAbbrechen() {
+    direktUmwandeln.value = false
   bearbeiteteIdeeId.value = null
 
   titel.value = ''
@@ -686,9 +741,7 @@ maxlength="200"
 <select
   id="person"
   v-model="ausgewaehltePersonId"
-  
-
-:disabled="bearbeiteteIdeeId !== null"
+  :disabled="bearbeiteteIdeeId !== null || apiLaedt"
 
 >
 
@@ -702,7 +755,6 @@ maxlength="200"
     {{ person.name }}
   </option>
 </select>
-
 <label for="beschreibung">Beschreibung (optional)</label>
 
 <textarea
@@ -731,7 +783,7 @@ maxlength="2000"
 <input
   id="bild"
   type="file"
-  accept="image/*"
+  accept="image/jpeg,image/png,image/webp,image/heic,.heic"
   @change="bildAuswaehlen"
 />
 
@@ -780,6 +832,22 @@ v-for="anlass in verfuegbareEigeneAnlaesse"
     {{ anlass.name }}
   </option>
 </select>
+<label
+  v-if="ausgewaehlterAnlass"
+  class="umwandeln-option"
+>
+  <input
+    type="checkbox"
+    v-model="direktUmwandeln"
+  />
+
+  Direkt in ein Geschenk umwandeln
+</label>
+
+<p v-if="direktUmwandeln" class="api-hinweis">
+  Die Geschenkidee wird als Geschenk gespeichert.
+  Die vorhandenen Aufgaben bleiben erhalten.
+</p>
 
 
 <label for="neueAufgabe">Aufgabe hinzufügen (optional)</label>
@@ -813,13 +881,14 @@ maxlength="200"
 </ul>
 
 
-<button type="button" @click="geschenkideeSpeichern" disabled>
+<button type="button" @click="geschenkideeSpeichern" :disabled="apiLaedt || !apiDatenGeladen">
   {{ bearbeiteteIdeeId !== null ? 'Änderungen speichern' : 'Geschenkidee speichern' }}
 </button>
 
 <button
   type="button"
   @click="bearbeitenAbbrechen"
+  :disabled="apiLaedt"
 >
   Abbrechen
 </button>
@@ -937,8 +1006,12 @@ maxlength="200"
   Geschenkidee bearbeiten
 </button>
 
-<button type="button" @click="geschenkideeLoeschen(idee.id)" disabled>
-  Geschenkidee löschen
+<button
+  type="button"
+  @click="geschenkideeLoeschen(idee.id)"
+  :disabled="apiLaedt || !geschenkApiVerfuegbar"
+>
+    Geschenkidee löschen
 </button>
 
 </div>
@@ -1044,6 +1117,16 @@ button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+.geschenkidee-formular .umwandeln-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: normal;
+  margin-top: 4px;
+}
 
+.umwandeln-option input[type="checkbox"] {
+  width: auto;
+}
 </style>
 
