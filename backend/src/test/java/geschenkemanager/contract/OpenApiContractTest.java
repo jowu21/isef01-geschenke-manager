@@ -49,11 +49,8 @@ class OpenApiContractTest {
 
     /** Noch nicht umgesetzt ({@code operationId}); schrumpft mit jedem PR. */
     static final Set<String> NOT_YET_IMPLEMENTED = Set.of(
-            // Konto (getCsrf, login, logout, getAccount umgesetzt)
-            "deleteAccount",
+            // Konto (getCsrf, login, logout, getAccount, deleteAccount umgesetzt)
             "resetTestData",
-            // Gesamtliste (Anlässe, Geschenke und Aufgaben umgesetzt)
-            "getGiftList",
             // Bilder
             "putGiftImage",
             "getGiftImage",
@@ -63,13 +60,7 @@ class OpenApiContractTest {
             "acceptSuggestions",
             // Tags
             "listTags",
-            // Benachrichtigungen
-            "listNotifications",
-            "getUnreadCount",
-            "markNotificationRead",
-            // Teilen
-            "createShare",
-            "getPublicShare",
+            // Teilen (createShare, getPublicShare umgesetzt; Bilder im Link folgen mit den Bildern)
             "getPublicShareImage");
 
     @Autowired
