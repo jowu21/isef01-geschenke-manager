@@ -24,6 +24,9 @@ import tools.jackson.databind.JsonNode;
  */
 public final class JsonInput {
 
+    /** Frühestes erlaubtes Jahr in Datumsfeldern, wie {@code minimum: 1900} beim Geburtsjahr im Vertrag. */
+    private static final int MIN_YEAR = 1900;
+
     private static final Pattern DATE = Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})");
 
     private static final Pattern UUID_TEXT =
@@ -93,8 +96,9 @@ public final class JsonInput {
     }
 
     /**
-     * Datum im Format {@code JJJJ-MM-TT}. Anderes Format → {@code MALFORMED}; ein Tag, den es nicht gibt (31.04.,
-     * 29.02. ohne Schaltjahr) → {@code INVALID_DATE}.
+     * Datum im Format {@code JJJJ-MM-TT}. Anderes Format → {@code MALFORMED}; ein Jahr vor 1900 →
+     * {@code OUT_OF_RANGE} (wie beim Geburtsjahr); ein Tag, den es nicht gibt (31.04., 29.02. ohne Schaltjahr) →
+     * {@code INVALID_DATE}.
      */
     public LocalDate date(String key) {
         JsonNode node = body.path(key);
@@ -109,6 +113,10 @@ public final class JsonInput {
         int year = Integer.parseInt(match.group(1));
         int month = Integer.parseInt(match.group(2));
         int day = Integer.parseInt(match.group(3));
+        if (year < MIN_YEAR) {
+            errors.add(key, FieldErrorCode.OUT_OF_RANGE);
+            return null;
+        }
         if (month < 1
                 || month > 12
                 || day < 1
@@ -206,20 +214,24 @@ public final class JsonInput {
      * Prüft einen Text und gibt ihn ohne Leerzeichen am Rand zurück. Ein leerer Text ist {@code null} und bei
      * Pflichtfeldern der Fehler {@code REQUIRED}. Steuerzeichen (z. B. das Nullzeichen) sind nie erlaubt, in
      * mehrzeiligen Texten ausgenommen Zeilenumbruch und Tabulator; die Länge zählt in Zeichen, ein Emoji also einmal.
+     *
+     * <p>Die Steuerzeichen werden vor dem Trimmen geprüft: Einige (z. B. U+001F) zählen für Java als Leerraum und
+     * würden sonst am Rand stillschweigend entfernt statt abgelehnt.
      */
     public static String cleanText(
             String value, String field, int maxLength, boolean required, boolean multiline, FieldErrors errors) {
-        String trimmed = value == null ? "" : value.strip();
+        String raw = value == null ? "" : value;
+        if (raw.chars().anyMatch(character -> isForbiddenControl(character, multiline))) {
+            // Die Datenbank kann das Nullzeichen nicht speichern, und in einem Namen haben Steuerzeichen nichts
+            // verloren
+            errors.add(field, FieldErrorCode.MALFORMED);
+            return null;
+        }
+        String trimmed = raw.strip();
         if (trimmed.isEmpty()) {
             if (required) {
                 errors.add(field, FieldErrorCode.REQUIRED);
             }
-            return null;
-        }
-        if (trimmed.chars().anyMatch(character -> isForbiddenControl(character, multiline))) {
-            // Die Datenbank kann das Nullzeichen nicht speichern, und in einem Namen haben Steuerzeichen nichts
-            // verloren
-            errors.add(field, FieldErrorCode.MALFORMED);
             return null;
         }
         if (trimmed.codePointCount(0, trimmed.length()) > maxLength) {
