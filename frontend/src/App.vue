@@ -9,8 +9,20 @@ import GeschenkeSeite from './components/GeschenkeSeite.vue'
 import BenachrichtigungenSeite from './components/BenachrichtigungenSeite.vue'
 import GesamtlisteSeite from './components/GesamtlisteSeite.vue'
 import LoginSeite from './components/LoginSeite.vue'
+import GeteilteGeschenkideenSeite from './components/GeteilteGeschenkideenSeite.vue'
 
 import { kontoAbrufen, abmelden } from './api.js'
+
+// Öffentliche Freigabelinks
+
+const istGeteilteAnsicht =
+  window.location.pathname === '/geteilt' ||
+  window.location.pathname.startsWith('/geteilt/')
+
+const freigabeToken =
+  window.location.pathname.match(
+    /^\/geteilt\/([A-Za-z0-9_-]{22})\/?$/
+  )?.[1] || ''
 
 // Authentifizierung
 
@@ -60,7 +72,11 @@ async function abmeldungDurchfuehren() {
   }
 }
 
-onMounted(anmeldungPruefen)
+onMounted(() => {
+  if (!istGeteilteAnsicht) {
+    anmeldungPruefen()
+  }
+})
 
 // Navigation
 
@@ -102,7 +118,12 @@ const seiten = [
 </script>
 
 <template>
-  <div v-if="anmeldungWirdGeprueft" class="start-status">
+  <GeteilteGeschenkideenSeite
+    v-if="istGeteilteAnsicht"
+    :token="freigabeToken"
+  />
+
+  <div v-else-if="anmeldungWirdGeprueft" class="start-status">
     <p>Anmeldung wird überprüft ...</p>
   </div>
 

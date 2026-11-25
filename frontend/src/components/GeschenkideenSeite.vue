@@ -7,6 +7,7 @@
 
 import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { API_BASIS_URL, apiSchreiben } from '../api.js'
+import TeilenDialog from './TeilenDialog.vue'
 
 const props = defineProps({
   ausgewaehlterEintragId: {
@@ -682,6 +683,10 @@ onMounted(geschenkideenSeiteLaden)
     <h1>Geschenkideen 🎁</h1>
 
     <p>Hier kannst du deine Geschenkideen verwalten.</p>
+    <TeilenDialog
+  :personen="personen"
+  :deaktiviert="apiLaedt || !apiDatenGeladen"
+/>
     <p v-if="apiLaedt">
   Daten werden geladen ...
 </p>
