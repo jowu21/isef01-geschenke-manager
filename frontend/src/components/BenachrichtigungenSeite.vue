@@ -1,23 +1,63 @@
 
 <script setup>
 import { ref, onMounted, nextTick } from 'vue'
-import { API_BASIS_URL } from '../api.js'
+import { API_BASIS_URL, apiSchreiben } from '../api.js'
 
 const fensterOffen = ref(false)
 const glocke = ref(null)
 
 const benachrichtigungen = ref([])
+const ungeleseneAnzahl = ref(null)
+
 const apiLaedt = ref(false)
 const apiFehler = ref('')
 const apiDatenGeladen = ref(false)
 
+const lesenLaeuft = ref(false)
+const lesenFehler = ref('')
+
 // API-Anbindung
 
+async function ungeleseneAnzahlLaden() {
+  try {
+    const response = await fetch(
+      `${API_BASIS_URL}/notifications/unread-count`,
+      {
+        credentials: 'include'
+      }
+    )
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`)
+    }
+
+    const daten = await response.json()
+
+    if (!Number.isInteger(daten.count) || daten.count < 0) {
+      throw new Error('Ungültiges Antwortformat')
+    }
+
+    ungeleseneAnzahl.value = daten.count
+  } catch (fehler) {
+    ungeleseneAnzahl.value = apiDatenGeladen.value
+      ? benachrichtigungen.value.filter(
+          eintrag => eintrag.read === false
+        ).length
+      : null
+
+    console.error(
+      'Fehler beim Laden des Benachrichtigungszählers:',
+      fehler
+    )
+  }
+}
+
 async function benachrichtigungenLaden() {
-  if (apiLaedt.value) return
+  if (apiLaedt.value || lesenLaeuft.value) return
 
   apiLaedt.value = true
   apiFehler.value = ''
+  lesenFehler.value = ''
   apiDatenGeladen.value = false
 
   try {
@@ -51,7 +91,40 @@ async function benachrichtigungenLaden() {
       fehler
     )
   } finally {
+    await ungeleseneAnzahlLaden()
     apiLaedt.value = false
+  }
+}
+
+async function alsGelesenMarkieren(benachrichtigung) {
+  if (
+    apiLaedt.value ||
+    lesenLaeuft.value ||
+    benachrichtigung.read
+  ) return
+
+  lesenLaeuft.value = true
+  lesenFehler.value = ''
+
+  try {
+    await apiSchreiben(
+      `/notifications/${benachrichtigung.id}/read`,
+      'POST'
+    )
+
+    benachrichtigung.read = true
+
+    await ungeleseneAnzahlLaden()
+  } catch (fehler) {
+    lesenFehler.value =
+      'Die Benachrichtigung konnte nicht als gelesen markiert werden.'
+
+    console.error(
+      'Fehler beim Markieren der Benachrichtigung:',
+      fehler
+    )
+  } finally {
+    lesenLaeuft.value = false
   }
 }
 
@@ -106,16 +179,6 @@ function statusBezeichnung(status) {
   return bezeichnungen[status] || 'Unbekannt'
 }
 
-function relevanteEintraege(benachrichtigung, person) {
-  if (benachrichtigung.type === 'BIRTHDAY') {
-    return person.gifts.filter(
-      geschenk => geschenk.status === 'IDEA'
-    )
-  }
-
-  return person.gifts
-}
-
 onMounted(benachrichtigungenLaden)
 </script>
 
@@ -128,12 +191,24 @@ onMounted(benachrichtigungenLaden)
       ref="glocke"
       type="button"
       class="glocke"
-      aria-label="Benachrichtigungen"
+      :aria-label="
+        ungeleseneAnzahl === null
+          ? 'Benachrichtigungen'
+          : `Benachrichtigungen, ${ungeleseneAnzahl} ungelesen`
+      "
       :aria-expanded="fensterOffen"
       aria-controls="benachrichtigungsfenster"
       @click="fensterUmschalten"
     >
       🔔
+
+      <span
+        v-if="ungeleseneAnzahl > 0"
+        class="ungelesen-zaehler"
+        aria-hidden="true"
+      >
+        {{ ungeleseneAnzahl > 99 ? '99+' : ungeleseneAnzahl }}
+      </span>
     </button>
 
     <section
@@ -173,6 +248,14 @@ onMounted(benachrichtigungenLaden)
       </div>
 
       <template v-else-if="apiDatenGeladen">
+        <p
+          v-if="lesenFehler"
+          class="api-fehler"
+          role="alert"
+        >
+          {{ lesenFehler }}
+        </p>
+
         <p v-if="benachrichtigungen.length === 0">
           Aktuell liegen keine Benachrichtigungen vor.
         </p>
@@ -181,10 +264,20 @@ onMounted(benachrichtigungenLaden)
           v-for="benachrichtigung in benachrichtigungen"
           :key="benachrichtigung.id"
           class="benachrichtigung"
+          :class="{ ungelesen: benachrichtigung.read === false }"
         >
-          <h3>
-            {{ benachrichtigungsTitel(benachrichtigung) }}
-          </h3>
+          <div class="benachrichtigung-kopf">
+            <h3>
+              {{ benachrichtigungsTitel(benachrichtigung) }}
+            </h3>
+
+            <span
+              v-if="benachrichtigung.read === false"
+              class="neu-kennzeichnung"
+            >
+              Neu
+            </span>
+          </div>
 
           <p class="termin">
             Termin:
@@ -200,7 +293,6 @@ onMounted(benachrichtigungenLaden)
               <strong>{{ person.personName }}</strong>
 
               <span
-                v-if="benachrichtigung.type === 'CHRISTMAS_WEEKLY'"
                 class="status"
                 :class="'status-' + person.bestState"
               >
@@ -209,27 +301,15 @@ onMounted(benachrichtigungenLaden)
             </div>
 
             <p
-              v-if="
-                relevanteEintraege(
-                  benachrichtigung,
-                  person
-                ).length === 0
-              "
+              v-if="person.gifts.length === 0"
               class="keine-eintraege"
             >
-              {{
-                benachrichtigung.type === 'BIRTHDAY'
-                  ? 'Keine Geschenkideen vorhanden.'
-                  : 'Keine Einträge vorhanden.'
-              }}
+              Keine Einträge vorhanden.
             </p>
 
             <ul v-else class="geschenk-liste">
               <li
-                v-for="geschenk in relevanteEintraege(
-                  benachrichtigung,
-                  person
-                )"
+                v-for="geschenk in person.gifts"
                 :key="geschenk.id"
               >
                 <div class="geschenk-eintrag">
@@ -249,6 +329,23 @@ onMounted(benachrichtigungenLaden)
               </li>
             </ul>
           </div>
+
+          <button
+            v-if="benachrichtigung.read === false"
+            type="button"
+            class="gelesen-button"
+            :disabled="apiLaedt || lesenLaeuft"
+            @click="alsGelesenMarkieren(benachrichtigung)"
+          >
+            ✓ Als gelesen markieren
+          </button>
+
+          <p
+            v-else-if="benachrichtigung.read === true"
+            class="gelesen-hinweis"
+          >
+            ✓ Gelesen
+          </p>
         </article>
       </template>
     </section>
@@ -410,5 +507,78 @@ onMounted(benachrichtigungenLaden)
 
 .api-fehler button {
   cursor: pointer;
+}
+.glocke {
+  position: relative;
+}
+
+.ungelesen-zaehler {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background-color: #dc2626;
+  color: white;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.benachrichtigung.ungelesen {
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 12px;
+}
+
+.benachrichtigung-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.neu-kennzeichnung {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.gelesen-button {
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  background-color: white;
+  color: #253047;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.gelesen-button:hover {
+  background-color: #f1f5f9;
+}
+
+.gelesen-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.gelesen-hinweis {
+  margin: 12px 0 0;
+  color: #64748b;
+  font-size: 12px;
 }
 </style>
