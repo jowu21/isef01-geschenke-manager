@@ -40,7 +40,8 @@ class CreateGiftTest extends GiftApiTestBase {
     void ideaWithRequiredFieldsOnly() {
         String person = personWithoutBirthday(anna, "Max");
 
-        ApiResponse response = anna.post(GIFTS, GiftBody.create(person, "Kochbuch").toMap());
+        ApiResponse response =
+                anna.post(GIFTS, GiftBody.create(person, "Kochbuch").toMap());
 
         assertThat(response.status()).as("%s", response).isEqualTo(201);
         JsonNode gift = response.json();
@@ -48,8 +49,8 @@ class CreateGiftTest extends GiftApiTestBase {
         assertThat(gift.path("personId").asString()).isEqualTo(person);
         assertThat(gift.path("status").asString()).isEqualTo("IDEA");
         assertThat(gift.path("title").asString()).isEqualTo("Kochbuch");
-        for (String field : List.of(
-                "description", "url", "occasionId", "occasionName", "plannedDate", "givenDate", "reaction")) {
+        for (String field :
+                List.of("description", "url", "occasionId", "occasionName", "plannedDate", "givenDate", "reaction")) {
             assertNullField(gift, field);
         }
         assertThat(taskTexts(gift)).containsExactly(DEFAULT_TASK);
@@ -101,7 +102,11 @@ class CreateGiftTest extends GiftApiTestBase {
         String person = personWithoutBirthday(anna, "Max");
 
         assertProblem(
-                anna.post(GIFTS, GiftBody.create(person, "Buch").occasionId(birthdayId(anna)).toMap()),
+                anna.post(
+                        GIFTS,
+                        GiftBody.create(person, "Buch")
+                                .occasionId(birthdayId(anna))
+                                .toMap()),
                 409,
                 "NO_BIRTHDAY");
         assertThat(listGifts(anna)).isEmpty();
@@ -230,8 +235,8 @@ class CreateGiftTest extends GiftApiTestBase {
     }
 
     @Test
-    @DisplayName("Regel Backend: vergangenes Geschenk zum Geburtstag braucht kein Geburtsdatum → 201, kein"
-            + " NO_BIRTHDAY")
+    @DisplayName(
+            "Regel Backend: vergangenes Geschenk zum Geburtstag braucht kein Geburtsdatum → 201, kein" + " NO_BIRTHDAY")
     void givenForBirthdayWithoutBirthday() {
         String person = personWithoutBirthday(anna, "Max");
 
@@ -314,7 +319,9 @@ class CreateGiftTest extends GiftApiTestBase {
 
         JsonNode gift = createGift(
                 anna,
-                GiftBody.create(person, "t".repeat(200)).description("d".repeat(2000)).url(url));
+                GiftBody.create(person, "t".repeat(200))
+                        .description("d".repeat(2000))
+                        .url(url));
 
         assertThat(gift.path("title").asString()).hasSize(200);
         assertThat(gift.path("description").asString()).hasSize(2000);
@@ -365,7 +372,8 @@ class CreateGiftTest extends GiftApiTestBase {
         String person = personWithoutBirthday(anna, "Max");
 
         assertRejected(
-                GiftBody.create(person, "Buch").set("tagIds", List.of(UUID.randomUUID().toString())),
+                GiftBody.create(person, "Buch")
+                        .set("tagIds", List.of(UUID.randomUUID().toString())),
                 "tagIds[0]",
                 "UNKNOWN_REFERENCE");
     }
@@ -402,10 +410,7 @@ class CreateGiftTest extends GiftApiTestBase {
         assertFieldErrors(
                 anna.post(
                         GIFTS,
-                        GiftBody.create(person, "")
-                                .url("ftp://x")
-                                .reaction(3)
-                                .toMap()),
+                        GiftBody.create(person, "").url("ftp://x").reaction(3).toMap()),
                 "title:REQUIRED",
                 "url:INVALID_URL",
                 "reaction:NOT_ALLOWED");

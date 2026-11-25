@@ -35,7 +35,8 @@ class MalformedIdPathTest extends GiftApiTestBase {
     @DisplayName("Regel Backend: keine gültige UUID im Pfad → 404 NOT_FOUND, auch mit gültigem Body")
     void malformedIdIsNotFound(String endpoint) {
         ApiResponse response = switch (endpoint) {
-            case "PUT /gifts/{id}" -> anna.put(giftPath(NO_UUID), GiftBody.update("Buch").toMap());
+            case "PUT /gifts/{id}" ->
+                anna.put(giftPath(NO_UUID), GiftBody.update("Buch").toMap());
             case "DELETE /gifts/{id}" -> anna.delete(giftPath(NO_UUID));
             case "POST /gifts/{id}/convert" -> convert(anna, NO_UUID, christmasId(anna));
             case "POST /gifts/{id}/give" -> give(anna, NO_UUID, "2026-11-21");

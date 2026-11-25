@@ -126,7 +126,9 @@ public abstract class GiftApiTestBase extends PersonApiTestBase {
      */
     protected static void assertOccasionSchema(JsonNode occasion) {
         for (String key : List.of("id", "kind", "name", "date", "recurrence", "nextDate", "personIds")) {
-            assertThat(occasion.has(key)).as("%s vorhanden in %s", key, occasion).isTrue();
+            assertThat(occasion.has(key))
+                    .as("%s vorhanden in %s", key, occasion)
+                    .isTrue();
         }
         assertThat(UUID.fromString(occasion.path("id").asString())).isNotNull();
         assertThat(occasion.path("kind").asString()).isIn("BIRTHDAY", "CHRISTMAS", "CUSTOM");
@@ -169,8 +171,7 @@ public abstract class GiftApiTestBase extends PersonApiTestBase {
     protected static JsonNode readyGift(ApiClient client, String personId, String title, String occasionId) {
         JsonNode gift = inProgressGift(client, personId, title, occasionId);
         for (JsonNode task : gift.path("tasks")) {
-            gift = ok(
-                    updateTask(client, id(gift), id(task), task.path("text").asString(), true), "Aufgabe abhaken");
+            gift = ok(updateTask(client, id(gift), id(task), task.path("text").asString(), true), "Aufgabe abhaken");
         }
         assertThat(gift.path("status").asString()).isEqualTo("READY");
         return gift;

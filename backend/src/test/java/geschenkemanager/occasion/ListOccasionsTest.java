@@ -57,6 +57,8 @@ class ListOccasionsTest extends GiftApiTestBase {
     }
 
     private List<String> customNames() {
-        return customOccasions(anna).stream().map(o -> o.path("name").asString()).toList();
+        return customOccasions(anna).stream()
+                .map(o -> o.path("name").asString())
+                .toList();
     }
 }

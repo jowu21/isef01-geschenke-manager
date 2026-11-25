@@ -69,11 +69,13 @@ class ReadGiftsTest extends GiftApiTestBase {
         JsonNode forBirthday = createIdea(anna, person, "Buch", birthdayId(anna));
         JsonNode forCustom = createIdea(anna, person, "Kuchen", leap);
 
-        assertThat(getGift(anna, id(forBirthday)).path("plannedDate").asString()).isEqualTo("2027-02-28");
+        assertThat(getGift(anna, id(forBirthday)).path("plannedDate").asString())
+                .isEqualTo("2027-02-28");
         assertThat(getGift(anna, id(forCustom)).path("plannedDate").asString()).isEqualTo("2027-02-28");
 
         clock.setToday(LocalDate.of(2027, 3, 1));
-        assertThat(getGift(anna, id(forBirthday)).path("plannedDate").asString()).isEqualTo("2028-02-29");
+        assertThat(getGift(anna, id(forBirthday)).path("plannedDate").asString())
+                .isEqualTo("2028-02-29");
         assertThat(getGift(anna, id(forCustom)).path("plannedDate").asString()).isEqualTo("2028-02-29");
     }
 
@@ -108,8 +110,7 @@ class ReadGiftsTest extends GiftApiTestBase {
         inProgressGift(anna, person, "Weihnachten A", christmas);
 
         assertThat(titles(listGifts(anna)))
-                .containsExactly(
-                        "Geburtstag", "Weihnachten A", "Weihnachten B", "Alpha ohne Datum", "Zeta ohne Datum");
+                .containsExactly("Geburtstag", "Weihnachten A", "Weihnachten B", "Alpha ohne Datum", "Zeta ohne Datum");
     }
 
     @Test

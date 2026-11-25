@@ -30,7 +30,8 @@ class RevertGiftTest extends GiftApiTestBase {
         JsonNode gift = inProgressGift(anna, personWithoutBirthday(anna, "Max"), "Buch", christmasId(anna));
         gift = ok(addTask(anna, id(gift), "Einpacken"), "Aufgabe");
         for (int i = 0; i < 2; i++) {
-            gift = ok(updateTask(anna, id(gift), taskId(gift, i), taskTexts(gift).get(i), true), "abhaken");
+            gift = ok(
+                    updateTask(anna, id(gift), taskId(gift, i), taskTexts(gift).get(i), true), "abhaken");
         }
         assertThat(gift.path("status").asString()).isEqualTo("READY");
 

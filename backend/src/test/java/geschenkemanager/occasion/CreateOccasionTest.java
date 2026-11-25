@@ -19,7 +19,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -36,8 +35,9 @@ class CreateOccasionTest extends GiftApiTestBase {
     @Test
     @DisplayName("E3.2: jährlicher Anlass → 201 CUSTOM mit allen Feldern, ohne Personen; beim erneuten Laden gleich")
     void createYearly() {
-        ApiResponse response =
-                anna.post(OCCASIONS, OccasionBody.of("Hochzeitstag", "2015-06-20", "YEARLY").toMap());
+        ApiResponse response = anna.post(
+                OCCASIONS,
+                OccasionBody.of("Hochzeitstag", "2015-06-20", "YEARLY").toMap());
 
         assertThat(response.status()).as("%s", response).isEqualTo(201);
         JsonNode occasion = response.json();
@@ -114,8 +114,8 @@ class CreateOccasionTest extends GiftApiTestBase {
     }
 
     @Test
-    @DisplayName("QZ-17 Silvester: 31.12. 23:30 UTC ist in Wien schon 2027 → YEARLY am 31.12. hat nextDate"
-            + " 31.12.2027")
+    @DisplayName(
+            "QZ-17 Silvester: 31.12. 23:30 UTC ist in Wien schon 2027 → YEARLY am 31.12. hat nextDate" + " 31.12.2027")
     void yearlyOnNewYearsEveViennaNotUtc() {
         String id = createOccasion(anna, "Silvester", "2020-12-31", "YEARLY");
 
@@ -238,7 +238,9 @@ class CreateOccasionTest extends GiftApiTestBase {
         guest.fetchCsrf();
 
         assertProblem(
-                guest.post(OCCASIONS, OccasionBody.of("Wichteln", "2026-12-18", "ONCE").toMap()),
+                guest.post(
+                        OCCASIONS,
+                        OccasionBody.of("Wichteln", "2026-12-18", "ONCE").toMap()),
                 401,
                 "NOT_AUTHENTICATED");
     }
@@ -249,7 +251,11 @@ class CreateOccasionTest extends GiftApiTestBase {
         anna.useNoCsrfToken();
 
         assertProblem(
-                anna.post(OCCASIONS, OccasionBody.of("Wichteln", "2026-12-18", "ONCE").toMap()), 403, "CSRF_INVALID");
+                anna.post(
+                        OCCASIONS,
+                        OccasionBody.of("Wichteln", "2026-12-18", "ONCE").toMap()),
+                403,
+                "CSRF_INVALID");
         anna.useCsrfCookie();
         assertThat(customOccasions(anna)).isEmpty();
     }

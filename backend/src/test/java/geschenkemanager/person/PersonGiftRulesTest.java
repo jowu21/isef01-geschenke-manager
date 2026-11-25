@@ -39,7 +39,11 @@ class PersonGiftRulesTest extends GiftApiTestBase {
         JsonNode before = anna.get(PERSONS + "/" + person).json();
 
         assertProblem(
-                anna.put(PERSONS + "/" + person, PersonBody.update("Max", "Freund").toMap()), 409, "BIRTHDAY_IN_USE");
+                anna.put(
+                        PERSONS + "/" + person,
+                        PersonBody.update("Max", "Freund").toMap()),
+                409,
+                "BIRTHDAY_IN_USE");
 
         assertThat(anna.get(PERSONS + "/" + person).json()).isEqualTo(before);
         assertThat(getGift(anna, id(gift))).isEqualTo(gift);
@@ -63,7 +67,9 @@ class PersonGiftRulesTest extends GiftApiTestBase {
         JsonNode forBirthday = createIdea(anna, person, "Buch", birthdayId(anna));
         JsonNode forChristmas = createIdea(anna, person, "Socken", christmasId(anna));
 
-        assertThat(anna.put(PERSONS + "/" + person, PersonBody.update("Max", "Freund").toMap())
+        assertThat(anna.put(
+                                PERSONS + "/" + person,
+                                PersonBody.update("Max", "Freund").toMap())
                         .status())
                 .isEqualTo(200);
 
@@ -84,7 +90,9 @@ class PersonGiftRulesTest extends GiftApiTestBase {
 
         assertThat(anna.put(
                                 PERSONS + "/" + person,
-                                PersonBody.update("Max", "Freund").birthday(10, 12, null).toMap())
+                                PersonBody.update("Max", "Freund")
+                                        .birthday(10, 12, null)
+                                        .toMap())
                         .status())
                 .isEqualTo(200);
 
@@ -98,11 +106,11 @@ class PersonGiftRulesTest extends GiftApiTestBase {
         String person = personWithBirthday(anna, "Max", 3, 4, 1990);
         JsonNode given = createGift(
                 anna,
-                GiftBody.create(person, "Tasse")
-                        .occasionId(birthdayId(anna))
-                        .givenDate("2026-04-03"));
+                GiftBody.create(person, "Tasse").occasionId(birthdayId(anna)).givenDate("2026-04-03"));
 
-        assertThat(anna.put(PERSONS + "/" + person, PersonBody.update("Max", "Freund").toMap())
+        assertThat(anna.put(
+                                PERSONS + "/" + person,
+                                PersonBody.update("Max", "Freund").toMap())
                         .status())
                 .isEqualTo(200);
 
@@ -133,7 +141,9 @@ class PersonGiftRulesTest extends GiftApiTestBase {
 
         for (JsonNode gift : gifts) {
             assertProblem(anna.get(giftPath(id(gift))), 404, "NOT_FOUND");
-            assertThat(countRows("task", "gift_id", id(gift))).as("Aufgaben von %s", id(gift)).isZero();
+            assertThat(countRows("task", "gift_id", id(gift)))
+                    .as("Aufgaben von %s", id(gift))
+                    .isZero();
         }
         assertThat(countRows("gift", "person_id", person)).isZero();
         assertThat(listGifts(anna)).extracting(g -> id(g)).containsExactly(id(othersGift));

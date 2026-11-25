@@ -77,7 +77,10 @@ class OccasionPersonsTest extends GiftApiTestBase {
         String without = personWithoutBirthday(anna, "Ohne");
 
         assertFieldError(
-                setOccasionPersons(anna, birthdayId(anna), List.of(without, UUID.randomUUID().toString())),
+                setOccasionPersons(
+                        anna,
+                        birthdayId(anna),
+                        List.of(without, UUID.randomUUID().toString())),
                 "personIds[1]",
                 "UNKNOWN_REFERENCE");
     }
@@ -97,8 +100,7 @@ class OccasionPersonsTest extends GiftApiTestBase {
     void duplicatePerson() {
         String max = personWithoutBirthday(anna, "Max");
 
-        assertFieldError(
-                setOccasionPersons(anna, christmasId(anna), List.of(max, max)), "personIds[1]", "DUPLICATE");
+        assertFieldError(setOccasionPersons(anna, christmasId(anna), List.of(max, max)), "personIds[1]", "DUPLICATE");
     }
 
     @Test
@@ -106,8 +108,7 @@ class OccasionPersonsTest extends GiftApiTestBase {
     void malformedEntries() {
         assertFieldError(
                 setOccasionPersons(anna, christmasId(anna), Arrays.asList((String) null)), "personIds[0]", "MALFORMED");
-        assertFieldError(
-                setOccasionPersons(anna, christmasId(anna), List.of("abc")), "personIds[0]", "MALFORMED");
+        assertFieldError(setOccasionPersons(anna, christmasId(anna), List.of("abc")), "personIds[0]", "MALFORMED");
     }
 
     @ParameterizedTest(name = "Body {0}")
@@ -124,8 +125,7 @@ class OccasionPersonsTest extends GiftApiTestBase {
         String max = personWithoutBirthday(anna, "Max");
 
         assertProblem(setOccasionPersons(anna, christmasId(bert), List.of(max)), 404, "NOT_FOUND");
-        assertProblem(
-                anna.put(occasionPath(UUID.randomUUID().toString()) + "/persons", "{}"), 404, "NOT_FOUND");
+        assertProblem(anna.put(occasionPath(UUID.randomUUID().toString()) + "/persons", "{}"), 404, "NOT_FOUND");
     }
 
     @Test

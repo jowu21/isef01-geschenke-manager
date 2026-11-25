@@ -74,7 +74,8 @@ class UpdateGiftTest extends GiftApiTestBase {
                         .url("https://example.org")
                         .occasionId(christmasId(anna)));
 
-        JsonNode updated = ok(anna.put(giftPath(id(idea)), GiftBody.update("Buch").toMap()), "ändern");
+        JsonNode updated =
+                ok(anna.put(giftPath(id(idea)), GiftBody.update("Buch").toMap()), "ändern");
 
         for (String field : List.of("description", "url", "occasionId", "occasionName", "plannedDate")) {
             assertNullField(updated, field);
@@ -90,7 +91,9 @@ class UpdateGiftTest extends GiftApiTestBase {
         Object typed = field.equals("reaction") ? Integer.valueOf(value) : value;
 
         assertUnchangedAfter(
-                anna.put(giftPath(id(idea)), GiftBody.updateOf(idea).set(field, typed).toMap()),
+                anna.put(
+                        giftPath(id(idea)),
+                        GiftBody.updateOf(idea).set(field, typed).toMap()),
                 idea,
                 field,
                 "NOT_ALLOWED");
@@ -102,8 +105,11 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode idea = createIdea(anna, personWithoutBirthday(anna, "Max"), "Buch");
         String past = createOccasion(anna, "Gestern", "2026-11-20", "ONCE");
 
-        JsonNode updated =
-                ok(anna.put(giftPath(id(idea)), GiftBody.updateOf(idea).occasionId(past).toMap()), "ändern");
+        JsonNode updated = ok(
+                anna.put(
+                        giftPath(id(idea)),
+                        GiftBody.updateOf(idea).occasionId(past).toMap()),
+                "ändern");
 
         assertThat(updated.path("occasionId").asString()).isEqualTo(past);
         assertNullField(updated, "plannedDate");
@@ -115,7 +121,9 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode idea = createIdea(anna, personWithoutBirthday(anna, "Max"), "Buch");
 
         assertProblem(
-                anna.put(giftPath(id(idea)), GiftBody.updateOf(idea).occasionId(birthdayId(anna)).toMap()),
+                anna.put(
+                        giftPath(id(idea)),
+                        GiftBody.updateOf(idea).occasionId(birthdayId(anna)).toMap()),
                 409,
                 "NO_BIRTHDAY");
         assertThat(getGift(anna, id(idea))).isEqualTo(idea);
@@ -130,8 +138,11 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode gift = inProgressGift(anna, personWithoutBirthday(anna, "Max"), "Buch", christmasId(anna));
         String yearly = createOccasion(anna, "Namenstag", "2000-03-19", "YEARLY");
 
-        JsonNode updated =
-                ok(anna.put(giftPath(id(gift)), GiftBody.updateOf(gift).occasionId(yearly).toMap()), "ändern");
+        JsonNode updated = ok(
+                anna.put(
+                        giftPath(id(gift)),
+                        GiftBody.updateOf(gift).occasionId(yearly).toMap()),
+                "ändern");
 
         assertThat(updated.path("status").asString()).isEqualTo("IN_PROGRESS");
         assertThat(updated.path("occasionId").asString()).isEqualTo(yearly);
@@ -143,8 +154,11 @@ class UpdateGiftTest extends GiftApiTestBase {
     void readyStaysReady() {
         JsonNode gift = readyGift(anna, personWithoutBirthday(anna, "Max"), "Buch", christmasId(anna));
 
-        JsonNode updated =
-                ok(anna.put(giftPath(id(gift)), GiftBody.updateOf(gift).title("Neuer Titel").toMap()), "ändern");
+        JsonNode updated = ok(
+                anna.put(
+                        giftPath(id(gift)),
+                        GiftBody.updateOf(gift).title("Neuer Titel").toMap()),
+                "ändern");
 
         assertThat(updated.path("status").asString()).isEqualTo("READY");
         assertThat(updated.path("tasks")).isEqualTo(gift.path("tasks"));
@@ -167,7 +181,9 @@ class UpdateGiftTest extends GiftApiTestBase {
         Object typed = value.equals("null") ? null : field.equals("reaction") ? Integer.valueOf(value) : value;
 
         assertUnchangedAfter(
-                anna.put(giftPath(id(gift)), GiftBody.updateOf(gift).set(field, typed).toMap()),
+                anna.put(
+                        giftPath(id(gift)),
+                        GiftBody.updateOf(gift).set(field, typed).toMap()),
                 gift,
                 field,
                 "NOT_ALLOWED");
@@ -185,7 +201,9 @@ class UpdateGiftTest extends GiftApiTestBase {
         String past = createOccasion(anna, "Gestern", "2026-11-20", "ONCE");
 
         assertProblem(
-                anna.put(giftPath(id(gift)), GiftBody.updateOf(gift).occasionId(past).toMap()),
+                anna.put(
+                        giftPath(id(gift)),
+                        GiftBody.updateOf(gift).occasionId(past).toMap()),
                 409,
                 "OCCASION_IN_PAST");
         assertThat(getGift(anna, id(gift))).isEqualTo(gift);
@@ -197,8 +215,11 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode gift = inProgressGift(anna, personWithoutBirthday(anna, "Max"), "Buch", christmasId(anna));
         String today = createOccasion(anna, "Heute", "2026-11-21", "ONCE");
 
-        JsonNode updated =
-                ok(anna.put(giftPath(id(gift)), GiftBody.updateOf(gift).occasionId(today).toMap()), "ändern");
+        JsonNode updated = ok(
+                anna.put(
+                        giftPath(id(gift)),
+                        GiftBody.updateOf(gift).occasionId(today).toMap()),
+                "ändern");
 
         assertThat(updated.path("plannedDate").asString()).isEqualTo("2026-11-21");
     }
@@ -211,7 +232,9 @@ class UpdateGiftTest extends GiftApiTestBase {
         clock.setInstant(Instant.parse("2026-11-21T23:30:00Z"));
 
         assertProblem(
-                anna.put(giftPath(id(gift)), GiftBody.updateOf(gift).occasionId(once).toMap()),
+                anna.put(
+                        giftPath(id(gift)),
+                        GiftBody.updateOf(gift).occasionId(once).toMap()),
                 409,
                 "OCCASION_IN_PAST");
     }
@@ -222,7 +245,9 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode gift = inProgressGift(anna, personWithoutBirthday(anna, "Max"), "Buch", christmasId(anna));
 
         assertProblem(
-                anna.put(giftPath(id(gift)), GiftBody.updateOf(gift).occasionId(birthdayId(anna)).toMap()),
+                anna.put(
+                        giftPath(id(gift)),
+                        GiftBody.updateOf(gift).occasionId(birthdayId(anna)).toMap()),
                 409,
                 "NO_BIRTHDAY");
     }
@@ -255,15 +280,21 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode updated = ok(
                 anna.put(
                         giftPath(id(given)),
-                        GiftBody.updateOf(given).givenDate("2026-11-21").reaction(5).toMap()),
+                        GiftBody.updateOf(given)
+                                .givenDate("2026-11-21")
+                                .reaction(5)
+                                .toMap()),
                 "ändern");
         assertThat(updated.path("givenDate").asString()).isEqualTo("2026-11-21");
         assertThat(updated.path("reaction").asInt()).isEqualTo(5);
         assertThat(updated.path("status").asString()).isEqualTo("GIVEN");
         assertNullField(updated, "plannedDate");
 
-        JsonNode cleared =
-                ok(anna.put(giftPath(id(given)), GiftBody.updateOf(updated).reaction(null).toMap()), "ändern");
+        JsonNode cleared = ok(
+                anna.put(
+                        giftPath(id(given)),
+                        GiftBody.updateOf(updated).reaction(null).toMap()),
+                "ändern");
         assertNullField(cleared, "reaction");
     }
 
@@ -291,7 +322,9 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode given = givenGift(anna, personWithoutBirthday(anna, "Max"), "Tasse", "2026-01-01");
 
         assertUnchangedAfter(
-                anna.put(giftPath(id(given)), GiftBody.updateOf(given).reaction(6).toMap()),
+                anna.put(
+                        giftPath(id(given)),
+                        GiftBody.updateOf(given).reaction(6).toMap()),
                 given,
                 "reaction",
                 "OUT_OF_RANGE");
@@ -306,7 +339,10 @@ class UpdateGiftTest extends GiftApiTestBase {
         clock.setToday(LocalDate.of(2026, 11, 30));
 
         JsonNode updated = ok(
-                anna.put(giftPath(id(gift)), GiftBody.updateOf(gift).title("Neuer Titel").toMap()), "ändern");
+                anna.put(
+                        giftPath(id(gift)),
+                        GiftBody.updateOf(gift).title("Neuer Titel").toMap()),
+                "ändern");
 
         assertThat(updated.path("title").asString()).isEqualTo("Neuer Titel");
         assertThat(updated.path("status").asString()).isEqualTo("IN_PROGRESS");
@@ -322,18 +358,26 @@ class UpdateGiftTest extends GiftApiTestBase {
         String past = createOccasion(anna, "Hochzeit Eva", "2025-06-14", "ONCE");
 
         JsonNode toChristmas = ok(
-                anna.put(giftPath(id(given)), GiftBody.updateOf(given).occasionId(christmasId(anna)).toMap()),
+                anna.put(
+                        giftPath(id(given)),
+                        GiftBody.updateOf(given).occasionId(christmasId(anna)).toMap()),
                 "Weihnachten");
         assertThat(toChristmas.path("occasionName").asString()).isEqualTo("Weihnachten");
 
         JsonNode toPast = ok(
-                anna.put(giftPath(id(given)), GiftBody.updateOf(toChristmas).occasionId(past).toMap()), "vorbei");
+                anna.put(
+                        giftPath(id(given)),
+                        GiftBody.updateOf(toChristmas).occasionId(past).toMap()),
+                "vorbei");
         assertThat(toPast.path("occasionId").asString()).isEqualTo(past);
         assertThat(toPast.path("occasionName").asString()).isEqualTo("Hochzeit Eva");
         assertThat(toPast.path("status").asString()).isEqualTo("GIVEN");
 
         JsonNode cleared = ok(
-                anna.put(giftPath(id(given)), GiftBody.updateOf(toPast).occasionId(null).toMap()), "lösen");
+                anna.put(
+                        giftPath(id(given)),
+                        GiftBody.updateOf(toPast).occasionId(null).toMap()),
+                "lösen");
         assertNullField(cleared, "occasionId");
         assertNullField(cleared, "occasionName");
     }
@@ -344,7 +388,9 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode given = givenGift(anna, personWithoutBirthday(anna, "Max"), "Tasse", "2026-01-01");
 
         JsonNode updated = ok(
-                anna.put(giftPath(id(given)), GiftBody.updateOf(given).occasionId(birthdayId(anna)).toMap()),
+                anna.put(
+                        giftPath(id(given)),
+                        GiftBody.updateOf(given).occasionId(birthdayId(anna)).toMap()),
                 "ändern");
 
         assertThat(updated.path("occasionId").asString()).isEqualTo(birthdayId(anna));
@@ -360,7 +406,9 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode idea = createIdea(anna, personWithoutBirthday(anna, "Max"), "Buch");
 
         assertUnchangedAfter(
-                anna.put(giftPath(id(idea)), GiftBody.updateOf(idea).without(field).toMap()),
+                anna.put(
+                        giftPath(id(idea)),
+                        GiftBody.updateOf(idea).without(field).toMap()),
                 idea,
                 field,
                 "REQUIRED");
@@ -372,7 +420,9 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode idea = createIdea(anna, personWithoutBirthday(anna, "Max"), "Buch");
 
         assertUnchangedAfter(
-                anna.put(giftPath(id(idea)), GiftBody.updateOf(idea).set("tagIds", null).toMap()),
+                anna.put(
+                        giftPath(id(idea)),
+                        GiftBody.updateOf(idea).set("tagIds", null).toMap()),
                 idea,
                 "tagIds",
                 "REQUIRED");
@@ -402,11 +452,19 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode idea = createIdea(anna, max, "Buch");
 
         assertUnchangedAfter(
-                anna.put(giftPath(id(idea)), GiftBody.updateOf(idea).set("personId", eva).toMap()),
+                anna.put(
+                        giftPath(id(idea)),
+                        GiftBody.updateOf(idea).set("personId", eva).toMap()),
                 idea,
                 "personId",
                 "NOT_CHANGEABLE");
-        assertThat(ok(anna.put(giftPath(id(idea)), GiftBody.updateOf(idea).set("personId", max).toMap()), "gleich")
+        assertThat(ok(
+                                anna.put(
+                                        giftPath(id(idea)),
+                                        GiftBody.updateOf(idea)
+                                                .set("personId", max)
+                                                .toMap()),
+                                "gleich")
                         .path("personId")
                         .asString())
                 .isEqualTo(max);
@@ -418,7 +476,9 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode idea = createIdea(anna, personWithoutBirthday(anna, "Max"), "Buch");
 
         assertUnchangedAfter(
-                anna.put(giftPath(id(idea)), GiftBody.updateOf(idea).occasionId(christmasId(bert)).toMap()),
+                anna.put(
+                        giftPath(id(idea)),
+                        GiftBody.updateOf(idea).occasionId(christmasId(bert)).toMap()),
                 idea,
                 "occasionId",
                 "UNKNOWN_REFERENCE");
@@ -431,7 +491,8 @@ class UpdateGiftTest extends GiftApiTestBase {
         JsonNode bertsIdea = createIdea(bert, personWithoutBirthday(bert, "Berts Max"), "Buch");
 
         assertProblem(anna.put(giftPath(id(bertsIdea)), GiftBody.update("").toMap()), 404, "NOT_FOUND");
-        assertProblem(anna.put(giftPath(id(bertsIdea)), GiftBody.update("Gekapert").toMap()), 404, "NOT_FOUND");
+        assertProblem(
+                anna.put(giftPath(id(bertsIdea)), GiftBody.update("Gekapert").toMap()), 404, "NOT_FOUND");
         assertThat(getGift(bert, id(bertsIdea))).isEqualTo(bertsIdea);
     }
 

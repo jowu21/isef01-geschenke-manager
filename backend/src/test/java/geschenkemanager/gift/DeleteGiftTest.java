@@ -46,7 +46,9 @@ class DeleteGiftTest extends GiftApiTestBase {
         assertThat(response.body()).isEmpty();
         assertProblem(anna.get(giftPath(id(gift))), 404, "NOT_FOUND");
         assertThat(listGifts(anna)).isEmpty();
-        assertThat(countRows("task", "gift_id", id(gift))).as("Aufgaben gelöscht").isZero();
+        assertThat(countRows("task", "gift_id", id(gift)))
+                .as("Aufgaben gelöscht")
+                .isZero();
         assertProblem(anna.delete(giftPath(id(gift))), 404, "NOT_FOUND");
     }
 

@@ -98,7 +98,11 @@ class GiveGiftTest extends GiftApiTestBase {
         JsonNode gift = giftInStatus(anna, status);
 
         JsonNode given = ok(
-                give(anna, id(gift), giveBody("2026-11-21", null, UUID.randomUUID().toString())), "verschenken");
+                give(
+                        anna,
+                        id(gift),
+                        giveBody("2026-11-21", null, UUID.randomUUID().toString())),
+                "verschenken");
 
         assertThat(given.path("status").asString()).isEqualTo("GIVEN");
         assertThat(given.path("occasionId").asString()).isEqualTo(christmasId(anna));

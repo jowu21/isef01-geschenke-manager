@@ -57,7 +57,8 @@ class UpdateOccasionTest extends GiftApiTestBase {
         String id = createOccasion(anna, "Hochzeitstag", "2015-06-20", "YEARLY");
 
         ApiResponse response = anna.put(
-                occasionPath(id), OccasionBody.of("Firmenfeier", "2026-12-04", "ONCE").toMap());
+                occasionPath(id),
+                OccasionBody.of("Firmenfeier", "2026-12-04", "ONCE").toMap());
 
         JsonNode occasion = ok(response, "ändern");
         assertThat(occasion.path("name").asString()).isEqualTo("Firmenfeier");
@@ -93,7 +94,9 @@ class UpdateOccasionTest extends GiftApiTestBase {
         JsonNode before = occasion(anna, kind);
 
         assertProblem(
-                anna.put(occasionPath(id(before)), OccasionBody.of("Neu", "2026-12-18", "YEARLY").toMap()),
+                anna.put(
+                        occasionPath(id(before)),
+                        OccasionBody.of("Neu", "2026-12-18", "YEARLY").toMap()),
                 409,
                 "FIXED_OCCASION");
         assertThat(getOccasion(anna, id(before))).isEqualTo(before);
@@ -103,7 +106,9 @@ class UpdateOccasionTest extends GiftApiTestBase {
     @DisplayName("Regel Backend Prüfreihenfolge: fester Anlass mit ungültigem Body → 400 vor 409 FIXED_OCCASION")
     void fixedOccasionValidationFirst() {
         assertFieldError(
-                anna.put(occasionPath(christmasId(anna)), OccasionBody.of("", "2026-12-18", "YEARLY").toMap()),
+                anna.put(
+                        occasionPath(christmasId(anna)),
+                        OccasionBody.of("", "2026-12-18", "YEARLY").toMap()),
                 "name",
                 "REQUIRED");
     }
@@ -117,7 +122,9 @@ class UpdateOccasionTest extends GiftApiTestBase {
 
         assertProblem(anna.put(occasionPath(id), OccasionBody.of("", "x", "y").toMap()), 404, "NOT_FOUND");
         assertProblem(
-                anna.put(occasionPath(id), OccasionBody.of("Gekapert", "2026-12-18", "ONCE").toMap()),
+                anna.put(
+                        occasionPath(id),
+                        OccasionBody.of("Gekapert", "2026-12-18", "ONCE").toMap()),
                 404,
                 "NOT_FOUND");
         assertThat(getOccasion(bert, id)).isEqualTo(before);
@@ -133,7 +140,9 @@ class UpdateOccasionTest extends GiftApiTestBase {
         assertFieldError(
                 anna.put(
                         occasionPath(id),
-                        OccasionBody.of("Neu", "2027-01-01", "YEARLY").without(field).toMap()),
+                        OccasionBody.of("Neu", "2027-01-01", "YEARLY")
+                                .without(field)
+                                .toMap()),
                 field,
                 "REQUIRED");
         assertThat(getOccasion(anna, id)).isEqualTo(before);
@@ -150,7 +159,10 @@ class UpdateOccasionTest extends GiftApiTestBase {
         assertThat(idea.path("plannedDate").asString()).isEqualTo("2026-12-18");
 
         JsonNode occasion = ok(
-                anna.put(occasionPath(id), OccasionBody.of("Wichteln", "2026-11-20", "ONCE").toMap()), "ändern");
+                anna.put(
+                        occasionPath(id),
+                        OccasionBody.of("Wichteln", "2026-11-20", "ONCE").toMap()),
+                "ändern");
 
         assertNullField(occasion, "nextDate");
         JsonNode ideaAfter = getGift(anna, id(idea));
@@ -170,7 +182,9 @@ class UpdateOccasionTest extends GiftApiTestBase {
         String id = createOccasion(anna, "Wichteln", "2026-12-18", "ONCE");
         JsonNode gift = inProgressGift(anna, person, "Schal", id);
 
-        anna.put(occasionPath(id), OccasionBody.of("Julklapp", "2027-01-06", "YEARLY").toMap());
+        anna.put(
+                occasionPath(id),
+                OccasionBody.of("Julklapp", "2027-01-06", "YEARLY").toMap());
 
         JsonNode after = getGift(anna, id(gift));
         assertThat(after.path("occasionName").asString()).isEqualTo("Julklapp");

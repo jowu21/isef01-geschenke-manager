@@ -86,7 +86,9 @@ class ConvertGiftTest extends GiftApiTestBase {
 
         assertProblem(convert(anna, id(idea), yesterday), 409, "OCCASION_IN_PAST");
         assertThat(getGift(anna, id(idea))).isEqualTo(idea);
-        assertThat(ok(convert(anna, id(idea), today), "umwandeln").path("plannedDate").asString())
+        assertThat(ok(convert(anna, id(idea), today), "umwandeln")
+                        .path("plannedDate")
+                        .asString())
                 .isEqualTo("2026-11-21");
     }
 

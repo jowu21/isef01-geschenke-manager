@@ -53,7 +53,8 @@ public final class GiftBody {
         body.fields.put("tagIds", tagIds);
         body.fields.put("givenDate", textOrNull(gift.path("givenDate")));
         body.fields.put(
-                "reaction", gift.path("reaction").isNull() ? null : gift.path("reaction").asInt());
+                "reaction",
+                gift.path("reaction").isNull() ? null : gift.path("reaction").asInt());
         return body;
     }
 

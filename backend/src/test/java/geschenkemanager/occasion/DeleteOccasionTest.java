@@ -138,7 +138,9 @@ class DeleteOccasionTest extends GiftApiTestBase {
                         .occasionId(id)
                         .givenDate("2025-12-18")
                         .reaction(4));
-        anna.put(occasionPath(id), OccasionBody.of("Julklapp", "2025-12-18", "ONCE").toMap());
+        anna.put(
+                occasionPath(id),
+                OccasionBody.of("Julklapp", "2025-12-18", "ONCE").toMap());
 
         anna.delete(occasionPath(id));
 
