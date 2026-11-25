@@ -11,8 +11,8 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Grundlage der Tests für Personen und Anlässe: zwei angemeldete Konten {@link #anna} und {@link #bert} (für die
- * Datentrennung, QZ-08) und vor jedem Test leere Personenlisten beider Konten. Aufgeräumt wird nur über die API, wie
- * ein Benutzer es täte.
+ * Datentrennung, QZ-08) und vor jedem Test leere Personenlisten (damit auch keine Geschenke) und keine eigenen
+ * Anlässe in beiden Konten. Aufgeräumt wird nur über die API, wie ein Benutzer es täte.
  */
 public abstract class PersonApiTestBase extends ApiTestBase {
 
@@ -34,6 +34,8 @@ public abstract class PersonApiTestBase extends ApiTestBase {
         assertThat(bert.login(TestAccounts.BERT).status()).as("Anmeldung bert").isEqualTo(200);
         deleteAllPersons(anna);
         deleteAllPersons(bert);
+        deleteCustomOccasions(anna);
+        deleteCustomOccasions(bert);
     }
 
     // ---------------------------------------------------------------- Personen
@@ -124,6 +126,20 @@ public abstract class PersonApiTestBase extends ApiTestBase {
         List<JsonNode> items = new ArrayList<>();
         response.json().path("items").forEach(items::add);
         return items;
+    }
+
+    /**
+     * Löscht alle eigenen Anlässe ({@code CUSTOM}) des Kontos. Läuft nach {@link #deleteAllPersons(ApiClient)}; mit
+     * den Personen sind auch alle Geschenke weg, das Löschen ändert also keine Einträge mehr.
+     */
+    protected static void deleteCustomOccasions(ApiClient client) {
+        for (JsonNode occasion : listOccasions(client)) {
+            if (occasion.path("kind").asString().equals("CUSTOM")) {
+                ApiResponse response =
+                        client.delete(OCCASIONS + "/" + occasion.path("id").asString());
+                assertThat(response.status()).as("Aufräumen: %s", response).isEqualTo(204);
+            }
+        }
     }
 
     /** Der Anlass einer Art ({@code BIRTHDAY}, {@code CHRISTMAS}) des Kontos. */

@@ -1,10 +1,10 @@
 // KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 package geschenkemanager.person;
 
-import geschenkemanager.common.ApiException;
 import geschenkemanager.common.FieldErrorCode;
+import geschenkemanager.common.FieldErrors;
 import geschenkemanager.common.JsonBodies;
-import geschenkemanager.common.Problem.FieldError;
+import geschenkemanager.common.JsonInput;
 import geschenkemanager.occasion.Occasion;
 import geschenkemanager.occasion.OccasionKind;
 import geschenkemanager.occasion.OccasionRepository;
@@ -14,9 +14,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -56,7 +54,7 @@ class PersonValidator {
      */
     PersonData validate(JsonNode body, UUID accountId, boolean allKeysRequired) {
         PersonInput input = jsonBodies.read(body, PersonInput.class);
-        Errors errors = new Errors();
+        FieldErrors errors = new FieldErrors();
 
         if (allKeysRequired) {
             for (String key : KEYS) {
@@ -72,9 +70,9 @@ class PersonValidator {
             }
         }
 
-        String name = text(input.name(), "name", 200, true, false, errors);
-        String relation = text(input.relation(), "relation", 100, true, false, errors);
-        String note = text(input.note(), "note", 2000, false, true, errors);
+        String name = JsonInput.cleanText(input.name(), "name", 200, true, false, errors);
+        String relation = JsonInput.cleanText(input.relation(), "relation", 100, true, false, errors);
+        String note = JsonInput.cleanText(input.note(), "note", 2000, false, true, errors);
         Birthday birthday = birthday(input.birthday(), body.path("birthday"), errors);
         List<UUID> occasionIds = occasionIds(input, accountId, errors);
         tagIds(input.tagIds(), errors);
@@ -84,42 +82,10 @@ class PersonValidator {
     }
 
     /**
-     * Text ohne Leerzeichen am Rand; ein leerer Text ist {@code null} und bei Pflichtfeldern ein Fehler.
-     *
-     * @param multiline ob Zeilenumbruch und Tabulator erlaubt sind (nur in der Notiz); andere Steuerzeichen sind es nie
-     */
-    private static String text(
-            String value, String field, int maxLength, boolean required, boolean multiline, Errors errors) {
-        String trimmed = value == null ? "" : value.strip();
-        if (trimmed.isEmpty()) {
-            if (required) {
-                errors.add(field, FieldErrorCode.REQUIRED);
-            }
-            return null;
-        }
-        if (trimmed.chars().anyMatch(character -> isForbiddenControl(character, multiline))) {
-            // z. B. das Nullzeichen: Die Datenbank kann es nicht speichern, und in einem Namen hat es nichts verloren
-            errors.add(field, FieldErrorCode.MALFORMED);
-            return null;
-        }
-        // gezählt werden Zeichen wie in der Datenbank; ein Emoji zählt einmal, nicht zweimal
-        if (trimmed.codePointCount(0, trimmed.length()) > maxLength) {
-            errors.add(field, FieldErrorCode.TOO_LONG);
-        }
-        return trimmed;
-    }
-
-    /** Steuerzeichen sind in Texten nicht erlaubt; in mehrzeiligen Texten ausgenommen Zeilenumbruch und Tabulator. */
-    private static boolean isForbiddenControl(int character, boolean multiline) {
-        boolean lineBreakOrTab = character == '\n' || character == '\r' || character == '\t';
-        return Character.isISOControl(character) && !(multiline && lineBreakOrTab);
-    }
-
-    /**
      * Geburtstag: zuerst die einzelnen Felder, erst wenn die stimmen, das Datum als Ganzes (gibt es den Tag in diesem
      * Monat, liegt er in der Zukunft).
      */
-    private Birthday birthday(BirthdayInput input, JsonNode node, Errors errors) {
+    private Birthday birthday(BirthdayInput input, JsonNode node, FieldErrors errors) {
         if (input == null) {
             return null;
         }
@@ -168,13 +134,15 @@ class PersonValidator {
      *
      * <p>Nennt die Eingabe keine Anlässe (Feld fehlt oder {@code null}; nur beim Anlegen möglich), gilt die
      * Vorbelegung aus {@code openapi.yaml}: Weihnachten immer, Geburtstag nur, wenn ein Geburtstag angegeben ist
-     * (E3.6). Eine leere Liste heißt dagegen ausdrücklich „keine Zuweisung“.
+     * (E3.6); eigene Anlässe nie. Eine leere Liste heißt dagegen ausdrücklich „keine Zuweisung“.
      */
-    private List<UUID> occasionIds(PersonInput input, UUID accountId, Errors errors) {
-        List<Occasion> own = occasions.findByAccount(accountId);
+    private List<UUID> occasionIds(PersonInput input, UUID accountId, FieldErrors errors) {
+        // zum Lesen gesperrt: Kein Anlass verschwindet, während die Person ihm zugewiesen wird
+        List<Occasion> own = occasions.lockByAccountShared(accountId);
         if (input.occasionIds() == null) {
             return own.stream()
-                    .filter(occasion -> occasion.kind() != OccasionKind.BIRTHDAY || input.birthday() != null)
+                    .filter(occasion -> occasion.kind() == OccasionKind.CHRISTMAS
+                            || (occasion.kind() == OccasionKind.BIRTHDAY && input.birthday() != null))
                     .map(Occasion::id)
                     .toList();
         }
@@ -211,34 +179,13 @@ class PersonValidator {
      * Tags gibt es noch nicht: Die Liste darf fehlen oder leer sein; jede genannte ID ist deshalb unbekannt. Der
      * Vertrag sieht das Feld schon vor, damit das Frontend es nicht später nachrüsten muss.
      */
-    private static void tagIds(List<UUID> tagIds, Errors errors) {
+    private static void tagIds(List<UUID> tagIds, FieldErrors errors) {
         if (tagIds == null) {
             return;
         }
         for (int i = 0; i < tagIds.size(); i++) {
             String field = "tagIds[" + i + "]";
             errors.add(field, tagIds.get(i) == null ? FieldErrorCode.MALFORMED : FieldErrorCode.UNKNOWN_REFERENCE);
-        }
-    }
-
-    /** Sammelt Feldfehler; je Feld zählt nur der erste. */
-    private static final class Errors {
-        private final Map<String, FieldErrorCode> byField = new LinkedHashMap<>();
-
-        void add(String field, FieldErrorCode code) {
-            byField.putIfAbsent(field, code);
-        }
-
-        int count() {
-            return byField.size();
-        }
-
-        void throwIfAny() {
-            if (!byField.isEmpty()) {
-                throw ApiException.validation(byField.entrySet().stream()
-                        .map(entry -> FieldError.of(entry.getKey(), entry.getValue()))
-                        .toList());
-            }
         }
     }
 }

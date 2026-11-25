@@ -45,7 +45,19 @@ class PersonRepository {
                 .optional();
     }
 
-    /** Je Person des Kontos ihre Anlässe, in der Reihenfolge Geburtstag, Weihnachten; Personen ohne Anlass fehlen. */
+    /** Wie {@link #find}, aber bis zum Ende der Transaktion zum Ändern gesperrt. */
+    Optional<Row> lock(UUID accountId, UUID id) {
+        return jdbc.sql("select * from person where account_id = :accountId and id = :id for update")
+                .param("accountId", accountId)
+                .param("id", id)
+                .query((row, number) -> row(row))
+                .optional();
+    }
+
+    /**
+     * Je Person des Kontos ihre Anlässe: Geburtstag, Weihnachten, dann eigene nach Name; Personen ohne Anlass
+     * fehlen.
+     */
     Map<UUID, List<UUID>> occasionIdsByPerson(UUID accountId) {
         Map<UUID, List<UUID>> result = new HashMap<>();
         jdbc.sql("""
@@ -53,7 +65,7 @@ class PersonRepository {
                 from person_occasion po
                 join occasion o on o.id = po.occasion_id
                 where o.account_id = :accountId
-                order by o.kind
+                order by case o.kind when 'BIRTHDAY' then 0 when 'CHRISTMAS' then 1 else 2 end, o.name, o.id
                 """).param("accountId", accountId).query(row -> {
             result.computeIfAbsent(row.getObject("person_id", UUID.class), id -> new ArrayList<>())
                     .add(row.getObject("occasion_id", UUID.class));

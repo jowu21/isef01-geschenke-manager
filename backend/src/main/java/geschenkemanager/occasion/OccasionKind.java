@@ -1,36 +1,28 @@
 // KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 package geschenkemanager.occasion;
 
-import java.time.LocalDate;
-import java.time.Month;
-
-/** Die festen Anlässe (E3.1; {@code OccasionKind} in {@code openapi.yaml}). */
+/** Art eines Anlasses ({@code OccasionKind} in {@code openapi.yaml}): die festen Anlässe (E3.1) und eigene (E3.2). */
 public enum OccasionKind {
     /** Geburtstag: Das Datum kommt je Person aus ihrem Geburtstag, der Anlass selbst hat keines. */
     BIRTHDAY("Geburtstag"),
     /** Weihnachten: jedes Jahr am 24.12. */
-    CHRISTMAS("Weihnachten");
+    CHRISTMAS("Weihnachten"),
+    /** Eigener Anlass mit Name, Datum und Wiederholung. */
+    CUSTOM(null);
 
-    private final String displayName;
+    private final String fixedName;
 
-    OccasionKind(String displayName) {
-        this.displayName = displayName;
+    OccasionKind(String fixedName) {
+        this.fixedName = fixedName;
     }
 
-    /** Name des Anlasses für die Anzeige. */
-    public String displayName() {
-        return displayName;
+    /** Ob es ein fester Anlass ist, den jedes Konto genau einmal hat und der sich nicht ändern lässt. */
+    public boolean isFixed() {
+        return this != CUSTOM;
     }
 
-    /**
-     * Nächstes Vorkommen ab heute (heute zählt mit); {@code null} beim Geburtstag, weil das Datum von der Person
-     * abhängt.
-     */
-    public LocalDate nextDate(LocalDate today) {
-        if (this == BIRTHDAY) {
-            return null;
-        }
-        LocalDate thisYear = LocalDate.of(today.getYear(), Month.DECEMBER, 24);
-        return thisYear.isBefore(today) ? thisYear.plusYears(1) : thisYear;
+    /** Name eines festen Anlasses für die Anzeige; {@code null} bei eigenen Anlässen. */
+    String fixedName() {
+        return fixedName;
     }
 }
