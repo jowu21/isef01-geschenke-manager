@@ -55,7 +55,7 @@ class PersonRepository {
     }
 
     /**
-     * Je Person des Kontos ihre Anlässe, in der Reihenfolge Geburtstag, Weihnachten, eigene; Personen ohne Anlass
+     * Je Person des Kontos ihre Anlässe: Geburtstag, Weihnachten, dann eigene nach Name; Personen ohne Anlass
      * fehlen.
      */
     Map<UUID, List<UUID>> occasionIdsByPerson(UUID accountId) {
@@ -65,7 +65,7 @@ class PersonRepository {
                 from person_occasion po
                 join occasion o on o.id = po.occasion_id
                 where o.account_id = :accountId
-                order by o.kind
+                order by case o.kind when 'BIRTHDAY' then 0 when 'CHRISTMAS' then 1 else 2 end, o.name, o.id
                 """).param("accountId", accountId).query(row -> {
             result.computeIfAbsent(row.getObject("person_id", UUID.class), id -> new ArrayList<>())
                     .add(row.getObject("occasion_id", UUID.class));

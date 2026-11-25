@@ -36,7 +36,7 @@ public class GiftController {
 
     @GetMapping
     Items<Gift> list(
-            @AuthenticationPrincipal AccountPrincipal principal, @RequestParam(required = false) UUID personId) {
+            @AuthenticationPrincipal AccountPrincipal principal, @RequestParam(required = false) String personId) {
         return new Items<>(gifts.list(principal.accountId(), personId));
     }
 

@@ -105,10 +105,9 @@ public class OccasionService {
             throw ApiException.of(ProblemCode.FIXED_OCCASION);
         }
         gifts.lockGiftsOf(accountId, id);
-        if (occasions.lock(accountId, id).isEmpty()) {
-            throw ApiException.of(ProblemCode.NOT_FOUND);
-        }
-        gifts.releaseOccasion(accountId, occasion);
+        // erst jetzt gesperrt gelesen: Name nach einer gleichzeitigen Umbenennung
+        Occasion locked = occasions.lock(accountId, id).orElseThrow(() -> ApiException.of(ProblemCode.NOT_FOUND));
+        gifts.releaseOccasion(accountId, locked);
         if (!occasions.deleteCustom(accountId, id)) {
             throw ApiException.of(ProblemCode.NOT_FOUND);
         }
@@ -120,9 +119,11 @@ public class OccasionService {
      */
     @Transactional
     public OccasionResponse setPersons(UUID accountId, UUID id, JsonNode body) {
-        Occasion occasion = find(accountId, id);
-        JsonInput input = new JsonInput(body);
+        // Sperren in derselben Reihenfolge wie beim Ändern einer Person: erst die Personen, dann der Anlass. Die
+        // Sperre auf dem Anlass lässt zwei gleichzeitige Zuweisungen nacheinander laufen.
         Map<UUID, Boolean> hasBirthday = occasions.lockPersonsWithBirthday(accountId);
+        Occasion occasion = occasions.lock(accountId, id).orElseThrow(() -> ApiException.of(ProblemCode.NOT_FOUND));
+        JsonInput input = new JsonInput(body);
         input.require("personIds");
         List<UUID> personIds = input.uuids("personIds", hasBirthday::containsKey);
         input.throwIfAny();

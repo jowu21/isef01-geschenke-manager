@@ -29,8 +29,8 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>Geprüft wird in der Reihenfolge 404 (Eintrag im Pfad) → 400 (Eingabe) → 409 Statusübergang → 409 Anlass. Ein
  * Eintrag, eine Person oder ein Anlass eines anderen Kontos gilt als nicht vorhanden (QZ-08): im Pfad 404, im Body
- * {@code UNKNOWN_REFERENCE}. Jede ändernde Methode läuft in einer Transaktion und sperrt den Eintrag vorher
- * ({@link GiftRepository#lock}).
+ * {@code UNKNOWN_REFERENCE}. Jede ändernde Methode läuft in einer Transaktion; wer einen bestehenden Eintrag ändert,
+ * sperrt ihn vorher ({@link GiftRepository#lock}), Person und Anlass werden zum Lesen gesperrt.
  */
 @Service
 public class GiftService {
@@ -55,9 +55,15 @@ public class GiftService {
      * ohne Termin, dann die vergangenen (neueste zuerst); bei Gleichstand nach Titel.
      */
     @Transactional(readOnly = true)
-    public List<Gift> list(UUID accountId, UUID personId) {
-        if (personId != null && gifts.findRecipient(accountId, personId).isEmpty()) {
-            throw ApiException.validation("personId", FieldErrorCode.UNKNOWN_REFERENCE);
+    public List<Gift> list(UUID accountId, String personFilter) {
+        UUID personId = null;
+        if (personFilter != null) {
+            // streng wie im Body: auch ein leerer Wert (?personId=) ist keine Kennung
+            personId = JsonInput.parseUuid(personFilter)
+                    .orElseThrow(() -> ApiException.validation("personId", FieldErrorCode.MALFORMED));
+            if (gifts.findRecipient(accountId, personId).isEmpty()) {
+                throw ApiException.validation("personId", FieldErrorCode.UNKNOWN_REFERENCE);
+            }
         }
         LocalDate today = LocalDate.now(clock);
         Map<UUID, List<Task>> tasks = gifts.tasksByGift(accountId);

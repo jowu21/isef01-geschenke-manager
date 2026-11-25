@@ -19,8 +19,10 @@ public class GiftReferences {
     }
 
     /**
-     * Sperrt die Einträge, die auf den Anlass zeigen, bevor der Anlass selbst gesperrt wird. Änderungen an Einträgen
-     * sperren in der umgekehrten Richtung nie (erst Eintrag, dann Anlass); so blockieren sich zwei Anfragen nicht.
+     * Sperrt die Einträge, die auf den Anlass zeigen, bevor der Anlass selbst gesperrt wird; Änderungen an Einträgen
+     * sperren in derselben Reihenfolge (erst Eintrag, dann Anlass). Ausnahme: Ein Eintrag, der genau dazwischen auf
+     * den Anlass gelegt wurde, wird erst in {@link #releaseOccasion} gesperrt. Ändert ihn im selben Moment noch eine
+     * dritte Anfrage, erkennt die Datenbank die gegenseitige Blockade und bricht eine der beiden ab.
      */
     public void lockGiftsOf(UUID accountId, UUID occasionId) {
         gifts.lockAllWithOccasion(accountId, occasionId);

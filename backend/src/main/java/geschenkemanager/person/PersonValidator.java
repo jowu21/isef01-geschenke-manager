@@ -137,7 +137,8 @@ class PersonValidator {
      * (E3.6); eigene Anlässe nie. Eine leere Liste heißt dagegen ausdrücklich „keine Zuweisung“.
      */
     private List<UUID> occasionIds(PersonInput input, UUID accountId, FieldErrors errors) {
-        List<Occasion> own = occasions.findByAccount(accountId);
+        // zum Lesen gesperrt: Kein Anlass verschwindet, während die Person ihm zugewiesen wird
+        List<Occasion> own = occasions.lockByAccountShared(accountId);
         if (input.occasionIds() == null) {
             return own.stream()
                     .filter(occasion -> occasion.kind() == OccasionKind.CHRISTMAS

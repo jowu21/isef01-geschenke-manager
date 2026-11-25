@@ -53,6 +53,17 @@ public class OccasionRepository {
                 .list();
     }
 
+    /**
+     * Wie {@link #findByAccount}, aber bis zum Ende der Transaktion zum Lesen gesperrt: Beim Zuweisen einer Person
+     * kann so keiner der Anlässe gleichzeitig gelöscht werden. Nur in schreibenden Transaktionen aufrufen.
+     */
+    public List<Occasion> lockByAccountShared(UUID accountId) {
+        return jdbc.sql("select * from occasion where account_id = :accountId for share")
+                .param("accountId", accountId)
+                .query((row, number) -> occasion(row))
+                .list();
+    }
+
     /** Ein Anlass des Kontos; leer, wenn es ihn dort nicht gibt. */
     public Optional<Occasion> find(UUID accountId, UUID id) {
         return jdbc.sql("select * from occasion where account_id = :accountId and id = :id")

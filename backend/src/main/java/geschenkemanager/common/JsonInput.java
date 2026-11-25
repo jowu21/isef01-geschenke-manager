@@ -6,6 +6,7 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -246,13 +247,18 @@ public final class JsonInput {
         return Character.isISOControl(character) && !(multiline && lineBreakOrTab);
     }
 
+    /** Kennung (UUID) aus einem Text im üblichen Format mit Bindestrichen; leer, wenn der Text keine ist. */
+    public static Optional<UUID> parseUuid(String text) {
+        return text != null && UUID_TEXT.matcher(text).matches()
+                ? Optional.of(UUID.fromString(text))
+                : Optional.empty();
+    }
+
     private UUID parseUuid(JsonNode node, String field) {
-        if (node == null
-                || !node.isString()
-                || !UUID_TEXT.matcher(node.asString()).matches()) {
+        Optional<UUID> id = node != null && node.isString() ? parseUuid(node.asString()) : Optional.empty();
+        if (id.isEmpty()) {
             errors.add(field, FieldErrorCode.MALFORMED);
-            return null;
         }
-        return UUID.fromString(node.asString());
+        return id.orElse(null);
     }
 }
