@@ -5,6 +5,7 @@
 
 import { ref, onMounted, computed, nextTick } from 'vue'
 import { API_BASIS_URL, apiSchreiben } from '../api.js'
+import TagAuswahl from './TagAuswahl.vue'
 
 const props = defineProps({
   ausgewaehlterEintragId: {
@@ -76,6 +77,7 @@ const vergangenerTitel = ref('')
 const vergangenePersonId = ref('')
 const vergangenesSchenkdatum = ref('')
 const vergangenerGeschenklink = ref('')
+const vergangeneTagIds = ref([])
 
 const bearbeitetesGeschenkId = ref(null)
 const formularSichtbar = ref(false)
@@ -96,6 +98,7 @@ function schenkdatumIstGueltig(datum) {
 const titel = ref('')
 
 const beschreibung = ref('')
+const ausgewaehlteTagIds = ref([])
 const link = ref('')
 const bild = ref('')
 
@@ -108,16 +111,12 @@ const neueAufgabe = ref('')
 
 
 function geschenkFuerApi() {
-  const geschenk = geschenke.value.find(
-    g => g.id === bearbeitetesGeschenkId.value
-  )
-
   return {
     title: titel.value.trim(),
     description: beschreibung.value.trim() || null,
     url: link.value.trim() || null,
     occasionId: anlassIdFuerApi(ausgewaehlterAnlass.value),
-    tagIds: geschenk?.tagIds || [],
+    tagIds: [...ausgewaehlteTagIds.value],
     givenDate: null,
     reaction: null
   }
@@ -491,7 +490,7 @@ function vergangenesGeschenkFuerApi() {
     url: vergangenerGeschenklink.value.trim() || null,
     givenDate: vergangenesSchenkdatum.value,
     occasionId: null,
-    tagIds: [],
+    tagIds: [...vergangeneTagIds.value],
     reaction: null
   }
 }
@@ -544,6 +543,7 @@ async function vergangenesGeschenkSpeichern() {
     vergangenePersonId.value = ''
     vergangenesSchenkdatum.value = ''
     vergangenerGeschenklink.value = ''
+    vergangeneTagIds.value = []
     vergangenesGeschenkFormularSichtbar.value = false
 
     await geschenkeSeiteLaden()
@@ -599,8 +599,9 @@ async function geschenkLoeschen(geschenk) {
 }
 
 function bearbeitungAbbrechen() {
-     bildDatei.value = null
+  bildDatei.value = null
   bearbeitetesGeschenkId.value = null
+  ausgewaehlteTagIds.value = []
   formularSichtbar.value = false
 }
 
@@ -743,6 +744,7 @@ function geschenkBearbeiten(geschenk) {
 
   titel.value = geschenk.titel
   beschreibung.value = geschenk.beschreibung || ''
+  ausgewaehlteTagIds.value = [...(geschenk.tagIds || [])]
   link.value = geschenk.link || ''
   bild.value = geschenk.bild || ''
 
@@ -912,7 +914,12 @@ function aufgabenStatusErmitteln(geschenk) {
   type="url"
   placeholder="https://www.beispiel.de"
 />
+<label>Passende Tags (optional)</label>
 
+<TagAuswahl
+  v-model="vergangeneTagIds"
+  :deaktiviert="apiLaedt"
+/>
   <div class="vergangenes-geschenk-aktionen">
     <button
       type="button"
@@ -926,7 +933,10 @@ function aufgabenStatusErmitteln(geschenk) {
     <button
       type="button"
       class="btn-abbrechen"
-      @click="vergangenesGeschenkFormularSichtbar = false"
+      @click="
+  vergangenesGeschenkFormularSichtbar = false;
+  vergangeneTagIds = []
+"
     >
       Abbrechen
     </button>
@@ -977,6 +987,12 @@ function aufgabenStatusErmitteln(geschenk) {
       placeholder="Beschreibung des Geschenks"
     ></textarea>
 
+    <label>Passende Tags (optional)</label>
+
+<TagAuswahl
+  v-model="ausgewaehlteTagIds"
+  :deaktiviert="apiLaedt"
+/>
     <label for="geschenk-link">Link (optional)</label>
     <input
       id="geschenk-link"

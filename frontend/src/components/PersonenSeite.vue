@@ -3,6 +3,7 @@
 
 import { ref, computed, onMounted } from 'vue'
 import { apiSchreiben } from '../api.js'
+import TagAuswahl from './TagAuswahl.vue'
 
 const API_BASIS_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 
@@ -55,6 +56,7 @@ const name = ref('')
 const beziehung = ref('')
 
 const notiz = ref('')
+const ausgewaehlteTagIds = ref([])
 
 const geburtstag = ref('')
 const geburtsjahr = ref('')
@@ -463,7 +465,7 @@ function personFuerApi() {
     birthday: geburtstagFuerApi(),
     note: notiz.value.trim() || null,
     occasionIds: anlassIdsFuerApi(),
-    tagIds: []
+    tagIds: [...ausgewaehlteTagIds.value]
   }
 }
 
@@ -632,6 +634,7 @@ async function personSpeichern() {
     name.value = ''
     beziehung.value = ''
     notiz.value = ''
+    ausgewaehlteTagIds.value = []
     geburtstag.value = ''
     geburtsjahr.value = ''
     bearbeitetePersonId.value = null
@@ -686,6 +689,7 @@ function personBearbeiten(person) {
   name.value = person.name
   beziehung.value = person.beziehung
   notiz.value = person.notiz || ''
+  ausgewaehlteTagIds.value = [...(person.tagIds || [])]
 
   geburtstag.value = person.geburtstag || ''
   geburtsjahr.value = person.geburtsjahr || ''
@@ -726,7 +730,7 @@ geburtstagAktiv.value = true
 weihnachtenAktiv.value = true
 
 ausgewaehlteAnlassIds.value = []
-
+ausgewaehlteTagIds.value = []
 
 
 }
@@ -902,7 +906,16 @@ onMounted(personenSeiteLaden)
   placeholder="Zum Beispiel Hobbys, Wünsche oder Vorlieben"
 ></textarea>
 
+<h3>Interessen und Vorlieben (optional)</h3>
 
+<p class="anlass-hinweis">
+  Wähle passende Tags für bessere Geschenkvorschläge.
+</p>
+
+<TagAuswahl
+  v-model="ausgewaehlteTagIds"
+  :deaktiviert="apiLaedt"
+/>
 <h3>Geschenkanlässe</h3>
 
 <label class="anlass-checkbox">

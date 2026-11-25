@@ -8,6 +8,7 @@
 import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { API_BASIS_URL, apiSchreiben } from '../api.js'
 import TeilenDialog from './TeilenDialog.vue'
+import TagAuswahl from './TagAuswahl.vue'
 
 const props = defineProps({
   ausgewaehlterEintragId: {
@@ -36,6 +37,7 @@ async function zurGeschenkideeScrollen() {
 const titel = ref('')
 
 const beschreibung = ref('')
+const ausgewaehlteTagIds = ref([])
 
 const link = ref('')
 
@@ -266,31 +268,22 @@ function geschenkideeAusApi(apiIdee) {
 function geschenkideeFuerApi() {
   return {
     title: titel.value.trim(),
-
-personId: ausgewaehltePersonId.value,
+    personId: ausgewaehltePersonId.value,
     description: beschreibung.value.trim() || null,
     url: link.value.trim() || null,
-    
-
-occasionId: anlassIdFuerApi(ausgewaehlterAnlass.value),
-givenDate: null
-
+    occasionId: anlassIdFuerApi(ausgewaehlterAnlass.value),
+    tagIds: [...ausgewaehlteTagIds.value],
+    givenDate: null
   }
 }
 
 function geschenkideeAktualisierenFuerApi() {
-  const idee = geschenkideen.value.find(
-    idee => idee.id === bearbeiteteIdeeId.value
-  )
-
   return {
     title: titel.value.trim(),
     description: beschreibung.value.trim() || null,
     url: link.value.trim() || null,
-    occasionId: anlassIdFuerApi(
-      ausgewaehlterAnlass.value
-    ),
-    tagIds: idee?.tagIds || [],
+    occasionId: anlassIdFuerApi(ausgewaehlterAnlass.value),
+    tagIds: [...ausgewaehlteTagIds.value],
     givenDate: null,
     reaction: null
   }
@@ -548,6 +541,7 @@ formularSichtbar.value = true
   titel.value = idee.titel
   ausgewaehltePersonId.value = idee.personId
   beschreibung.value = idee.beschreibung || ''
+  ausgewaehlteTagIds.value = [...(idee.tagIds || [])]
 
 link.value = idee.link || ''
 
@@ -573,6 +567,7 @@ function bearbeitenAbbrechen() {
 
   titel.value = ''
   beschreibung.value = ''
+  ausgewaehlteTagIds.value = []
 
   const dateiEingabe = document.getElementById('bild')
 
@@ -771,7 +766,12 @@ maxlength="2000"
   placeholder="z. B. Konzertkarten für die Lieblingsband"
   rows="4"
 ></textarea>
+<label>Passende Tags (optional)</label>
 
+<TagAuswahl
+  v-model="ausgewaehlteTagIds"
+  :deaktiviert="apiLaedt"
+/>
 <label for="link">Link zur Geschenkidee (optional)</label>
 <input
   id="link"
