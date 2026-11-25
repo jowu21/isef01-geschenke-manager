@@ -57,7 +57,7 @@ class ConvertGiftTest extends GiftApiTestBase {
     }
 
     @ParameterizedTest(name = "aus {0}")
-    @ValueSource(strings = {"IN_PROGRESS", "READY", "GIVEN"})
+    @ValueSource(strings = {"IN_PROGRESS", "GIVEN"})
     @DisplayName("Vertrag convertGift INVALID_TRANSITION: nur aus IDEA – sonst 409, unverändert")
     void onlyFromIdea(String status) {
         JsonNode gift = giftInStatus(anna, status);

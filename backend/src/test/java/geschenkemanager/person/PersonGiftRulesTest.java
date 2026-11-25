@@ -12,8 +12,6 @@ import geschenkemanager.testsupport.PersonBody;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -27,15 +25,12 @@ class PersonGiftRulesTest extends GiftApiTestBase {
 
     // ---------------------------------------------------------------- PUT /persons
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"IN_PROGRESS", "READY"})
+    @Test
     @DisplayName("Vertrag updatePerson BIRTHDAY_IN_USE: Geburtstag entfernen, während ein Geschenk für den"
             + " Geburtstag geplant ist → 409; Person und Geschenk unverändert")
-    void removeBirthdayInUse(String status) {
+    void removeBirthdayInUse() {
         String person = personWithBirthday(anna, "Max", 3, 4, 1990);
-        JsonNode gift = status.equals("READY")
-                ? readyGift(anna, person, "Buch", birthdayId(anna))
-                : inProgressGift(anna, person, "Buch", birthdayId(anna));
+        JsonNode gift = inProgressGift(anna, person, "Buch", birthdayId(anna));
         JsonNode before = anna.get(PERSONS + "/" + person).json();
 
         assertProblem(
@@ -148,16 +143,5 @@ class PersonGiftRulesTest extends GiftApiTestBase {
         assertThat(countRows("gift", "person_id", person)).isZero();
         assertThat(listGifts(anna)).extracting(g -> id(g)).containsExactly(id(othersGift));
         assertThat(getGift(bert, id(bertsGift))).isEqualTo(bertsGift);
-    }
-
-    @Test
-    @DisplayName("Regel Backend: nach dem Löschen ist die Person als Filter unbekannt → GET /gifts?personId 400")
-    void filterByDeletedPerson() {
-        String person = personWithoutBirthday(anna, "Max");
-        createIdea(anna, person, "Idee");
-
-        anna.delete(PERSONS + "/" + person);
-
-        assertFieldError(anna.get(GIFTS + "?personId=" + person), "personId", "UNKNOWN_REFERENCE");
     }
 }

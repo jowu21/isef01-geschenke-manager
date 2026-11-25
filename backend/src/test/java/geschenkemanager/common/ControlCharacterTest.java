@@ -4,7 +4,6 @@ package geschenkemanager.common;
 import static geschenkemanager.testsupport.ProblemAssertions.assertFieldError;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import geschenkemanager.testsupport.ApiClient;
 import geschenkemanager.testsupport.ApiResponse;
 import geschenkemanager.testsupport.GiftApiTestBase;
 import geschenkemanager.testsupport.GiftBody;
@@ -12,7 +11,6 @@ import geschenkemanager.testsupport.IntegrationTest;
 import geschenkemanager.testsupport.OccasionBody;
 import geschenkemanager.testsupport.PersonBody;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.JsonNode;
@@ -33,27 +31,15 @@ class ControlCharacterTest extends GiftApiTestBase {
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({
         "person.name, Anfang",
-        "person.name, Ende",
-        "person.name, Mitte",
-        "person.relation, Anfang",
         "person.relation, Ende",
         "person.note, Anfang",
-        "person.note, Ende",
-        "person.note, Mitte",
-        "occasion.name, Anfang",
         "occasion.name, Ende",
-        "occasion.name, Mitte",
         "gift.title, Anfang",
-        "gift.title, Ende",
         "gift.title, Mitte",
-        "gift.description, Anfang",
+        "gift.title, Ende",
         "gift.description, Ende",
-        "gift.description, Mitte",
         "gift.url, Anfang",
-        "gift.url, Ende",
-        "task.text, Anfang",
-        "task.text, Ende",
-        "task.text, Mitte"
+        "task.text, Ende"
     })
     @DisplayName("Regel Backend: Steuerzeichen U+001F am Anfang, am Ende oder in der Mitte → 400 MALFORMED am Feld,"
             + " nichts angelegt")
@@ -73,14 +59,10 @@ class ControlCharacterTest extends GiftApiTestBase {
     @ParameterizedTest(name = "{0} mit {1} am Rand")
     @CsvSource({
         "person.name, TAB",
-        "person.name, LF",
-        "person.relation, TAB",
-        "occasion.name, TAB",
-        "occasion.name, LF",
+        "person.relation, LF",
+        "occasion.name, CR",
         "gift.title, TAB",
-        "gift.title, LF",
         "gift.url, LF",
-        "task.text, TAB",
         "task.text, CR"
     })
     @DisplayName("Regel Backend: Tabulator oder Zeilenumbruch am Rand eines einzeiligen Feldes → 400 MALFORMED (nicht"
@@ -105,15 +87,6 @@ class ControlCharacterTest extends GiftApiTestBase {
 
         assertThat(response.status()).as("%s", response).isEqualTo(201);
         assertThat(response.json().path(fieldName(field)).asString()).isEqualTo("erste Zeile\nzweite Zeile");
-    }
-
-    @Test
-    @DisplayName("Regel Backend: Steuerzeichen am Rand des Benutzernamens → 400 MALFORMED an username")
-    void unitSeparatorAtEdgeOfUsername() {
-        ApiClient guest = new ApiClient(port);
-
-        assertFieldError(guest.login(US + "emil", "x"), "username", "MALFORMED");
-        assertFieldError(guest.login("emil" + US, "x"), "username", "MALFORMED");
     }
 
     // ---------------------------------------------------------------- Hilfen

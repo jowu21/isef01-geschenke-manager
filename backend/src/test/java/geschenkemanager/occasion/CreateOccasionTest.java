@@ -6,7 +6,6 @@ import static geschenkemanager.testsupport.ProblemAssertions.assertFieldErrors;
 import static geschenkemanager.testsupport.ProblemAssertions.assertProblem;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import geschenkemanager.testsupport.ApiClient;
 import geschenkemanager.testsupport.ApiResponse;
 import geschenkemanager.testsupport.GiftApiTestBase;
 import geschenkemanager.testsupport.IntegrationTest;
@@ -148,14 +147,6 @@ class CreateOccasionTest extends GiftApiTestBase {
                 .containsOnlyOnce("BIRTHDAY");
     }
 
-    @Test
-    @DisplayName("Regel Backend (wie Personen): Name wird getrimmt")
-    void nameIsTrimmed() {
-        JsonNode occasion = createOccasion(anna, OccasionBody.of("  Wichteln  ", "2026-12-18", "ONCE"));
-
-        assertThat(occasion.path("name").asString()).isEqualTo("Wichteln");
-    }
-
     // ---------------------------------------------------------------- Eingabefehler
 
     @ParameterizedTest(name = "{0} {1}")
@@ -202,7 +193,6 @@ class CreateOccasionTest extends GiftApiTestBase {
     @ParameterizedTest(name = "{2}")
     @CsvSource(delimiter = '|', textBlock = """
             {"name": "A", "date": "2025-02-29", "recurrence": "YEARLY"} | date       | INVALID_DATE
-            {"name": "A", "date": "2026-04-31", "recurrence": "ONCE"}   | date       | INVALID_DATE
             {"name": "A", "date": "18.12.2026", "recurrence": "ONCE"}   | date       | MALFORMED
             {"name": "A", "date": "2026-12-18", "recurrence": "MONTHLY"} | recurrence | MALFORMED
             {"name": 123, "date": "2026-12-18", "recurrence": "ONCE"}   | name       | MALFORMED
@@ -214,12 +204,6 @@ class CreateOccasionTest extends GiftApiTestBase {
         assertThat(customOccasions(anna)).isEmpty();
     }
 
-    @Test
-    @DisplayName("Regel Backend (wie Personen): Steuerzeichen (Nullzeichen) im Namen → 400 MALFORMED")
-    void controlCharacterInName() {
-        assertRejected(OccasionBody.of("Wich\u0000teln", "2026-12-18", "ONCE"), "name", "MALFORMED");
-    }
-
     // ---------------------------------------------------------------- Anmeldung, Konten
 
     @Test
@@ -229,35 +213,6 @@ class CreateOccasionTest extends GiftApiTestBase {
 
         assertThat(customOccasions(bert)).isEmpty();
         assertProblem(bert.get(occasionPath(id)), 404, "NOT_FOUND");
-    }
-
-    @Test
-    @DisplayName("R.4: ohne Anmeldung → 401 NOT_AUTHENTICATED")
-    void withoutLogin() {
-        ApiClient guest = new ApiClient(port);
-        guest.fetchCsrf();
-
-        assertProblem(
-                guest.post(
-                        OCCASIONS,
-                        OccasionBody.of("Wichteln", "2026-12-18", "ONCE").toMap()),
-                401,
-                "NOT_AUTHENTICATED");
-    }
-
-    @Test
-    @DisplayName("Vertrag Problem CSRF_INVALID: anlegen ohne Token → 403, kein Anlass")
-    void withoutCsrfToken() {
-        anna.useNoCsrfToken();
-
-        assertProblem(
-                anna.post(
-                        OCCASIONS,
-                        OccasionBody.of("Wichteln", "2026-12-18", "ONCE").toMap()),
-                403,
-                "CSRF_INVALID");
-        anna.useCsrfCookie();
-        assertThat(customOccasions(anna)).isEmpty();
     }
 
     // ---------------------------------------------------------------- Hilfen

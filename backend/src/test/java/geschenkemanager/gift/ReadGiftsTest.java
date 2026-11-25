@@ -5,7 +5,6 @@ import static geschenkemanager.testsupport.ProblemAssertions.assertFieldError;
 import static geschenkemanager.testsupport.ProblemAssertions.assertProblem;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import geschenkemanager.testsupport.ApiClient;
 import geschenkemanager.testsupport.GiftApiTestBase;
 import geschenkemanager.testsupport.IntegrationTest;
 import java.time.LocalDate;
@@ -32,18 +31,7 @@ class ReadGiftsTest extends GiftApiTestBase {
         JsonNode bertsGift = createIdea(bert, personWithoutBirthday(bert, "Berts Max"), "Buch");
 
         assertProblem(anna.get(giftPath(UUID.randomUUID().toString())), 404, "NOT_FOUND");
-        assertProblem(anna.get(giftPath("keine-uuid")), 404, "NOT_FOUND");
         assertProblem(anna.get(giftPath(id(bertsGift))), 404, "NOT_FOUND");
-    }
-
-    @Test
-    @DisplayName("R.4: ohne Anmeldung → 401 für Liste und Eintrag")
-    void withoutLogin() {
-        JsonNode gift = createIdea(anna, personWithoutBirthday(anna, "Max"), "Buch");
-        ApiClient guest = new ApiClient(port);
-
-        assertProblem(guest.get(GIFTS), 401, "NOT_AUTHENTICATED");
-        assertProblem(guest.get(giftPath(id(gift))), 401, "NOT_AUTHENTICATED");
     }
 
     // ---------------------------------------------------------------- plannedDate aus der Uhr

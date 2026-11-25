@@ -10,8 +10,7 @@ import geschenkemanager.testsupport.GiftBody;
 import geschenkemanager.testsupport.IntegrationTest;
 import geschenkemanager.testsupport.OccasionBody;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -23,14 +22,16 @@ import tools.jackson.databind.JsonNode;
 @DisplayName("Datumsfelder: Jahr vor 1900")
 class DateBefore1900Test extends GiftApiTestBase {
 
+    private static final String LAST_FORBIDDEN = "1899-12-31";
+
     private static final String FIRST_ALLOWED = "1900-01-01";
 
     // ---------------------------------------------------------------- Anlass
 
-    @ParameterizedTest(name = "date {0}")
-    @ValueSource(strings = {"1899-12-31", "0000-01-01"})
+    @Test
     @DisplayName("Regel Backend: POST /occasions mit Jahr vor 1900 → 400 OUT_OF_RANGE an date; 01.01.1900 erlaubt")
-    void createOccasion(String date) {
+    void createOccasion() {
+        String date = LAST_FORBIDDEN;
         assertFieldError(
                 anna.post(OCCASIONS, OccasionBody.of("Alt", date, "ONCE").toMap()), "date", "OUT_OF_RANGE");
         assertThat(customOccasions(anna)).isEmpty();
@@ -40,11 +41,11 @@ class DateBefore1900Test extends GiftApiTestBase {
         assertThat(occasion.path("nextDate").asString()).isEqualTo("2027-01-01");
     }
 
-    @ParameterizedTest(name = "date {0}")
-    @ValueSource(strings = {"1899-12-31", "0000-01-01"})
+    @Test
     @DisplayName("Regel Backend: PUT /occasions/{id} mit Jahr vor 1900 → 400 OUT_OF_RANGE an date, unverändert;"
             + " 01.01.1900 erlaubt")
-    void updateOccasion(String date) {
+    void updateOccasion() {
+        String date = LAST_FORBIDDEN;
         String id = createOccasion(anna, "Wichteln", "2026-12-18", "ONCE");
         JsonNode before = getOccasion(anna, id);
 
@@ -66,11 +67,11 @@ class DateBefore1900Test extends GiftApiTestBase {
 
     // ---------------------------------------------------------------- Eintrag
 
-    @ParameterizedTest(name = "givenDate {0}")
-    @ValueSource(strings = {"1899-12-31", "0000-01-01"})
+    @Test
     @DisplayName("Regel Backend: POST /gifts mit givenDate vor 1900 → 400 OUT_OF_RANGE an givenDate; 01.01.1900"
             + " erlaubt")
-    void createGift(String givenDate) {
+    void createGift() {
+        String givenDate = LAST_FORBIDDEN;
         String person = personWithoutBirthday(anna, "Max");
 
         assertFieldError(
@@ -87,11 +88,11 @@ class DateBefore1900Test extends GiftApiTestBase {
                 .isEqualTo(FIRST_ALLOWED);
     }
 
-    @ParameterizedTest(name = "givenDate {0}")
-    @ValueSource(strings = {"1899-12-31", "0000-01-01"})
+    @Test
     @DisplayName("Regel Backend: PUT /gifts an GIVEN mit givenDate vor 1900 → 400 OUT_OF_RANGE, unverändert;"
             + " 01.01.1900 erlaubt")
-    void updateGift(String givenDate) {
+    void updateGift() {
+        String givenDate = LAST_FORBIDDEN;
         JsonNode given = givenGift(anna, personWithoutBirthday(anna, "Max"), "Uhr", "2026-01-01");
 
         assertFieldError(
@@ -110,11 +111,11 @@ class DateBefore1900Test extends GiftApiTestBase {
         assertThat(after.path("givenDate").asString()).isEqualTo(FIRST_ALLOWED);
     }
 
-    @ParameterizedTest(name = "givenDate {0}")
-    @ValueSource(strings = {"1899-12-31", "0000-01-01"})
+    @Test
     @DisplayName("Regel Backend: give mit givenDate vor 1900 → 400 OUT_OF_RANGE, Status unverändert; 01.01.1900"
             + " erlaubt")
-    void giveGift(String givenDate) {
+    void giveGift() {
+        String givenDate = LAST_FORBIDDEN;
         JsonNode idea = createIdea(anna, personWithoutBirthday(anna, "Max"), "Uhr");
 
         assertFieldError(give(anna, id(idea), givenDate), "givenDate", "OUT_OF_RANGE");

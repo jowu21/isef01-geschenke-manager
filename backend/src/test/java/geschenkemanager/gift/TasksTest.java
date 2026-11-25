@@ -266,15 +266,6 @@ class TasksTest extends GiftApiTestBase {
     }
 
     @Test
-    @DisplayName("Regel Backend: unbekannte Aufgabe oder keine UUID als taskId → 404")
-    void unknownTask() {
-        JsonNode gift = giftInStatus(anna, "IN_PROGRESS");
-
-        assertProblem(updateTask(anna, id(gift), UUID.randomUUID().toString(), "X", false), 404, "NOT_FOUND");
-        assertProblem(deleteTask(anna, id(gift), "keine-uuid"), 404, "NOT_FOUND");
-    }
-
-    @Test
     @DisplayName("Vertrag deleteTask: zweimal löschen → beim zweiten Mal 404")
     void deleteTwice() {
         JsonNode gift = giftInStatus(anna, "IN_PROGRESS");

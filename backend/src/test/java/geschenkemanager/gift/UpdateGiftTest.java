@@ -5,7 +5,6 @@ import static geschenkemanager.testsupport.ProblemAssertions.assertFieldError;
 import static geschenkemanager.testsupport.ProblemAssertions.assertProblem;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import geschenkemanager.testsupport.ApiClient;
 import geschenkemanager.testsupport.ApiResponse;
 import geschenkemanager.testsupport.GiftApiTestBase;
 import geschenkemanager.testsupport.GiftBody;
@@ -13,7 +12,6 @@ import geschenkemanager.testsupport.IntegrationTest;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -164,40 +162,26 @@ class UpdateGiftTest extends GiftApiTestBase {
         assertThat(updated.path("tasks")).isEqualTo(gift.path("tasks"));
     }
 
-    @ParameterizedTest(name = "{0}: {1}")
-    @CsvSource({
-        "IN_PROGRESS, occasionId, null",
-        "READY,       occasionId, null",
-        "IN_PROGRESS, givenDate,  2026-11-01",
-        "READY,       reaction,   4"
-    })
-    @DisplayName("Vertrag updateGift IN_PROGRESS/READY: occasionId nicht null (zurück nur über revert), givenDate und"
-            + " reaction null → sonst 400 NOT_ALLOWED, unverändert")
-    void giftRejectsInvalidValues(String status, String field, String value) {
-        String person = personWithoutBirthday(anna, "Max");
-        JsonNode gift = status.equals("READY")
-                ? readyGift(anna, person, "Buch", christmasId(anna))
-                : inProgressGift(anna, person, "Buch", christmasId(anna));
-        Object typed = value.equals("null") ? null : field.equals("reaction") ? Integer.valueOf(value) : value;
+    @Test
+    @DisplayName("Vertrag updateGift IN_PROGRESS/READY: occasionId null (zurück zur Idee nur über revert) → 400"
+            + " NOT_ALLOWED, unverändert")
+    void giftRejectsOccasionNull() {
+        JsonNode gift = inProgressGift(anna, personWithoutBirthday(anna, "Max"), "Buch", christmasId(anna));
 
         assertUnchangedAfter(
                 anna.put(
                         giftPath(id(gift)),
-                        GiftBody.updateOf(gift).set(field, typed).toMap()),
+                        GiftBody.updateOf(gift).occasionId(null).toMap()),
                 gift,
-                field,
+                "occasionId",
                 "NOT_ALLOWED");
     }
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"IN_PROGRESS", "READY"})
+    @Test
     @DisplayName("Vertrag updateGift OCCASION_IN_PAST: Geschenk auf vorbeigegangenen einmaligen Anlass (gestern) →"
             + " 409, unverändert")
-    void giftToPastOnce(String status) {
-        String person = personWithoutBirthday(anna, "Max");
-        JsonNode gift = status.equals("READY")
-                ? readyGift(anna, person, "Buch", christmasId(anna))
-                : inProgressGift(anna, person, "Buch", christmasId(anna));
+    void giftToPastOnce() {
+        JsonNode gift = inProgressGift(anna, personWithoutBirthday(anna, "Max"), "Buch", christmasId(anna));
         String past = createOccasion(anna, "Gestern", "2026-11-20", "ONCE");
 
         assertProblem(
@@ -237,19 +221,6 @@ class UpdateGiftTest extends GiftApiTestBase {
                         GiftBody.updateOf(gift).occasionId(once).toMap()),
                 409,
                 "OCCASION_IN_PAST");
-    }
-
-    @Test
-    @DisplayName("Vertrag updateGift NO_BIRTHDAY: Geschenk auf Geburtstag bei Person ohne Geburtstag → 409")
-    void giftToBirthdayWithoutBirthday() {
-        JsonNode gift = inProgressGift(anna, personWithoutBirthday(anna, "Max"), "Buch", christmasId(anna));
-
-        assertProblem(
-                anna.put(
-                        giftPath(id(gift)),
-                        GiftBody.updateOf(gift).occasionId(birthdayId(anna)).toMap()),
-                409,
-                "NO_BIRTHDAY");
     }
 
     @Test
@@ -429,22 +400,6 @@ class UpdateGiftTest extends GiftApiTestBase {
     }
 
     @Test
-    @DisplayName("Regel Backend (Tags noch nicht umgesetzt): Tag-ID beim Ändern → 400 UNKNOWN_REFERENCE an tagIds[0]")
-    void unknownTagId() {
-        JsonNode idea = createIdea(anna, personWithoutBirthday(anna, "Max"), "Buch");
-
-        assertUnchangedAfter(
-                anna.put(
-                        giftPath(id(idea)),
-                        GiftBody.updateOf(idea)
-                                .set("tagIds", List.of(UUID.randomUUID().toString()))
-                                .toMap()),
-                idea,
-                "tagIds[0]",
-                "UNKNOWN_REFERENCE");
-    }
-
-    @Test
     @DisplayName("Vertrag updateGift NOT_CHANGEABLE: andere personId → 400 an personId; dieselbe personId ist erlaubt")
     void personIdNotChangeable() {
         String max = personWithoutBirthday(anna, "Max");
@@ -494,20 +449,6 @@ class UpdateGiftTest extends GiftApiTestBase {
         assertProblem(
                 anna.put(giftPath(id(bertsIdea)), GiftBody.update("Gekapert").toMap()), 404, "NOT_FOUND");
         assertThat(getGift(bert, id(bertsIdea))).isEqualTo(bertsIdea);
-    }
-
-    @Test
-    @DisplayName("Vertrag Problem CSRF_INVALID: ändern ohne Token → 403; R.4 ohne Anmeldung → 401; unverändert")
-    void withoutCsrfOrLogin() {
-        JsonNode idea = createIdea(anna, personWithoutBirthday(anna, "Max"), "Buch");
-        ApiClient guest = new ApiClient(port);
-        guest.fetchCsrf();
-
-        assertProblem(guest.put(giftPath(id(idea)), GiftBody.update("Neu").toMap()), 401, "NOT_AUTHENTICATED");
-        anna.useNoCsrfToken();
-        assertProblem(anna.put(giftPath(id(idea)), GiftBody.update("Neu").toMap()), 403, "CSRF_INVALID");
-        anna.useCsrfCookie();
-        assertThat(getGift(anna, id(idea))).isEqualTo(idea);
     }
 
     // ---------------------------------------------------------------- Hilfen

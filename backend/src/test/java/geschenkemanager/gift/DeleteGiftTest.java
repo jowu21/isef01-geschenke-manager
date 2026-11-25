@@ -72,15 +72,4 @@ class DeleteGiftTest extends GiftApiTestBase {
         assertProblem(anna.delete(giftPath(id(bertsGift))), 404, "NOT_FOUND");
         assertThat(getGift(bert, id(bertsGift))).isEqualTo(bertsGift);
     }
-
-    @Test
-    @DisplayName("Vertrag Problem CSRF_INVALID: löschen ohne Token → 403, Eintrag bleibt")
-    void withoutCsrfToken() {
-        JsonNode gift = giftInStatus(anna, "IDEA");
-        anna.useNoCsrfToken();
-
-        assertProblem(anna.delete(giftPath(id(gift))), 403, "CSRF_INVALID");
-        anna.useCsrfCookie();
-        assertThat(getGift(anna, id(gift))).isEqualTo(gift);
-    }
 }

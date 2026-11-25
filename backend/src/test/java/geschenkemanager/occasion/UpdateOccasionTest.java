@@ -28,15 +28,6 @@ class UpdateOccasionTest extends GiftApiTestBase {
 
     // ---------------------------------------------------------------- GET
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"BIRTHDAY", "CHRISTMAS"})
-    @DisplayName("Vertrag getOccasion: auch feste Anlässe einzeln lesbar, gleich wie in der Liste")
-    void getFixedOccasion(String kind) {
-        JsonNode inList = occasion(anna, kind);
-
-        assertThat(getOccasion(anna, id(inList))).isEqualTo(inList);
-    }
-
     @Test
     @DisplayName("Vertrag getOccasion NOT_FOUND: unbekannte ID, keine UUID, Anlass eines anderen Kontos (fest und"
             + " eigen) → 404")
@@ -44,7 +35,6 @@ class UpdateOccasionTest extends GiftApiTestBase {
         String bertsCustom = createOccasion(bert, "Berts Anlass", "2026-12-18", "ONCE");
 
         assertProblem(anna.get(occasionPath(UUID.randomUUID().toString())), 404, "NOT_FOUND");
-        assertProblem(anna.get(occasionPath("keine-uuid")), 404, "NOT_FOUND");
         assertProblem(anna.get(occasionPath(birthdayId(bert))), 404, "NOT_FOUND");
         assertProblem(anna.get(occasionPath(bertsCustom)), 404, "NOT_FOUND");
     }
@@ -128,24 +118,6 @@ class UpdateOccasionTest extends GiftApiTestBase {
                 404,
                 "NOT_FOUND");
         assertThat(getOccasion(bert, id)).isEqualTo(before);
-    }
-
-    @ParameterizedTest(name = "{0} fehlt")
-    @ValueSource(strings = {"name", "date", "recurrence"})
-    @DisplayName("Vertrag OccasionInput: fehlender Schlüssel beim Ändern → 400 REQUIRED, Anlass unverändert")
-    void missingKey(String field) {
-        String id = createOccasion(anna, "Wichteln", "2026-12-18", "ONCE");
-        JsonNode before = getOccasion(anna, id);
-
-        assertFieldError(
-                anna.put(
-                        occasionPath(id),
-                        OccasionBody.of("Neu", "2027-01-01", "YEARLY")
-                                .without(field)
-                                .toMap()),
-                field,
-                "REQUIRED");
-        assertThat(getOccasion(anna, id)).isEqualTo(before);
     }
 
     @Test

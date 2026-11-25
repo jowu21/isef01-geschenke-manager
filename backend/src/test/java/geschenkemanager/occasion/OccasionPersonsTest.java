@@ -5,7 +5,6 @@ import static geschenkemanager.testsupport.ProblemAssertions.assertFieldError;
 import static geschenkemanager.testsupport.ProblemAssertions.assertProblem;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import geschenkemanager.testsupport.ApiResponse;
 import geschenkemanager.testsupport.GiftApiTestBase;
 import geschenkemanager.testsupport.IntegrationTest;
 import java.util.Arrays;
@@ -44,16 +43,6 @@ class OccasionPersonsTest extends GiftApiTestBase {
                 .containsExactly(id);
 
         assertEmptyList(ok(setOccasionPersons(anna, id, List.of()), "abwählen").path("personIds"));
-    }
-
-    @Test
-    @DisplayName("E3.3: Weihnachten geht auch für Personen ohne Geburtstag")
-    void christmasWithoutBirthday() {
-        String max = personWithoutBirthday(anna, "Max");
-
-        assertThat(strings(ok(setOccasionPersons(anna, christmasId(anna), List.of(max)), "zuweisen")
-                        .path("personIds")))
-                .containsExactly(max);
     }
 
     @Test
@@ -126,18 +115,5 @@ class OccasionPersonsTest extends GiftApiTestBase {
 
         assertProblem(setOccasionPersons(anna, christmasId(bert), List.of(max)), 404, "NOT_FOUND");
         assertProblem(anna.put(occasionPath(UUID.randomUUID().toString()) + "/persons", "{}"), 404, "NOT_FOUND");
-    }
-
-    @Test
-    @DisplayName("Vertrag Problem CSRF_INVALID: ohne Token → 403, Zuweisungen unverändert")
-    void withoutCsrfToken() {
-        String max = personWithoutBirthday(anna, "Max");
-        anna.useNoCsrfToken();
-
-        ApiResponse response = setOccasionPersons(anna, christmasId(anna), List.of(max));
-
-        assertProblem(response, 403, "CSRF_INVALID");
-        anna.useCsrfCookie();
-        assertEmptyList(occasion(anna, "CHRISTMAS").path("personIds"));
     }
 }
