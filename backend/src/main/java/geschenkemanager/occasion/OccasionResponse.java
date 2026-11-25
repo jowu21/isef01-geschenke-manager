@@ -13,7 +13,8 @@ import java.util.UUID;
  * @param name Name für die Anzeige
  * @param date eigenes Datum; bei den festen Anlässen immer {@code null}
  * @param recurrence Wiederholung; die festen Anlässe sind jährlich
- * @param nextDate nächstes Vorkommen ab heute; {@code null} beim Geburtstag
+ * @param nextDate nächstes Vorkommen ab heute; {@code null} beim Geburtstag und bei einem vorbeigegangenen einmaligen
+ *     Anlass; wird bei jedem Abruf berechnet, nie gespeichert
  * @param personIds zugewiesene Personen
  */
 public record OccasionResponse(
@@ -21,7 +22,7 @@ public record OccasionResponse(
         OccasionKind kind,
         String name,
         LocalDate date,
-        String recurrence,
+        Recurrence recurrence,
         LocalDate nextDate,
         List<UUID> personIds) {
 
@@ -31,8 +32,13 @@ public record OccasionResponse(
     }
 
     static OccasionResponse of(Occasion occasion, LocalDate today, List<UUID> personIds) {
-        OccasionKind kind = occasion.kind();
         return new OccasionResponse(
-                occasion.id(), kind, kind.displayName(), null, "YEARLY", kind.nextDate(today), personIds);
+                occasion.id(),
+                occasion.kind(),
+                occasion.name(),
+                occasion.date(),
+                occasion.recurrence(),
+                occasion.nextDate(today),
+                personIds);
     }
 }

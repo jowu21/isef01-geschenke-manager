@@ -3,36 +3,69 @@ package geschenkemanager.occasion;
 
 import geschenkemanager.account.AccountPrincipal;
 import geschenkemanager.common.Items;
-import java.time.Clock;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
-/** Anlässe des eigenen Kontos ({@code /occasions} in {@code openapi.yaml}); vorerst die festen Anlässe (E3.1). */
+/**
+ * Anlässe des eigenen Kontos ({@code /occasions} in {@code openapi.yaml}): feste (E3.1) und eigene (E3.2), dazu die
+ * Zuweisung von Personen (E3.3). Der Body kommt als JSON-Baum an, geprüft wird im {@link OccasionService}.
+ */
 @RestController
 @RequestMapping("/occasions")
 public class OccasionController {
 
-    private final OccasionRepository occasions;
-    private final Clock clock;
+    private final OccasionService occasions;
 
-    OccasionController(OccasionRepository occasions, Clock clock) {
+    OccasionController(OccasionService occasions) {
         this.occasions = occasions;
-        this.clock = clock;
     }
 
-    /** Geburtstag und Weihnachten mit den zugewiesenen Personen (E3.3). */
     @GetMapping
     Items<OccasionResponse> list(@AuthenticationPrincipal AccountPrincipal principal) {
-        LocalDate today = LocalDate.now(clock);
-        Map<UUID, List<UUID>> personIds = occasions.personIdsByOccasion(principal.accountId());
-        return new Items<>(occasions.findByAccount(principal.accountId()).stream()
-                .map(occasion -> OccasionResponse.of(occasion, today, personIds.getOrDefault(occasion.id(), List.of())))
-                .toList());
+        return new Items<>(occasions.list(principal.accountId()));
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    OccasionResponse create(@AuthenticationPrincipal AccountPrincipal principal, @RequestBody JsonNode body) {
+        return occasions.create(principal.accountId(), body);
+    }
+
+    @GetMapping("/{occasionId}")
+    OccasionResponse get(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID occasionId) {
+        return occasions.get(principal.accountId(), occasionId);
+    }
+
+    @PutMapping("/{occasionId}")
+    OccasionResponse update(
+            @AuthenticationPrincipal AccountPrincipal principal,
+            @PathVariable UUID occasionId,
+            @RequestBody JsonNode body) {
+        return occasions.update(principal.accountId(), occasionId, body);
+    }
+
+    @DeleteMapping("/{occasionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID occasionId) {
+        occasions.delete(principal.accountId(), occasionId);
+    }
+
+    @PutMapping("/{occasionId}/persons")
+    OccasionResponse setPersons(
+            @AuthenticationPrincipal AccountPrincipal principal,
+            @PathVariable UUID occasionId,
+            @RequestBody JsonNode body) {
+        return occasions.setPersons(principal.accountId(), occasionId, body);
     }
 }

@@ -3,6 +3,7 @@ package geschenkemanager.person;
 
 import geschenkemanager.common.ApiException;
 import geschenkemanager.common.ProblemCode;
+import geschenkemanager.gift.GiftReferences;
 import java.text.Collator;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -27,11 +28,13 @@ public class PersonService {
 
     private final PersonRepository persons;
     private final PersonValidator validator;
+    private final GiftReferences gifts;
     private final Clock clock;
 
-    PersonService(PersonRepository persons, PersonValidator validator, Clock clock) {
+    PersonService(PersonRepository persons, PersonValidator validator, GiftReferences gifts, Clock clock) {
         this.persons = persons;
         this.validator = validator;
+        this.gifts = gifts;
         this.clock = clock;
     }
 
@@ -71,22 +74,36 @@ public class PersonService {
         return get(accountId, id);
     }
 
-    /** Ändert alle Angaben der Person; die genannten Anlässe ersetzen die bisherigen Zuweisungen. */
+    /**
+     * Ändert alle Angaben der Person; die genannten Anlässe ersetzen die bisherigen Zuweisungen. Den Geburtstag zu
+     * entfernen geht nicht, solange ein Geschenk für den Geburtstag geplant ist (409 {@code BIRTHDAY_IN_USE}); Ideen
+     * für den Geburtstag verlieren dabei „geplant für“ (Vertrag updatePerson).
+     */
     @Transactional
     public Person update(UUID accountId, UUID id, JsonNode body) {
-        if (persons.find(accountId, id).isEmpty()) {
-            throw ApiException.of(ProblemCode.NOT_FOUND);
-        }
+        // gesperrt: Niemand plant ein Geschenk für den Geburtstag, während er hier vielleicht entfernt wird
+        PersonRepository.Row before =
+                persons.lock(accountId, id).orElseThrow(() -> ApiException.of(ProblemCode.NOT_FOUND));
         PersonData data = validator.validate(body, accountId, true);
+        boolean birthdayRemoved = before.birthday() != null && data.birthday() == null;
+        if (birthdayRemoved && gifts.birthdayInUse(accountId, id)) {
+            throw ApiException.of(ProblemCode.BIRTHDAY_IN_USE);
+        }
         if (!persons.update(accountId, id, data)) {
             // inzwischen von einer anderen Anfrage gelöscht
             throw ApiException.of(ProblemCode.NOT_FOUND);
         }
         persons.replaceOccasions(id, data.occasionIds());
+        if (birthdayRemoved) {
+            gifts.releaseBirthday(accountId, id);
+        }
         return get(accountId, id);
     }
 
-    /** Löscht die Person mit allem, was an ihr hängt (E1.2); 404, wenn es sie in diesem Konto nicht gibt. */
+    /**
+     * Löscht die Person mit allem, was an ihr hängt (E1.2): Zuweisungen, Einträge jedes Status und deren Aufgaben
+     * verschwinden über die Löschregeln der Datenbank mit. 404, wenn es sie in diesem Konto nicht gibt.
+     */
     @Transactional
     public void delete(UUID accountId, UUID id) {
         if (!persons.delete(accountId, id)) {
