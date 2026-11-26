@@ -58,6 +58,12 @@ jobs:
           java-version: "25"
           cache: maven
           cache-dependency-path: backend/pom.xml
+      - name: libvips mit HEIC installieren (Vorversuch Bilder, ENT-06)
+        # Dieselben Pakete wie im Dockerfile. Der Test HeicConversionTest wandelt damit eine HEIC-Datei in WebP um.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvips-tools libheif-plugin-libde265
+          vips --version
       - name: Maven verify (Tests, Spotless, SpotBugs, JaCoCo)
         run: ./mvnw -B -ntp verify
       - name: Javadoc

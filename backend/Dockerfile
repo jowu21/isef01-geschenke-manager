@@ -20,6 +20,15 @@ RUN ./mvnw -B -ntp -q -DskipTests package && cp target/geschenkemanager-*.jar /a
 FROM eclipse-temurin:25-jre@sha256:4ed132f6832e9804b123e89a849a7b4502756ae64a4ee08ebab939d9d5d0a9fa
 # eigener Benutzer ohne besondere Rechte statt root
 RUN useradd --system --uid 10001 --home-dir /app geschenke && mkdir -p /app && chown geschenke /app
+# Bilder (ENT-06, Vorversuch): Das Programm vips (libvips) wandelt Bilder nach WebP um. Für HEIC (Fotos vom iPhone)
+# braucht es dazu libheif mit dem Decoder libde265. Der kommt als eigenes Paket. Ohne empfohlene Zusatzpakete, damit
+# das Image klein bleibt.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libvips-tools libheif-plugin-libde265 \
+    && rm -rf /var/lib/apt/lists/*
+# Probe beim Bauen: Lässt sich die HEIC-Beispieldatei aus den Tests nicht umwandeln, entsteht kein Image.
+COPY src/test/resources/heic/beispiel.heic /tmp/beispiel.heic
+RUN vips copy /tmp/beispiel.heic "/tmp/probe.webp[Q=80,strip]" && rm /tmp/beispiel.heic /tmp/probe.webp
 WORKDIR /app
 COPY --from=build /app.jar app.jar
 USER geschenke

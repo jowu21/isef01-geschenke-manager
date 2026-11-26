@@ -104,6 +104,8 @@ Mit Java 25 lässt sich das Backend auch direkt starten; dann läuft nur die Dat
 
 - `mvnw.cmd`: der Maven Wrapper (macOS/Linux: `./mvnw`); er lädt Maven selbst.
 - `verify`: übersetzt, führt alle Tests aus (Docker muss laufen) und prüft Formatierung und Code.
+- Ein Test (`HeicConversionTest`, Umwandlung eines HEIC-Bildes nach WebP) braucht das Programm `vips` (libvips mit
+  libheif). Ohne `vips` am eigenen Rechner wird er übersprungen. In der CI und im Docker-Image ist es installiert.
 
 ```powershell
 .\mvnw.cmd spring-boot:run
