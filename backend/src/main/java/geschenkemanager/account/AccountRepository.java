@@ -1,6 +1,7 @@
 // KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 package geschenkemanager.account;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.RowMapper;
@@ -38,6 +39,13 @@ public class AccountRepository {
                 .param("id", id)
                 .query(ROW)
                 .optional();
+    }
+
+    /** Kennungen aller Konten, ob aktiv oder gesperrt. Für den täglichen Lauf der Benachrichtigungen. */
+    public List<UUID> findAllIds() {
+        return jdbc.sql("select id from account order by username")
+                .query(UUID.class)
+                .list();
     }
 
     /** Konto mit diesem Benutzernamen, ob aktiv oder gesperrt; nur für den Abgleich beim Start. */
