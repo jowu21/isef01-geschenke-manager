@@ -13,6 +13,8 @@ import java.util.OptionalLong;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -36,8 +38,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class PublicShareFilter extends OncePerRequestFilter {
 
-    /** Gemeinsamer Anfang aller Adressen ohne Anmeldung. */
-    static final String PUBLIC_PATH = WebConfiguration.API_PREFIX + "/public";
+    /**
+     * Erkennt Anfragen unter {@code /api/v1/public} auf dieselbe Weise wie die Freigabe in Spring Security: am
+     * dekodierten Pfad. Ein Vergleich mit der rohen Adresse ließe sich umgehen, denn {@code /api/v1/publi%63/...}
+     * führt zum selben Endpunkt, beginnt als Text aber nicht mit {@code /api/v1/public}.
+     */
+    private static final RequestMatcher PUBLIC =
+            PathPatternRequestMatcher.withDefaults().matcher(WebConfiguration.PUBLIC_PATHS);
 
     private final PublicRateLimit rateLimit;
     private final ProblemWriter problems;
@@ -49,8 +56,7 @@ public class PublicShareFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        return !path.equals(PUBLIC_PATH) && !path.startsWith(PUBLIC_PATH + "/");
+        return !PUBLIC.matches(request);
     }
 
     @Override

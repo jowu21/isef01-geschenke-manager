@@ -47,7 +47,7 @@ public class SecurityConfiguration {
                         .requestMatchers(API + "/auth/csrf", API + "/auth/login")
                         .permitAll()
                         // Teilen-Links: ohne Anmeldung lesbar. Eine unbekannte Adresse ist dort 404 statt 401.
-                        .requestMatchers(API + "/public/**")
+                        .requestMatchers(WebConfiguration.PUBLIC_PATHS)
                         .permitAll()
                         // alles andere nur angemeldet, auch unbekannte Adressen (verrät nicht, was es gibt)
                         .anyRequest()
