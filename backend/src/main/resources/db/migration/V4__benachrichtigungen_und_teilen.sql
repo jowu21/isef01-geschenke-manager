@@ -30,6 +30,7 @@ create unique index notification_birthday_once
     on notification (account_id, person_id, occasion_date) where type = 'BIRTHDAY';
 create unique index notification_christmas_once
     on notification (account_id, occasion_date, issued_on) where type = 'CHRISTMAS_WEEKLY';
+create index notification_account on notification (account_id);
 create index notification_person on notification (person_id);
 
 -- ---------------------------------------------------------------- Teilen-Links

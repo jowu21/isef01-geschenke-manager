@@ -98,9 +98,9 @@ public class AccountRepository {
      * ändert, läuft so zuerst zu Ende, statt sich mit dem Löschen gegenseitig zu blockieren.
      */
     void delete(UUID id) {
-        lock("select id from person where account_id = :id for update", id);
-        lock("select id from gift where account_id = :id for update", id);
-        lock("select id from occasion where account_id = :id for update", id);
+        lock("select id from person where account_id = :id order by id for update", id);
+        lock("select id from gift where account_id = :id order by id for update", id);
+        lock("select id from occasion where account_id = :id order by id for update", id);
         jdbc.sql("delete from account where id = :id").param("id", id).update();
     }
 

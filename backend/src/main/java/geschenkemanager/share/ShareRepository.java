@@ -42,7 +42,7 @@ class ShareRepository {
      * werden, während ein Link mit ihr entsteht.
      */
     Set<UUID> lockPersons(UUID accountId) {
-        return new HashSet<>(jdbc.sql("select id from person where account_id = :accountId for share")
+        return new HashSet<>(jdbc.sql("select id from person where account_id = :accountId order by id for share")
                 .param("accountId", accountId)
                 .query(UUID.class)
                 .list());
@@ -53,7 +53,7 @@ class ShareRepository {
      * gelöscht werden. Der Snapshot enthält so genau den Stand, den die Transaktion gelesen hat.
      */
     void lockIdeas(UUID accountId) {
-        jdbc.sql("select id from gift where account_id = :accountId and phase = 'IDEA' for share")
+        jdbc.sql("select id from gift where account_id = :accountId and phase = 'IDEA' order by id for share")
                 .param("accountId", accountId)
                 .query(UUID.class)
                 .list();

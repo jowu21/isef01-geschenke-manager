@@ -96,6 +96,9 @@ public class NotificationService {
      */
     @Transactional
     public void generate(UUID accountId) {
+        // Zuerst die Personen sperren (Reihenfolge wie überall: Person zuerst). Bis zum Ende der Transaktion kann dann
+        // keine davon gelöscht werden, während hier Meldungen für sie gelöscht und angelegt werden.
+        notifications.lockPersons(accountId);
         LocalDate today = LocalDate.now(clock);
         List<Person> people = persons.list(accountId);
         List<Occasion> accountOccasions = occasions.findByAccount(accountId);

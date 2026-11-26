@@ -35,6 +35,19 @@ class NotificationRepository {
         this.jdbc = jdbc;
     }
 
+    /**
+     * Sperrt die Personen des Kontos gegen Löschen, bis die Transaktion endet ({@code for key share}). Ändern lassen
+     * sie sich weiter. Ohne diese Sperre könnten sich der Abgleich und das gleichzeitige Löschen einer Person
+     * gegenseitig blockieren, oder eine Meldung würde für eine eben gelöschte Person angelegt. Immer in derselben
+     * Reihenfolge (nach Kennung), damit sich zwei Läufe nicht überkreuzen.
+     */
+    void lockPersons(UUID accountId) {
+        jdbc.sql("select id from person where account_id = :accountId order by id for key share")
+                .param("accountId", accountId)
+                .query(UUID.class)
+                .list();
+    }
+
     /** Alle gespeicherten Meldungen des Kontos, ohne bestimmte Reihenfolge. */
     List<Row> findAll(UUID accountId) {
         return jdbc.sql("select * from notification where account_id = :accountId")
