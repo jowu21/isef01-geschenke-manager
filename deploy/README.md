@@ -36,6 +36,18 @@ sudo /opt/geschenke/deploy/deploy.sh --rollback      # zurück zum letzten guten
 cat /opt/geschenke/deploy/verlauf.log                # was wann ausgeliefert wurde
 ```
 
+**Sicherheitsupdates der Pakete im Image:** Das Image enthält Pakete aus der Paketverwaltung des Basis-Images (libvips
+für die Bilder). Der Schritt, der sie installiert, kommt beim Bauen aus dem Zwischenspeicher von GitHub (`cache-from`
+und `cache-to` mit `type=gha` in `.github/workflows/deploy.yml`), solange sich das Dockerfile davor nicht ändert. Neue
+Fassungen der Pakete kommen deshalb nicht von selbst ins Image. Meldet Trivy eine Lücke in einem dieser Pakete, oder
+soll das Image sicher den neuesten Stand haben: den Zwischenspeicher leeren (GitHub → *Actions* → *Caches*, Einträge
+löschen, oder `gh cache delete --all`) und die Auslieferung von Hand starten. Dann werden alle Schritte neu
+ausgeführt. Dasselbe erreicht für einen einzelnen Lauf die Zeile `no-cache: true` beim Schritt „Image bauen“. Ein
+neuer Stand des Basis-Images (Vorschlag von Dependabot) baut die Schritte danach ohnehin neu.
+
+Ein **gelöschtes Konto** (`DELETE /api/v1/account`), das weiter in den Einstellungen steht, legt das Backend beim
+nächsten Start leer wieder an. Soll es ganz verschwinden, muss es auch aus den Einstellungen am Server heraus.
+
 **Migrationen der Datenbank** (`backend/src/main/resources/db/migration`) werden nach ihrem ersten Lauf am Server
 nie mehr geändert; Änderungen kommen als neue Datei mit der nächsten Nummer. Ein Rollback dreht eine Migration nicht
 zurück; dafür gibt es die Sicherung vor jedem Deploy (Abschnitt „Wiederherstellen“).

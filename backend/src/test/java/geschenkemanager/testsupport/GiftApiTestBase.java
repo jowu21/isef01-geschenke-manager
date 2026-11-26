@@ -46,6 +46,46 @@ public abstract class GiftApiTestBase extends PersonApiTestBase {
         return count == null ? 0 : count;
     }
 
+    /**
+     * Zeilen einer Tabelle, in deren Textform ({@code tabelle::text} in PostgreSQL) der Wert vorkommt, z. B. eine
+     * UUID. Prüft „gelöscht, nicht nur ausgeblendet“ und „0 Datensätze“ (QZ-11), ohne Spaltennamen zu kennen.
+     */
+    protected long rowsMentioning(String table, String value) {
+        Long count = jdbc.queryForObject(
+                "select count(*) from " + table + " t where t::text like ?", Long.class, "%" + value + "%");
+        return count == null ? 0 : count;
+    }
+
+    /**
+     * Alle Tabellen des Schemas {@code public} (ohne die Historie von Flyway) mit Zeilen, in denen einer der Werte
+     * vorkommt, als „tabelle: wert“. Leer = nirgends mehr gespeichert.
+     */
+    protected List<String> tablesMentioning(List<String> values) {
+        List<String> tables = jdbc.queryForList(
+                "select table_name from information_schema.tables where table_schema = 'public'"
+                        + " and table_type = 'BASE TABLE' and table_name <> 'flyway_schema_history'",
+                String.class);
+        List<String> found = new ArrayList<>();
+        for (String table : tables) {
+            for (String value : values) {
+                if (rowsMentioning(table, value) > 0) {
+                    found.add(table + ": " + value);
+                }
+            }
+        }
+        return found;
+    }
+
+    /** Kennung eines Kontos aus der Tabelle {@code account}. */
+    protected String accountId(String username) {
+        return jdbc.queryForObject("select id::text from account where username = ?", String.class, username);
+    }
+
+    /** Für Prüfungen und Aufräumen direkt in der Datenbank, wo die API nichts zeigt. */
+    protected JdbcTemplate jdbc() {
+        return jdbc;
+    }
+
     /** Heute laut Testuhr (Europe/Vienna). */
     protected LocalDate today() {
         return LocalDate.now(clock);

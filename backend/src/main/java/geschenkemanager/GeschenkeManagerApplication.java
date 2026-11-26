@@ -5,6 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Einstieg in das Backend des Geschenke-Managers: eine reine REST-API nach {@code docs/api/openapi.yaml}.
@@ -14,9 +15,13 @@ import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoCon
  *
  * <p>Abgeschaltet ist der Standardbenutzer mit Zufallspasswort, den Spring Security sonst anlegt: Die Konten kommen
  * aus den Einstellungen und stehen in der Datenbank.
+ *
+ * <p>Eingeschaltet sind zeitgesteuerte Läufe ({@code @Scheduled}). Davon gibt es einen: den täglichen Erzeugungslauf der
+ * Benachrichtigungen.
  */
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 @ConfigurationPropertiesScan
+@EnableScheduling
 public class GeschenkeManagerApplication {
 
     /**

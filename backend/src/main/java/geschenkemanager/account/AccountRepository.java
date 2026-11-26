@@ -1,6 +1,7 @@
 // KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 package geschenkemanager.account;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.RowMapper;
@@ -38,6 +39,13 @@ public class AccountRepository {
                 .param("id", id)
                 .query(ROW)
                 .optional();
+    }
+
+    /** Kennungen aller Konten, ob aktiv oder gesperrt. Für den täglichen Lauf der Benachrichtigungen. */
+    public List<UUID> findAllIds() {
+        return jdbc.sql("select id from account order by username")
+                .query(UUID.class)
+                .list();
     }
 
     /** Konto mit diesem Benutzernamen, ob aktiv oder gesperrt; nur für den Abgleich beim Start. */
@@ -78,5 +86,26 @@ public class AccountRepository {
                 .param("displayName", account.displayName())
                 .param("testAccount", account.testAccount())
                 .update();
+    }
+
+    /**
+     * Löscht das Konto mit allem, was daran hängt (R.7, QZ-11): Personen, Zuweisungen, Anlässe, Einträge, Aufgaben,
+     * Benachrichtigungen und Teilen-Links verschwinden über die Löschregeln der Datenbank mit ({@code on delete
+     * cascade}).
+     *
+     * <p>Vorher werden Personen, Einträge und Anlässe des Kontos gesperrt, in derselben Reihenfolge wie bei jeder
+     * anderen Änderung (Person, Eintrag, Anlass). Eine Anfrage aus einem zweiten Fenster, die gerade einen Eintrag
+     * ändert, läuft so zuerst zu Ende, statt sich mit dem Löschen gegenseitig zu blockieren.
+     */
+    void delete(UUID id) {
+        lock("select id from person where account_id = :id order by id for update", id);
+        lock("select id from gift where account_id = :id order by id for update", id);
+        lock("select id from occasion where account_id = :id order by id for update", id);
+        jdbc.sql("delete from account where id = :id").param("id", id).update();
+    }
+
+    /** Führt eine Abfrage mit {@code for update} aus. Das Ergebnis wird nicht gebraucht, nur die Sperre. */
+    private void lock(String sql, UUID accountId) {
+        jdbc.sql(sql).param("id", accountId).query(UUID.class).list();
     }
 }

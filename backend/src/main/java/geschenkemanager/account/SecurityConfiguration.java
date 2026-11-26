@@ -15,12 +15,13 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 /**
- * Regeln für den Zugang (R.4, QZ-09): Ohne Anmeldung gehen nur {@code GET /auth/csrf} und {@code POST /auth/login};
- * jede ändernde Anfrage braucht ein gültiges CSRF-Token.
+ * Regeln für den Zugang (R.4, QZ-09): Ohne Anmeldung gehen nur {@code GET /auth/csrf}, {@code POST /auth/login} und
+ * die Teilen-Links unter {@code /public}. Jede ändernde Anfrage braucht ein gültiges CSRF-Token.
  *
  * <p>Spring Security prüft jede Anfrage in dieser Reihenfolge, bevor ein Controller sie sieht: zuerst das CSRF-Token
  * (sonst 403 {@code CSRF_INVALID}), dann die Anmeldung (sonst 401 {@code NOT_AUTHENTICATED}). Anmelden und Abmelden
@@ -36,13 +37,17 @@ public class SecurityConfiguration {
             HttpSecurity http,
             SecurityContextRepository securityContextRepository,
             CsrfTokenRepository csrfTokenRepository,
-            ProblemWriter problems)
+            ProblemWriter problems,
+            AccountRepository accounts)
             throws Exception {
         http.authorizeHttpRequests(requests -> requests
                         // interne Weiterleitung an die Fehlerseite; die ursprüngliche Anfrage wurde schon geprüft
                         .dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
                         .requestMatchers(API + "/auth/csrf", API + "/auth/login")
+                        .permitAll()
+                        // Teilen-Links: ohne Anmeldung lesbar. Eine unbekannte Adresse ist dort 404 statt 401.
+                        .requestMatchers(WebConfiguration.PUBLIC_PATHS)
                         .permitAll()
                         // alles andere nur angemeldet, auch unbekannte Adressen (verrät nicht, was es gibt)
                         .anyRequest()
@@ -53,6 +58,8 @@ public class SecurityConfiguration {
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
                 // Wer angemeldet ist, steht in der Sitzung (Cookie GM_SESSION).
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
+                // Sitzungen eines gelöschten oder gesperrten Kontos enden hier, nach der Prüfung des CSRF-Tokens.
+                .addFilterAfter(new ActiveAccountFilter(accounts), CsrfFilter.class)
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, ex) ->
                                 problems.write(request, response, ProblemCode.NOT_AUTHENTICATED))
                         // Verweigert wird hier nur wegen des CSRF-Tokens; Rollen oder andere Verbote gibt es nicht.

@@ -6,7 +6,8 @@ package geschenkemanager.testsupport;
  * {@code geschenke.accounts[…]}. Die Zugangsdaten der echten Testkonten (R.4) stehen nie im Repository.
  *
  * <p>{@link #CARLA} und {@link #DORA} nutzen nur die Tests der Fehlversuchssperre, damit eine Sperre keine anderen
- * Tests stört. {@link #EMIL} ist kein Testkonto ({@code testAccount = false}).
+ * Tests stört. {@link #GRETA} nutzen nur die Tests von {@code DELETE /account}. {@link #EMIL} ist kein Testkonto
+ * ({@code testAccount = false}).
  */
 public final class TestAccounts {
 
@@ -22,6 +23,12 @@ public final class TestAccounts {
     public static final Account CARLA = new Account("carla", "carla-passwort-nur-fuer-tests", "Carla Sperrtest", true);
 
     public static final Account DORA = new Account("dora", "dora-passwort-nur-fuer-tests", "Dora Sperrtest", true);
+
+    /**
+     * Nur für die Tests von {@code DELETE /account}: Das Konto wird dort gelöscht und danach über den
+     * {@code AccountSeeder} wie bei einem Neustart wieder angelegt, damit kein anderer Test ein fehlendes Konto trifft.
+     */
+    public static final Account GRETA = new Account("greta", "greta-passwort-nur-fuer-tests", "Greta Löschtest", true);
 
     public static final Account EMIL =
             new Account("emil", "emil-passwort-nur-fuer-tests", "Emil Kein Testkonto", false);

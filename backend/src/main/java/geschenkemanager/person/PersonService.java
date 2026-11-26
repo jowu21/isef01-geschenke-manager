@@ -4,6 +4,7 @@ package geschenkemanager.person;
 import geschenkemanager.common.ApiException;
 import geschenkemanager.common.ProblemCode;
 import geschenkemanager.gift.GiftReferences;
+import geschenkemanager.share.ShareReferences;
 import java.text.Collator;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -29,12 +30,19 @@ public class PersonService {
     private final PersonRepository persons;
     private final PersonValidator validator;
     private final GiftReferences gifts;
+    private final ShareReferences shares;
     private final Clock clock;
 
-    PersonService(PersonRepository persons, PersonValidator validator, GiftReferences gifts, Clock clock) {
+    PersonService(
+            PersonRepository persons,
+            PersonValidator validator,
+            GiftReferences gifts,
+            ShareReferences shares,
+            Clock clock) {
         this.persons = persons;
         this.validator = validator;
         this.gifts = gifts;
+        this.shares = shares;
         this.clock = clock;
     }
 
@@ -101,14 +109,21 @@ public class PersonService {
     }
 
     /**
-     * Löscht die Person mit allem, was an ihr hängt (E1.2): Zuweisungen, Einträge jedes Status und deren Aufgaben
-     * verschwinden über die Löschregeln der Datenbank mit. 404, wenn es sie in diesem Konto nicht gibt.
+     * Löscht die Person mit allem, was an ihr hängt (E1.2): Zuweisungen, Einträge jedes Status, deren Aufgaben und die
+     * Benachrichtigungen zu ihrem Geburtstag verschwinden über die Löschregeln der Datenbank mit. Teilen-Links, in
+     * denen sie vorkommt, werden vorher ganz gelöscht (Vertrag deletePerson). 404, wenn es sie in diesem Konto nicht
+     * gibt.
+     *
+     * <p>Zuerst wird die Person gesperrt: Ein Teilen-Link, der gerade mit ihr angelegt wird, ist dann fertig
+     * gespeichert und wird hier mitgelöscht.
      */
     @Transactional
     public void delete(UUID accountId, UUID id) {
-        if (!persons.delete(accountId, id)) {
+        if (persons.lock(accountId, id).isEmpty()) {
             throw ApiException.of(ProblemCode.NOT_FOUND);
         }
+        shares.removePerson(accountId, id);
+        persons.delete(accountId, id);
     }
 
     private static Person person(PersonRepository.Row row, List<UUID> occasionIds, LocalDate today) {

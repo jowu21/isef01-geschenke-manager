@@ -23,6 +23,12 @@ public class WebConfiguration implements WebMvcConfigurer {
     /** Gemeinsamer Anfang aller API-Adressen. */
     public static final String API_PREFIX = "/api/v1";
 
+    /**
+     * Muster für alle Adressen, die ohne Anmeldung erreichbar sind (Teilen-Links). Die Freigabe in Spring Security und
+     * der Filter für Header und Begrenzung der Abrufe verwenden dasselbe Muster, damit beide dieselben Anfragen meinen.
+     */
+    public static final String PUBLIC_PATHS = API_PREFIX + "/public/**";
+
     @Override
     public void configurePathMatch(PathMatchConfigurer configurer) {
         String basePackage = GeschenkeManagerApplication.class.getPackageName();

@@ -24,6 +24,15 @@ public record Birthday(int day, int month, Integer year) {
     }
 
     /**
+     * Letzter Geburtstag vor dem angegebenen Tag. Der Tag selbst zählt nicht mit: Vor dem Geburtstag am 10.12.2026 ist
+     * es der 10.12.2025. Damit wird entschieden, welche vergangenen Geschenke zum kommenden Geburtstag zählen.
+     */
+    public LocalDate previous(LocalDate date) {
+        LocalDate sameYear = inYear(date.getYear());
+        return sameYear.isBefore(date) ? sameYear : inYear(date.getYear() - 1);
+    }
+
+    /**
      * Alter am heutigen Tag; {@code null} ohne Geburtsjahr. Das Alter steigt an dem Tag, der in diesem Jahr als
      * Geburtstag gilt: für den 29.02. in einem Jahr ohne Schalttag also schon am 28.02.
      */

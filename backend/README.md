@@ -53,6 +53,9 @@ Anmelden kann man sich mit den Konten aus `.env`, zum Beispiel `beispiel-anna`. 
 abläuft (zuerst `GET /auth/csrf`, dann `POST /auth/login` mit dem Header `X-XSRF-TOKEN`), steht in
 [`docs/api/openapi.yaml`](../docs/api/openapi.yaml) unter „Konventionen“.
 
+Ein Konto lässt sich über die API löschen (`DELETE /account`), mit allen Daten. Steht es weiter in `.env`, legt das
+Backend es beim nächsten Start leer wieder an: Die Daten bleiben gelöscht, die Anmeldung geht wieder.
+
 ### Verbindung vom Frontend
 
 Das Backend ist unter `http://localhost:8080` erreichbar, alle Adressen der API beginnen mit `/api/v1`. Damit
@@ -104,6 +107,8 @@ Mit Java 25 lässt sich das Backend auch direkt starten; dann läuft nur die Dat
 
 - `mvnw.cmd`: der Maven Wrapper (macOS/Linux: `./mvnw`); er lädt Maven selbst.
 - `verify`: übersetzt, führt alle Tests aus (Docker muss laufen) und prüft Formatierung und Code.
+- Ein Test (`HeicConversionTest`, Umwandlung eines HEIC-Bildes nach WebP) braucht das Programm `vips` (libvips mit
+  libheif). Ohne `vips` am eigenen Rechner wird er übersprungen. In der CI und im Docker-Image ist es installiert.
 
 ```powershell
 .\mvnw.cmd spring-boot:run
