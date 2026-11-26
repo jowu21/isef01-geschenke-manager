@@ -26,6 +26,9 @@ RUN useradd --system --uid 10001 --home-dir /app geschenke && mkdir -p /app && c
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libvips-tools libheif-plugin-libde265 \
     && rm -rf /var/lib/apt/lists/*
+# vips liest nur Bildformate, deren Leser als sicher für fremde Dateien gelten (JPEG, PNG, WebP, HEIC ...). Leser
+# für seltene Formate, die nie für Dateien aus dem Internet gedacht waren, sind damit abgeschaltet.
+ENV VIPS_BLOCK_UNTRUSTED=1
 # Probe beim Bauen: Lässt sich die HEIC-Beispieldatei aus den Tests nicht umwandeln, entsteht kein Image.
 COPY src/test/resources/heic/beispiel.heic /tmp/beispiel.heic
 RUN vips copy /tmp/beispiel.heic "/tmp/probe.webp[Q=80,strip]" && rm /tmp/beispiel.heic /tmp/probe.webp
