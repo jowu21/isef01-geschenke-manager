@@ -53,6 +53,9 @@ Anmelden kann man sich mit den Konten aus `.env`, zum Beispiel `beispiel-anna`. 
 abläuft (zuerst `GET /auth/csrf`, dann `POST /auth/login` mit dem Header `X-XSRF-TOKEN`), steht in
 [`docs/api/openapi.yaml`](../docs/api/openapi.yaml) unter „Konventionen“.
 
+Ein Konto lässt sich über die API löschen (`DELETE /account`), mit allen Daten. Steht es weiter in `.env`, legt das
+Backend es beim nächsten Start leer wieder an: Die Daten bleiben gelöscht, die Anmeldung geht wieder.
+
 ### Verbindung vom Frontend
 
 Das Backend ist unter `http://localhost:8080` erreichbar, alle Adressen der API beginnen mit `/api/v1`. Damit
