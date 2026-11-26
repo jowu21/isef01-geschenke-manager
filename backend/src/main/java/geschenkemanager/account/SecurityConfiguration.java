@@ -15,6 +15,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
@@ -36,7 +37,8 @@ public class SecurityConfiguration {
             HttpSecurity http,
             SecurityContextRepository securityContextRepository,
             CsrfTokenRepository csrfTokenRepository,
-            ProblemWriter problems)
+            ProblemWriter problems,
+            AccountRepository accounts)
             throws Exception {
         http.authorizeHttpRequests(requests -> requests
                         // interne Weiterleitung an die Fehlerseite; die ursprüngliche Anfrage wurde schon geprüft
@@ -56,6 +58,8 @@ public class SecurityConfiguration {
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
                 // Wer angemeldet ist, steht in der Sitzung (Cookie GM_SESSION).
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
+                // Sitzungen eines gelöschten oder gesperrten Kontos enden hier, nach der Prüfung des CSRF-Tokens.
+                .addFilterAfter(new ActiveAccountFilter(accounts), CsrfFilter.class)
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, ex) ->
                                 problems.write(request, response, ProblemCode.NOT_AUTHENTICATED))
                         // Verweigert wird hier nur wegen des CSRF-Tokens; Rollen oder andere Verbote gibt es nicht.
