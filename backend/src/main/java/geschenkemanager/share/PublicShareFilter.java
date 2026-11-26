@@ -24,8 +24,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <ul>
  *   <li>Setzt drei Header: {@code Cache-Control: no-store} (weder Browser noch Proxy speichern die Antwort),
- *       {@code Referrer-Policy: no-referrer} (beim Klick auf einen Link in der Ansicht erfährt die Zielseite die Adresse
- *       mit dem Token nicht) und {@code X-Robots-Tag: noindex} (Suchmaschinen nehmen die Seite nicht auf).
+ *       {@code Referrer-Policy: no-referrer} (vom Vertrag verlangt. Wirkt, wenn die Adresse direkt aufgerufen wird,
+ *       nicht für Links in der Seite {@code /geteilt/…}, die ihren Header selbst braucht) und {@code X-Robots-Tag: noindex} (Suchmaschinen nehmen die Seite nicht auf).
  *   <li>Begrenzt die Abrufe je Adresse ({@link PublicRateLimit}). Darüber 429 {@code RATE_LIMITED} mit
  *       {@code Retry-After}.
  * </ul>

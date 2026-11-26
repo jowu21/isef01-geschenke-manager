@@ -16,7 +16,7 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>Benachrichtigungen werden gespeichert. Die zu Weihnachten hängen an keiner Person und überleben deshalb das
  * Aufräumen der Personen; ein Test mit späterer Uhr ließe sonst Meldungen für den nächsten Test zurück. Deshalb leert
- * diese Klasse die Tabelle {@code notification} (Name wie im Plan V4) direkt in der Datenbank.
+ * diese Klasse die Tabelle {@code notification} (Migration V4) direkt in der Datenbank.
  */
 public abstract class NotificationApiTestBase extends GiftApiTestBase {
 
