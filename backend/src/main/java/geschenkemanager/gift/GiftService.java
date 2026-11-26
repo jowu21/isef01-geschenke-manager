@@ -9,6 +9,7 @@ import geschenkemanager.occasion.Occasion;
 import geschenkemanager.occasion.OccasionKind;
 import geschenkemanager.occasion.OccasionRepository;
 import geschenkemanager.person.Birthday;
+import geschenkemanager.share.ShareReferences;
 import java.text.Collator;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -40,11 +41,13 @@ public class GiftService {
 
     private final GiftRepository gifts;
     private final OccasionRepository occasions;
+    private final ShareReferences shares;
     private final Clock clock;
 
-    GiftService(GiftRepository gifts, OccasionRepository occasions, Clock clock) {
+    GiftService(GiftRepository gifts, OccasionRepository occasions, ShareReferences shares, Clock clock) {
         this.gifts = gifts;
         this.occasions = occasions;
+        this.shares = shares;
         this.clock = clock;
     }
 
@@ -174,12 +177,18 @@ public class GiftService {
         return get(accountId, id);
     }
 
-    /** Löscht den Eintrag samt Aufgaben; 404, wenn es ihn in diesem Konto nicht gibt. */
+    /**
+     * Löscht den Eintrag samt Aufgaben und entfernt ihn vorher aus allen Teilen-Links (Vertrag deleteGift). 404, wenn
+     * es ihn in diesem Konto nicht gibt.
+     *
+     * <p>Zuerst wird der Eintrag gesperrt: Ein Teilen-Link, der gerade mit ihm angelegt wird, ist dann fertig
+     * gespeichert und wird hier mit aufgeräumt.
+     */
     @Transactional
     public void delete(UUID accountId, UUID id) {
-        if (!gifts.delete(accountId, id)) {
-            throw notFound();
-        }
+        lock(accountId, id);
+        shares.removeGift(accountId, id);
+        gifts.delete(accountId, id);
     }
 
     // ---------------------------------------------------------------- Status wechseln

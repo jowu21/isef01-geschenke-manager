@@ -1,8 +1,7 @@
 // KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 package geschenkemanager.account;
 
-import java.net.Inet6Address;
-import java.net.InetAddress;
+import geschenkemanager.common.ClientAddress;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -25,7 +24,7 @@ import org.springframework.stereotype.Component;
  * <p>Je Adresse: dieselbe Regel mit 20 Fehlversuchen, egal mit welchen Benutzernamen. Sie bremst jemanden, der viele
  * Benutzernamen durchprobiert und dabei je Name unter fünf Versuchen bleibt. Eine erfolgreiche Anmeldung setzt diesen
  * Zähler nicht zurück, sonst könnte ein Angreifer ihn mit einem eigenen Konto zwischendurch löschen. IPv6-Adressen
- * zählen je Netz (die ersten 64 Bit), weil ein einzelner Anschluss beliebig viele Adressen aus seinem Netz nutzen kann.
+ * zählen je Netz (die ersten 64 Bit, siehe {@link ClientAddress}).
  *
  * <p>Die Zähler liegen im Arbeitsspeicher: Nach einem Neustart der Anwendung beginnen sie von vorn.
  */
@@ -76,7 +75,7 @@ public class LoginAttempts {
     public synchronized OptionalLong secondsLocked(String username, String address) {
         Instant now = clock.instant();
         forgetExpired(now);
-        OptionalLong addressLocked = byAddress.secondsLocked(addressKey(address), now);
+        OptionalLong addressLocked = byAddress.secondsLocked(ClientAddress.key(address), now);
         OptionalLong usernameLocked = byUsername.secondsLocked(username, now);
         if (addressLocked.isPresent() && usernameLocked.isPresent()) {
             return OptionalLong.of(Math.max(addressLocked.getAsLong(), usernameLocked.getAsLong()));
@@ -92,7 +91,7 @@ public class LoginAttempts {
         Instant now = clock.instant();
         forgetExpired(now);
         byUsername.failed(username, now);
-        byAddress.failed(addressKey(address), now);
+        byAddress.failed(ClientAddress.key(address), now);
     }
 
     /** Eine erfolgreiche Anmeldung setzt den Zähler des Benutzernamens zurück, den der Adresse nicht. */
@@ -108,35 +107,6 @@ public class LoginAttempts {
     private void forgetExpired(Instant now) {
         byUsername.forgetExpired(now);
         byAddress.forgetExpired(now);
-    }
-
-    /**
-     * Schlüssel, unter dem eine Adresse gezählt wird. IPv4-Adressen bleiben, wie sie sind. Eine IPv6-Adresse wird auf
-     * ihr Netz gekürzt (die ersten 64 Bit, z. B. {@code 2001:db8:0:5::/64}); verschiedene Schreibweisen derselben
-     * Adresse ergeben denselben Schlüssel. Was sich nicht als Adresse lesen lässt, zählt unverändert.
-     */
-    static String addressKey(String address) {
-        if (address == null || !address.contains(":")) {
-            return String.valueOf(address);
-        }
-        String literal =
-                address.startsWith("[") && address.endsWith("]") ? address.substring(1, address.length() - 1) : address;
-        try {
-            // liest nur die Schreibweise der Adresse, fragt keinen Namensdienst
-            if (!(InetAddress.ofLiteral(literal) instanceof Inet6Address ipv6)) {
-                // IPv4-Adresse in IPv6-Schreibweise (::ffff:203.0.113.9)
-                return InetAddress.ofLiteral(literal).getHostAddress();
-            }
-            byte[] bytes = ipv6.getAddress();
-            StringBuilder network = new StringBuilder();
-            for (int i = 0; i < 8; i += 2) {
-                network.append(Integer.toHexString((bytes[i] & 0xff) << 8 | bytes[i + 1] & 0xff))
-                        .append(':');
-            }
-            return network.append(":/64").toString();
-        } catch (IllegalArgumentException e) {
-            return address;
-        }
     }
 
     /** Fehlversuche und Sperren für eine Art von Schlüssel (Benutzername oder Adresse) mit eigener Obergrenze. */
