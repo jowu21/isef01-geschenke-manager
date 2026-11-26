@@ -40,7 +40,8 @@ class NotificationEntriesTest extends NotificationApiTestBase {
 
         JsonNode before = onlyNotification(anna);
         assertThat(before.path("entries")).hasSize(7);
-        before.path("entries").forEach(e -> assertThat(e.path("bestState").asString()).isEqualTo("NONE"));
+        before.path("entries")
+                .forEach(e -> assertThat(e.path("bestState").asString()).isEqualTo("NONE"));
 
         JsonNode idaIdea = createIdea(anna, ida, "Buch");
         JsonNode olgaIdea = createIdea(anna, olga, "Kleid", wedding);
@@ -48,8 +49,8 @@ class NotificationEntriesTest extends NotificationApiTestBase {
         inProgressGift(anna, pia, "Torte", wedding);
         JsonNode ritaGift = readyGift(anna, rita, "Uhr", christmas);
         JsonNode ritaIdea = createIdea(anna, rita, "Schal");
-        JsonNode ginaGiven =
-                createGift(anna, GiftBody.create(gina, "Tee").givenDate("2025-12-25").occasionId(christmas));
+        JsonNode ginaGiven = createGift(
+                anna, GiftBody.create(gina, "Tee").givenDate("2025-12-25").occasionId(christmas));
         givenGift(anna, gina, "Ohne Anlass", "2026-11-01");
         createGift(anna, GiftBody.create(vera, "Socken").givenDate("2025-12-24").occasionId(christmas));
 
@@ -62,7 +63,9 @@ class NotificationEntriesTest extends NotificationApiTestBase {
         assertThat(giftIds(entryOf(after, ida))).containsExactly(id(idaIdea));
         assertThat(entryOf(after, olga).path("bestState").asString()).isEqualTo("NONE");
         assertThat(giftIds(entryOf(after, olga))).containsExactly(id(olgaIdea));
-        assertThat(giftOf(entryOf(after, olga), id(olgaIdea)).path("occasionName").asString())
+        assertThat(giftOf(entryOf(after, olga), id(olgaIdea))
+                        .path("occasionName")
+                        .asString())
                 .isEqualTo("Hochzeit");
         assertThat(entryOf(after, pia).path("bestState").asString()).isEqualTo("IN_PROGRESS");
         assertThat(giftIds(entryOf(after, pia))).containsExactly(id(piaGift));
@@ -88,13 +91,15 @@ class NotificationEntriesTest extends NotificationApiTestBase {
         String eva = birthdayPerson(anna, "Eva", 10, 12, 1990);
         createGift(anna, GiftBody.create(max, "Am Tag").givenDate("2025-12-10").occasionId(birthday));
         inProgressGift(anna, max, "Weihnachtsrad", christmasId(anna));
-        JsonNode evaGiven =
-                createGift(anna, GiftBody.create(eva, "Danach").givenDate("2025-12-11").occasionId(birthday));
+        JsonNode evaGiven = createGift(
+                anna, GiftBody.create(eva, "Danach").givenDate("2025-12-11").occasionId(birthday));
 
         JsonNode maxEntry = null;
         JsonNode evaEntry = null;
         for (JsonNode notification : notifications(anna)) {
-            assertThat(notification.path("entries")).as("bei Geburtstag genau eine Zeile").hasSize(1);
+            assertThat(notification.path("entries"))
+                    .as("bei Geburtstag genau eine Zeile")
+                    .hasSize(1);
             String person = entryPersonIds(notification).getFirst();
             if (person.equals(max)) {
                 maxEntry = entryOf(notification, max);

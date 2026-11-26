@@ -70,7 +70,9 @@ class NotificationSchedulerTest extends NotificationApiTestBase {
         dailyRun().getRunnable().run();
         JsonNode notification = onlyNotification(anna);
 
-        assertThat(rowsMentioning("notification", max)).as("nach zweitem Lauf und Abruf").isEqualTo(1);
+        assertThat(rowsMentioning("notification", max))
+                .as("nach zweitem Lauf und Abruf")
+                .isEqualTo(1);
         assertThat(notification.path("issuedOn").asString()).isEqualTo("2026-11-21");
     }
 
@@ -90,7 +92,8 @@ class NotificationSchedulerTest extends NotificationApiTestBase {
     /** Der Cron-Lauf der Anwendung (ohne Läufe von Spring); schlägt fehl, wenn es nicht genau einer ist. */
     private CronTask dailyRun() {
         List<CronTask> runs = new ArrayList<>();
-        for (ScheduledTaskHolder holder : context.getBeansOfType(ScheduledTaskHolder.class).values()) {
+        for (ScheduledTaskHolder holder :
+                context.getBeansOfType(ScheduledTaskHolder.class).values()) {
             for (ScheduledTask task : holder.getScheduledTasks()) {
                 if (task.getTask() instanceof CronTask cron
                         && cron.getRunnable().toString().startsWith("geschenkemanager.")) {

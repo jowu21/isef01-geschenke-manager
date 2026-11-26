@@ -40,7 +40,9 @@ public abstract class NotificationApiTestBase extends GiftApiTestBase {
     /** {@code GET /notifications} als Liste der {@code items}; prüft die Form jeder Meldung. */
     protected static List<JsonNode> notifications(ApiClient client) {
         ApiResponse response = client.get(NOTIFICATIONS);
-        assertThat(response.status()).as("Benachrichtigungen lesen: %s", response).isEqualTo(200);
+        assertThat(response.status())
+                .as("Benachrichtigungen lesen: %s", response)
+                .isEqualTo(200);
         List<JsonNode> items = new ArrayList<>();
         response.json().path("items").forEach(items::add);
         items.forEach(NotificationApiTestBase::assertNotificationSchema);
@@ -145,13 +147,17 @@ public abstract class NotificationApiTestBase extends GiftApiTestBase {
         assertThat(notification.path("entries").isArray()).isTrue();
         for (JsonNode entry : notification.path("entries")) {
             assertThat(UUID.fromString(entry.path("personId").asString())).isNotNull();
-            assertThat(entry.path("personName").isString()).as("personName in %s", entry).isTrue();
+            assertThat(entry.path("personName").isString())
+                    .as("personName in %s", entry)
+                    .isTrue();
             assertThat(entry.path("bestState").asString())
                     .isIn(Set.of("NONE", "IDEA", "IN_PROGRESS", "READY", "GIVEN"));
             assertThat(entry.path("gifts").isArray()).as("gifts in %s", entry).isTrue();
             for (JsonNode gift : entry.path("gifts")) {
                 assertThat(UUID.fromString(gift.path("id").asString())).isNotNull();
-                assertThat(gift.path("title").isString()).as("title in %s", gift).isTrue();
+                assertThat(gift.path("title").isString())
+                        .as("title in %s", gift)
+                        .isTrue();
                 assertThat(gift.path("status").asString()).isIn(Set.of("IDEA", "IN_PROGRESS", "READY", "GIVEN"));
                 assertThat(gift.has("occasionName"))
                         .as("occasionName vorhanden in %s", gift)

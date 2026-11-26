@@ -110,13 +110,22 @@ class CreateShareTest extends ShareApiTestBase {
 
         GiftBody changed = GiftBody.updateOf(book).title("Anderes Buch").url("https://example.org");
         ok(anna.put(giftPath(id(book)), changed.toMap()), "Titel ändern");
-        ok(anna.put(occasionPath(wedding), OccasionBody.of("Feier", "2027-05-01", "ONCE").toMap()), "umbenennen");
+        ok(
+                anna.put(
+                        occasionPath(wedding),
+                        OccasionBody.of("Feier", "2027-05-01", "ONCE").toMap()),
+                "umbenennen");
         createIdea(anna, max, "Neu");
         ok(convert(anna, id(candle), christmasId(anna)), "umwandeln");
 
         assertThat(publicShareOk(token)).isEqualTo(before);
         assertThat(titlesPerPerson(before)).containsExactly(List.of("Buch", "Kerze"));
-        assertThat(before.path("persons").get(0).path("items").get(0).path("occasionName").asString())
+        assertThat(before.path("persons")
+                        .get(0)
+                        .path("items")
+                        .get(0)
+                        .path("occasionName")
+                        .asString())
                 .isEqualTo("Hochzeit");
     }
 
@@ -174,10 +183,8 @@ class CreateShareTest extends ShareApiTestBase {
         String bertsPerson = personWithoutBirthday(bert, "Berts Max");
         createIdea(bert, bertsPerson, "Berts Idee");
 
-        assertFieldError(
-                createShare(anna, List.of(max, bertsPerson)), "personIds[1]", "UNKNOWN_REFERENCE");
-        assertFieldError(
-                createShare(anna, List.of(UUID.randomUUID().toString())), "personIds[0]", "UNKNOWN_REFERENCE");
+        assertFieldError(createShare(anna, List.of(max, bertsPerson)), "personIds[1]", "UNKNOWN_REFERENCE");
+        assertFieldError(createShare(anna, List.of(UUID.randomUUID().toString())), "personIds[0]", "UNKNOWN_REFERENCE");
         assertThat(rowsMentioning("share_person", bertsPerson)).isZero();
     }
 
@@ -196,7 +203,9 @@ class CreateShareTest extends ShareApiTestBase {
                 Base64.getEncoder().encodeToString(hash),
                 Base64.getUrlEncoder().withoutPadding().encodeToString(hash));
         assertThat(rowsMentioning("share", token)).as("Token im Klartext").isZero();
-        assertThat(forms.stream().mapToLong(form -> rowsMentioning("share", form)).sum())
+        assertThat(forms.stream()
+                        .mapToLong(form -> rowsMentioning("share", form))
+                        .sum())
                 .as("Hash gespeichert (hex, Base64 oder Base64url)")
                 .isPositive();
     }

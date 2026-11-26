@@ -45,7 +45,9 @@ class DeleteAccountTest extends ShareApiTestBase {
     void loginGreta() {
         restartSeeder();
         greta = new ApiClient(port);
-        assertThat(greta.login(TestAccounts.GRETA).status()).as("Anmeldung greta").isEqualTo(200);
+        assertThat(greta.login(TestAccounts.GRETA).status())
+                .as("Anmeldung greta")
+                .isEqualTo(200);
         deleteAllPersons(greta);
         deleteCustomOccasions(greta);
     }
@@ -109,8 +111,8 @@ class DeleteAccountTest extends ShareApiTestBase {
     }
 
     @Test
-    @DisplayName("QZ-08, QZ-11: andere Konten bleiben unberührt (Personen, Einträge, Meldungen, Teilen-Link,"
-            + " Sitzung)")
+    @DisplayName(
+            "QZ-08, QZ-11: andere Konten bleiben unberührt (Personen, Einträge, Meldungen, Teilen-Link," + " Sitzung)")
     void otherAccountsUntouched() {
         String annasMax = birthdayPerson(anna, "Max", 10, 12, 1990);
         createIdea(anna, annasMax, "Buch");

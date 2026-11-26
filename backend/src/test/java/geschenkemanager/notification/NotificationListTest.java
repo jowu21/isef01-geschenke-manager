@@ -35,7 +35,9 @@ class NotificationListTest extends NotificationApiTestBase {
         assertThat(second).isEqualTo(first);
         assertThat(id(later)).isEqualTo(id(first));
         assertThat(later.path("issuedOn").asString()).isEqualTo("2026-11-21");
-        assertThat(rowsMentioning("notification", max)).as("gespeicherte Meldungen der Person").isEqualTo(1);
+        assertThat(rowsMentioning("notification", max))
+                .as("gespeicherte Meldungen der Person")
+                .isEqualTo(1);
     }
 
     @Test

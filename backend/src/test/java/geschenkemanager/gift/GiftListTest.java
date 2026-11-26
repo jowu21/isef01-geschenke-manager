@@ -33,7 +33,9 @@ class GiftListTest extends GiftApiTestBase {
         String christmas = christmasId(anna);
         String anton = createPerson(
                         anna,
-                        PersonBody.create("anton", "Bruder").birthday(3, 4, 1990).note("Notiz-geheim"))
+                        PersonBody.create("anton", "Bruder")
+                                .birthday(3, 4, 1990)
+                                .note("Notiz-geheim"))
                 .path("id")
                 .asString();
         personWithoutBirthday(anna, "Zoe");

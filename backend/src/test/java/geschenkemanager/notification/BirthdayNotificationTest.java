@@ -125,7 +125,9 @@ class BirthdayNotificationTest extends NotificationApiTestBase {
         updatePerson(max, maxBody(10, 12, false));
 
         assertThat(notifications(anna)).isEmpty();
-        assertThat(rowsMentioning("notification", id(first))).as("gespeicherte Meldung").isZero();
+        assertThat(rowsMentioning("notification", id(first)))
+                .as("gespeicherte Meldung")
+                .isZero();
 
         updatePerson(max, maxBody(10, 12, true));
 
@@ -153,7 +155,9 @@ class BirthdayNotificationTest extends NotificationApiTestBase {
         updatePerson(max, PersonBody.update("Max", "Freund"));
 
         assertThat(notifications(anna)).isEmpty();
-        assertThat(rowsMentioning("notification", max)).as("Meldungen der Person").isZero();
+        assertThat(rowsMentioning("notification", max))
+                .as("Meldungen der Person")
+                .isZero();
     }
 
     @Test
