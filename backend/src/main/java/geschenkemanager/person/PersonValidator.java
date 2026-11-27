@@ -9,6 +9,7 @@ import geschenkemanager.occasion.Occasion;
 import geschenkemanager.occasion.OccasionKind;
 import geschenkemanager.occasion.OccasionRepository;
 import geschenkemanager.person.PersonInput.BirthdayInput;
+import geschenkemanager.tag.TagRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -37,11 +38,13 @@ class PersonValidator {
 
     private final JsonBodies jsonBodies;
     private final OccasionRepository occasions;
+    private final TagRepository tags;
     private final Clock clock;
 
-    PersonValidator(JsonBodies jsonBodies, OccasionRepository occasions, Clock clock) {
+    PersonValidator(JsonBodies jsonBodies, OccasionRepository occasions, TagRepository tags, Clock clock) {
         this.jsonBodies = jsonBodies;
         this.occasions = occasions;
+        this.tags = tags;
         this.clock = clock;
     }
 
@@ -75,10 +78,10 @@ class PersonValidator {
         String note = JsonInput.cleanText(input.note(), "note", 2000, false, true, errors);
         Birthday birthday = birthday(input.birthday(), body.path("birthday"), errors);
         List<UUID> occasionIds = occasionIds(input, accountId, errors);
-        tagIds(input.tagIds(), errors);
+        List<UUID> tagIds = tagIds(input.tagIds(), errors);
 
         errors.throwIfAny();
-        return new PersonData(name, relation, birthday, note, occasionIds);
+        return new PersonData(name, relation, birthday, note, occasionIds, tagIds);
     }
 
     /**
@@ -176,16 +179,29 @@ class PersonValidator {
     }
 
     /**
-     * Tags gibt es noch nicht: Die Liste darf fehlen oder leer sein; jede genannte ID ist deshalb unbekannt. Der
-     * Vertrag sieht das Feld schon vor, damit das Frontend es nicht später nachrüsten muss.
+     * Tags: jede ID höchstens einmal und nur Tags, die es gibt (E12.3). Die Liste darf beim Anlegen fehlen, dann hat
+     * die Person keine Tags. Eine leere Liste leert sie.
      */
-    private static void tagIds(List<UUID> tagIds, FieldErrors errors) {
+    private List<UUID> tagIds(List<UUID> tagIds, FieldErrors errors) {
         if (tagIds == null) {
-            return;
+            return List.of();
         }
+        Set<UUID> known = tags.findAllIds();
+        Set<UUID> seen = new HashSet<>();
+        List<UUID> valid = new ArrayList<>();
         for (int i = 0; i < tagIds.size(); i++) {
+            UUID id = tagIds.get(i);
             String field = "tagIds[" + i + "]";
-            errors.add(field, tagIds.get(i) == null ? FieldErrorCode.MALFORMED : FieldErrorCode.UNKNOWN_REFERENCE);
+            if (id == null) {
+                errors.add(field, FieldErrorCode.MALFORMED);
+            } else if (!seen.add(id)) {
+                errors.add(field, FieldErrorCode.DUPLICATE);
+            } else if (!known.contains(id)) {
+                errors.add(field, FieldErrorCode.UNKNOWN_REFERENCE);
+            } else {
+                valid.add(id);
+            }
         }
+        return valid;
     }
 }

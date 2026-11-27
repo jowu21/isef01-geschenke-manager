@@ -25,7 +25,7 @@ import java.util.UUID;
  * @param plannedDate nächster Termin des Anlasses für diese Person; wird bei jedem Abruf berechnet, nie gespeichert
  * @param givenDate Tag des Verschenkens oder {@code null}
  * @param reaction Reaktion 1 bis 5 oder {@code null}
- * @param tagIds Tags; solange es keine Tags gibt, immer leer
+ * @param tagIds Tags des Eintrags (E12.3) in der Reihenfolge von {@code GET /tags}
  * @param tasks Aufgaben in der Reihenfolge des Anlegens
  * @param createdAt Zeitpunkt des Anlegens (UTC)
  */
@@ -52,8 +52,8 @@ public record Gift(
         tasks = List.copyOf(tasks);
     }
 
-    /** Baut die Antwort aus einer Zeile und den Aufgaben; Status und nächster Termin hängen von heute ab. */
-    static Gift of(GiftRepository.Row row, List<Task> tasks, LocalDate today) {
+    /** Baut die Antwort aus einer Zeile, den Aufgaben und den Tags; Status und nächster Termin hängen von heute ab. */
+    static Gift of(GiftRepository.Row row, List<Task> tasks, List<UUID> tagIds, LocalDate today) {
         Occasion occasion = row.occasion();
         return new Gift(
                 row.id(),
@@ -68,7 +68,7 @@ public record Gift(
                 row.phase() == Phase.GIVEN ? null : plannedDate(occasion, row.personBirthday(), today),
                 row.givenDate(),
                 row.reaction(),
-                List.of(),
+                tagIds,
                 tasks,
                 row.createdAt());
     }

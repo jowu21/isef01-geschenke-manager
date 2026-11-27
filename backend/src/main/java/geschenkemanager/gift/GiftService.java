@@ -10,6 +10,7 @@ import geschenkemanager.occasion.OccasionKind;
 import geschenkemanager.occasion.OccasionRepository;
 import geschenkemanager.person.Birthday;
 import geschenkemanager.share.ShareReferences;
+import geschenkemanager.tag.TagRepository;
 import java.text.Collator;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -42,12 +43,19 @@ public class GiftService {
     private final GiftRepository gifts;
     private final OccasionRepository occasions;
     private final ShareReferences shares;
+    private final TagRepository tags;
     private final Clock clock;
 
-    GiftService(GiftRepository gifts, OccasionRepository occasions, ShareReferences shares, Clock clock) {
+    GiftService(
+            GiftRepository gifts,
+            OccasionRepository occasions,
+            ShareReferences shares,
+            TagRepository tags,
+            Clock clock) {
         this.gifts = gifts;
         this.occasions = occasions;
         this.shares = shares;
+        this.tags = tags;
         this.clock = clock;
     }
 
@@ -70,8 +78,10 @@ public class GiftService {
         }
         LocalDate today = LocalDate.now(clock);
         Map<UUID, List<Task>> tasks = gifts.tasksByGift(accountId);
+        Map<UUID, List<UUID>> tagIds = gifts.tagIdsByGift(accountId);
         return gifts.findAll(accountId, personId).stream()
-                .map(row -> Gift.of(row, tasks.getOrDefault(row.id(), List.of()), today))
+                .map(row -> Gift.of(
+                        row, tasks.getOrDefault(row.id(), List.of()), tagIds.getOrDefault(row.id(), List.of()), today))
                 .sorted(listOrder())
                 .toList();
     }
@@ -80,7 +90,7 @@ public class GiftService {
     @Transactional(readOnly = true)
     public Gift get(UUID accountId, UUID id) {
         GiftRepository.Row row = gifts.find(accountId, id).orElseThrow(GiftService::notFound);
-        return Gift.of(row, gifts.tasks(id), LocalDate.now(clock));
+        return Gift.of(row, gifts.tasks(id), gifts.tagIds(id), LocalDate.now(clock));
     }
 
     // ---------------------------------------------------------------- anlegen, ändern, löschen
@@ -116,6 +126,7 @@ public class GiftService {
         Phase phase = givenDate == null ? Phase.IDEA : Phase.GIVEN;
         OffsetDateTime createdAt = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         gifts.insert(accountId, id, personId, phase, fields.content(), givenDate, reaction, createdAt);
+        gifts.replaceTags(id, fields.tagIds());
         if (phase == Phase.IDEA) {
             gifts.insertTask(id, Task.DEFAULT_TEXT);
         }
@@ -174,6 +185,7 @@ public class GiftService {
             throw ApiException.of(ProblemCode.OCCASION_IN_PAST);
         }
         gifts.update(id, fields.content(), givenDate, reaction);
+        gifts.replaceTags(id, fields.tagIds());
         return get(accountId, id);
     }
 
@@ -270,8 +282,9 @@ public class GiftService {
      *
      * @param occasion der Anlass zu {@code occasionId} oder {@code null}
      * @param content bereinigte Werte zum Speichern
+     * @param tagIds die gültigen Tags; leer, wenn die Eingabe keine nennt
      */
-    private record Fields(Occasion occasion, GiftRepository.Content content) {}
+    private record Fields(Occasion occasion, GiftRepository.Content content, List<UUID> tagIds) {}
 
     private Fields fields(JsonInput input, UUID accountId) {
         String title = input.text("title", 200, true, false);
@@ -281,10 +294,13 @@ public class GiftService {
             input.error("url", FieldErrorCode.INVALID_URL);
         }
         Occasion occasion = occasion(input, accountId);
-        // Tags gibt es noch nicht: Jede genannte ID ist unbekannt.
-        input.uuids("tagIds", tagId -> false);
+        // Jeder Tag höchstens einmal und nur Tags, die es gibt (E12.3). Fehlt die Liste beim Anlegen, hat der
+        // Eintrag keine Tags.
+        List<UUID> tagIds = input.uuids("tagIds", tags.findAllIds()::contains);
         return new Fields(
-                occasion, new GiftRepository.Content(title, description, url, occasion == null ? null : occasion.id()));
+                occasion,
+                new GiftRepository.Content(title, description, url, occasion == null ? null : occasion.id()),
+                tagIds == null ? List.of() : tagIds);
     }
 
     /**

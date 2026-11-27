@@ -13,7 +13,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Liest und schreibt Personen (Tabelle {@code person}) und ihre Zuweisungen zu Anlässen ({@code person_occasion}).
+ * Liest und schreibt Personen (Tabelle {@code person}), ihre Zuweisungen zu Anlässen ({@code person_occasion}) und
+ * ihre Tags ({@code person_tag}).
  *
  * <p>Jede Abfrage nennt das Konto: Eine Person eines anderen Kontos wird nicht gefunden, nicht geändert und nicht
  * gelöscht, auch wenn jemand ihre Kennung kennt (QZ-08).
@@ -73,6 +74,23 @@ class PersonRepository {
         return result;
     }
 
+    /** Je Person des Kontos ihre Tags in der Reihenfolge von {@code GET /tags}; Personen ohne Tag fehlen. */
+    Map<UUID, List<UUID>> tagIdsByPerson(UUID accountId) {
+        Map<UUID, List<UUID>> result = new HashMap<>();
+        jdbc.sql("""
+                select pt.person_id, pt.tag_id
+                from person_tag pt
+                join person p on p.id = pt.person_id
+                join tag t on t.id = pt.tag_id
+                where p.account_id = :accountId
+                order by t.position
+                """).param("accountId", accountId).query(row -> {
+            result.computeIfAbsent(row.getObject("person_id", UUID.class), id -> new ArrayList<>())
+                    .add(row.getObject("tag_id", UUID.class));
+        });
+        return result;
+    }
+
     void insert(UUID accountId, UUID id, PersonData data) {
         jdbc.sql("""
                 insert into person (id, account_id, name, relation, birth_day, birth_month, birth_year, note)
@@ -112,8 +130,21 @@ class PersonRepository {
         }
     }
 
+    /** Ersetzt die Tags der Person durch genau diese. */
+    void replaceTags(UUID personId, List<UUID> tagIds) {
+        jdbc.sql("delete from person_tag where person_id = :personId")
+                .param("personId", personId)
+                .update();
+        for (UUID tagId : tagIds) {
+            jdbc.sql("insert into person_tag (person_id, tag_id) values (:personId, :tagId)")
+                    .param("personId", personId)
+                    .param("tagId", tagId)
+                    .update();
+        }
+    }
+
     /**
-     * Löscht die Person; ihre Zuweisungen verschwinden über die Löschregel der Datenbank mit. {@code false}, wenn es
+     * Löscht die Person; ihre Zuweisungen und Tags verschwinden über die Löschregel der Datenbank mit. {@code false}, wenn es
      * sie in diesem Konto nicht gibt.
      */
     boolean delete(UUID accountId, UUID id) {

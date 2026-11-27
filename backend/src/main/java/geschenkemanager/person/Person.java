@@ -14,7 +14,7 @@ import java.util.UUID;
  * @param birthday Geburtstag oder {@code null}
  * @param note Notiz oder {@code null}
  * @param occasionIds Anlässe, denen die Person zugewiesen ist
- * @param tagIds Tags der Person; solange es keine Tags gibt, immer leer
+ * @param tagIds Tags der Person (ihre Interessen, E12.3) in der Reihenfolge von {@code GET /tags}
  * @param age heutiges Alter; {@code null} ohne Geburtsjahr; wird bei jedem Abruf berechnet, nie gespeichert
  * @param nextBirthday nächster Geburtstag ab heute; wird bei jedem Abruf berechnet, nie gespeichert
  */
