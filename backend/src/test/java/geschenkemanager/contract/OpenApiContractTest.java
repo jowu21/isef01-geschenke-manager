@@ -49,8 +49,6 @@ class OpenApiContractTest {
 
     /** Noch nicht umgesetzt ({@code operationId}); schrumpft mit jedem PR. */
     static final Set<String> NOT_YET_IMPLEMENTED = Set.of(
-            // Konto (getCsrf, login, logout, getAccount, deleteAccount umgesetzt)
-            "resetTestData",
             // Bilder
             "putGiftImage",
             "getGiftImage",
@@ -130,9 +128,9 @@ class OpenApiContractTest {
     }
 
     @Test
-    @DisplayName("Vertrag OpenAPI, Gegenprobe: Der Vertrag wurde gelesen (41 Operationen in Fassung 1.0.0)")
+    @DisplayName("Vertrag OpenAPI, Gegenprobe: Der Vertrag wurde gelesen (40 Operationen in Fassung 1.1.0)")
     void contractWasRead() {
-        assertThat(contract).hasSize(41);
+        assertThat(contract).hasSize(40);
     }
 
     @Test

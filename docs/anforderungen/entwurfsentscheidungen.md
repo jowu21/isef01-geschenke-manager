@@ -24,7 +24,7 @@ Benachrichtigungen erzeugt ein Scheduler im Backend und speichert sie samt Statu
 
 ### ENT-05
 
-Vorschläge aus einer festen Themen- und Ideenliste im Code, keine Admin-Oberfläche und unabhängig von Ideen-Vorlagen (E8.3). Abgleich mit Titeln und Beschreibungen der vergangenen Geschenke und Geschenkideen, mit Tags, falls vorhanden (E12.5). Die Vorschläge werden beim Öffnen von „Ideen vorschlagen“ erzeugt (E12.1).
+Vorschläge aus einer festen Themen- und Ideenliste im Code, keine Admin-Oberfläche und unabhängig von Ideen-Vorlagen (E8.3). Abgleich mit Titeln und Beschreibungen der vergangenen Geschenke und Geschenkideen, mit Tags, falls vorhanden (E12.5). Die Punkte je Fall stehen in einer einzigen Tabelle im Code (Ort siehe README des Backends). Die Vorschläge werden beim Öffnen von „Ideen vorschlagen“ erzeugt (E12.1).
 
 ### ENT-06
 
@@ -62,5 +62,5 @@ Verbindlicher Entwurf für das Frontend; keine Anforderungen im Sinne von Teil A
 | BK-8 | Benachrichtigungen als Liste mit Zähler der ungelesenen (E6.5); je Termin eine Benachrichtigung, chronologisch, nächster Termin zuerst; zweizeiliger Kopf „Geburtstag: Name“ / „am TT.MM. · in n Tagen · Zustand“ (bester Stand), aufgeklappt Ideen und Geschenke (E6.6), ab drei Einträgen zugeklappt. Standard-Vorlaufzeit im Profil, je Anlass änderbar (E6.3). |
 | BK-9 | Suche mit Treffern beim Tippen und Ergebnisseite mit Filter nach Trefferart (E5.2). |
 | BK-10 | Übersichtsseite mit Kalender der Anlässe und den Personen als Kacheln (E1.5). |
-| BK-11 | Login-Seite mit Hinweis auf die Testkonten, ohne Registrierung (R.4, ENT-08); auf der Kontoseite der Knopf „Testdaten zurücksetzen“, nur bei Testkonten (R.10). |
+| BK-11 | Login-Seite mit Hinweis auf die Testkonten, ohne Registrierung (R.4, ENT-08). |
 | BK-12 | Im Prototyp sind Funktionen als MUST, SHOULD oder COULD gekennzeichnet. |
