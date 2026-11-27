@@ -131,7 +131,7 @@ class GiftImageTest extends ImageApiTestBase {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"abgeschnittenes JPEG, 415, UNSUPPORTED_IMAGE", "56 Megapixel, 413, FILE_TOO_LARGE"})
     @DisplayName("Regel Backend: JPEG nach der Hälfte abgeschnitten → 415 UNSUPPORTED_IMAGE (kein 500); PNG mit"
-            + " 8000 × 7000 Pixeln (über ca. 50 MP, Regel 58) → 413 FILE_TOO_LARGE; Eintrag ohne Bild, keine Datei"
+            + " 8000 × 7000 Pixeln (über ca. 50 MP, Vertrag putGiftImage) → 413 FILE_TOO_LARGE; Eintrag ohne Bild, keine Datei"
             + " angelegt")
     void brokenOrHugeImage(String what, int status, String code) {
         assumeConversionAvailable();
@@ -222,6 +222,21 @@ class GiftImageTest extends ImageApiTestBase {
         WebpInfo webp = assertWebp(fetchImage(anna, gift));
         assertThat(webp.width()).isLessThanOrEqualTo(MAX_WIDTH).isGreaterThan(200);
         assertThat(Math.abs(webp.width() - 16 * webp.height()))
+                .as("Seitenverhältnis von %d × %d", webp.width(), webp.height())
+                .isLessThanOrEqualTo(16);
+    }
+
+    @Test
+    @DisplayName("Regel Backend: PNG 200 × 3200 → längste Seite höchstens 1600 px, auch im Hochformat")
+    void tallImageIsScaledDown() {
+        assumeConversionAvailable();
+        JsonNode idea = createIdea(anna, personWithoutBirthday(anna, "Max"), "Buch");
+
+        JsonNode gift = uploadOk(anna, id(idea), TestImages.png(200, 3200), "hoch.png", "image/png");
+
+        WebpInfo webp = assertWebp(fetchImage(anna, gift));
+        assertThat(webp.height()).isLessThanOrEqualTo(MAX_WIDTH).isGreaterThan(200);
+        assertThat(Math.abs(webp.height() - 16 * webp.width()))
                 .as("Seitenverhältnis von %d × %d", webp.width(), webp.height())
                 .isLessThanOrEqualTo(16);
     }
