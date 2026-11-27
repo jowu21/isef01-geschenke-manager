@@ -18,7 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Liest und schreibt Einträge (Tabelle {@code gift}) und ihre Aufgaben ({@code task}).
+ * Liest und schreibt Einträge (Tabelle {@code gift}), ihre Aufgaben ({@code task}) und ihre Tags ({@code gift_tag}).
  *
  * <p>Jede Abfrage nach Einträgen nennt das Konto (QZ-08). Aufgaben werden nur über einen Eintrag erreicht, der vorher
  * im eigenen Konto gefunden wurde.
@@ -28,7 +28,8 @@ class GiftRepository {
 
     /**
      * Ein Eintrag mit allem, was für die Antwort nötig ist: dazu der Anlass (falls einer gesetzt ist) und der
-     * Geburtstag der Person, aus denen der nächste Termin berechnet wird.
+     * Geburtstag der Person, aus denen der nächste Termin berechnet wird. {@code imageId} ist die Kennung des Bildes
+     * oder {@code null}; die Datei dazu liegt im Bildverzeichnis.
      */
     record Row(
             UUID id,
@@ -37,6 +38,7 @@ class GiftRepository {
             String title,
             String description,
             String url,
+            UUID imageId,
             Occasion occasion,
             String keptOccasionName,
             LocalDate givenDate,
@@ -226,13 +228,46 @@ class GiftRepository {
                 .update();
     }
 
-    /** Löscht den Eintrag; die Aufgaben über die Löschregel der Datenbank mit. {@code false}, wenn es ihn nicht gibt. */
+    /** Löscht den Eintrag; Aufgaben und Tags über die Löschregel der Datenbank mit. {@code false}, wenn es ihn nicht gibt. */
     boolean delete(UUID accountId, UUID id) {
         int rows = jdbc.sql("delete from gift where account_id = :accountId and id = :id")
                 .param("accountId", accountId)
                 .param("id", id)
                 .update();
         return rows == 1;
+    }
+
+    // ---------------------------------------------------------------- Bilder
+
+    /** Setzt das Bild des Eintrags; {@code null} entfernt es. */
+    void setImage(UUID id, UUID imageId) {
+        jdbc.sql("update gift set image_id = :imageId where id = :id")
+                .param("id", id)
+                .param("imageId", imageId)
+                .update();
+    }
+
+    /** Je Eintrag des Kontos mit Bild die Kennung des Bildes. */
+    Map<UUID, UUID> imageIdsByGift(UUID accountId) {
+        Map<UUID, UUID> result = new HashMap<>();
+        jdbc.sql("select id, image_id from gift where account_id = :accountId and image_id is not null")
+                .param("accountId", accountId)
+                .query(row -> {
+                    result.put(row.getObject("id", UUID.class), row.getObject("image_id", UUID.class));
+                });
+        return result;
+    }
+
+    /** Die Bilder aller Einträge einer Person. */
+    List<UUID> imageIdsOfPerson(UUID accountId, UUID personId) {
+        return jdbc.sql("""
+                select image_id from gift
+                where account_id = :accountId and person_id = :personId and image_id is not null
+                """)
+                .param("accountId", accountId)
+                .param("personId", personId)
+                .query(UUID.class)
+                .list();
     }
 
     // ---------------------------------------------------------------- Einträge, die an einem Anlass hängen
@@ -369,6 +404,47 @@ class GiftRepository {
                 .single();
     }
 
+    // ---------------------------------------------------------------- Tags
+
+    /** Tags aller Einträge des Kontos, je Eintrag in der Reihenfolge von {@code GET /tags}; Einträge ohne Tag fehlen. */
+    Map<UUID, List<UUID>> tagIdsByGift(UUID accountId) {
+        Map<UUID, List<UUID>> result = new HashMap<>();
+        jdbc.sql("""
+                select gt.gift_id, gt.tag_id
+                from gift_tag gt
+                join gift g on g.id = gt.gift_id
+                join tag t on t.id = gt.tag_id
+                where g.account_id = :accountId
+                order by t.position
+                """).param("accountId", accountId).query(row -> {
+            result.computeIfAbsent(row.getObject("gift_id", UUID.class), id -> new ArrayList<>())
+                    .add(row.getObject("tag_id", UUID.class));
+        });
+        return result;
+    }
+
+    /** Tags eines Eintrags in der Reihenfolge von {@code GET /tags}. */
+    List<UUID> tagIds(UUID giftId) {
+        return jdbc.sql("""
+                select gt.tag_id from gift_tag gt join tag t on t.id = gt.tag_id
+                where gt.gift_id = :giftId
+                order by t.position
+                """).param("giftId", giftId).query(UUID.class).list();
+    }
+
+    /** Ersetzt die Tags des Eintrags durch genau diese. */
+    void replaceTags(UUID giftId, List<UUID> tagIds) {
+        jdbc.sql("delete from gift_tag where gift_id = :giftId")
+                .param("giftId", giftId)
+                .update();
+        for (UUID tagId : tagIds) {
+            jdbc.sql("insert into gift_tag (gift_id, tag_id) values (:giftId, :tagId)")
+                    .param("giftId", giftId)
+                    .param("tagId", tagId)
+                    .update();
+        }
+    }
+
     // ---------------------------------------------------------------- Zeilen umwandeln
 
     private static Row row(ResultSet row) throws SQLException {
@@ -388,6 +464,7 @@ class GiftRepository {
                 row.getString("title"),
                 row.getString("description"),
                 row.getString("url"),
+                row.getObject("image_id", UUID.class),
                 occasion,
                 row.getString("occasion_name"),
                 row.getObject("given_date", LocalDate.class),

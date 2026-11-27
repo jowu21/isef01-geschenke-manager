@@ -53,13 +53,18 @@ public class PersonService {
     @Transactional(readOnly = true)
     public List<Person> list(UUID accountId) {
         Map<UUID, List<UUID>> occasionIds = persons.occasionIdsByPerson(accountId);
+        Map<UUID, List<UUID>> tagIds = persons.tagIdsByPerson(accountId);
         LocalDate today = LocalDate.now(clock);
         Collator german = Collator.getInstance(Locale.GERMAN);
         german.setStrength(Collator.PRIMARY);
         return persons.findAll(accountId).stream()
                 .sorted(Comparator.comparing(PersonRepository.Row::name, german)
                         .thenComparing(PersonRepository.Row::id))
-                .map(row -> person(row, occasionIds.getOrDefault(row.id(), List.of()), today))
+                .map(row -> person(
+                        row,
+                        occasionIds.getOrDefault(row.id(), List.of()),
+                        tagIds.getOrDefault(row.id(), List.of()),
+                        today))
                 .toList();
     }
 
@@ -69,21 +74,35 @@ public class PersonService {
         PersonRepository.Row row =
                 persons.find(accountId, id).orElseThrow(() -> ApiException.of(ProblemCode.NOT_FOUND));
         List<UUID> occasionIds = persons.occasionIdsByPerson(accountId).getOrDefault(id, List.of());
-        return person(row, occasionIds, LocalDate.now(clock));
+        List<UUID> tagIds = persons.tagIdsByPerson(accountId).getOrDefault(id, List.of());
+        return person(row, occasionIds, tagIds, LocalDate.now(clock));
     }
 
-    /** Legt eine Person an und weist sie den genannten Anlässen zu. */
+    /**
+     * Sperrt die Person bis zum Ende der laufenden Transaktion gegen jede andere Änderung; 404, wenn es sie in diesem
+     * Konto nicht gibt. Für Abläufe, die erst lesen und dann schreiben und dabei nicht zweimal gleichzeitig für
+     * dieselbe Person laufen dürfen (Vorschläge übernehmen): Der zweite Aufruf wartet hier, bis der erste fertig ist.
+     */
+    @Transactional
+    public void lock(UUID accountId, UUID id) {
+        if (persons.lock(accountId, id).isEmpty()) {
+            throw ApiException.of(ProblemCode.NOT_FOUND);
+        }
+    }
+
+    /** Legt eine Person an, weist sie den genannten Anlässen zu und speichert ihre Tags. */
     @Transactional
     public Person create(UUID accountId, JsonNode body) {
         PersonData data = validator.validate(body, accountId, false);
         UUID id = UUID.randomUUID();
         persons.insert(accountId, id, data);
         persons.replaceOccasions(id, data.occasionIds());
+        persons.replaceTags(id, data.tagIds());
         return get(accountId, id);
     }
 
     /**
-     * Ändert alle Angaben der Person; die genannten Anlässe ersetzen die bisherigen Zuweisungen. Den Geburtstag zu
+     * Ändert alle Angaben der Person; die genannten Anlässe und Tags ersetzen die bisherigen. Den Geburtstag zu
      * entfernen geht nicht, solange ein Geschenk für den Geburtstag geplant ist (409 {@code BIRTHDAY_IN_USE}); Ideen
      * für den Geburtstag verlieren dabei „geplant für“ (Vertrag updatePerson).
      */
@@ -102,6 +121,7 @@ public class PersonService {
             throw ApiException.of(ProblemCode.NOT_FOUND);
         }
         persons.replaceOccasions(id, data.occasionIds());
+        persons.replaceTags(id, data.tagIds());
         if (birthdayRemoved) {
             gifts.releaseBirthday(accountId, id);
         }
@@ -111,8 +131,8 @@ public class PersonService {
     /**
      * Löscht die Person mit allem, was an ihr hängt (E1.2): Zuweisungen, Einträge jedes Status, deren Aufgaben und die
      * Benachrichtigungen zu ihrem Geburtstag verschwinden über die Löschregeln der Datenbank mit. Teilen-Links, in
-     * denen sie vorkommt, werden vorher ganz gelöscht (Vertrag deletePerson). 404, wenn es sie in diesem Konto nicht
-     * gibt.
+     * denen sie vorkommt, werden vorher ganz gelöscht (Vertrag deletePerson). Die Dateien der Bilder ihrer Einträge
+     * werden gelöscht, sobald die Transaktion abgeschlossen ist. 404, wenn es sie in diesem Konto nicht gibt.
      *
      * <p>Zuerst wird die Person gesperrt: Ein Teilen-Link, der gerade mit ihr angelegt wird, ist dann fertig
      * gespeichert und wird hier mitgelöscht.
@@ -123,10 +143,11 @@ public class PersonService {
             throw ApiException.of(ProblemCode.NOT_FOUND);
         }
         shares.removePerson(accountId, id);
+        gifts.removeImagesOfPerson(accountId, id);
         persons.delete(accountId, id);
     }
 
-    private static Person person(PersonRepository.Row row, List<UUID> occasionIds, LocalDate today) {
+    private static Person person(PersonRepository.Row row, List<UUID> occasionIds, List<UUID> tagIds, LocalDate today) {
         Birthday birthday = row.birthday();
         return new Person(
                 row.id(),
@@ -135,7 +156,7 @@ public class PersonService {
                 birthday,
                 row.note(),
                 occasionIds,
-                List.of(),
+                tagIds,
                 birthday == null ? null : birthday.age(today),
                 birthday == null ? null : birthday.next(today));
     }

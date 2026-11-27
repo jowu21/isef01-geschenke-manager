@@ -57,7 +57,9 @@ public enum ProblemCode {
      * Code für Fehler, die Spring oder der Server selbst melden und für die es nur einen HTTP-Status gibt.
      *
      * <p>Ein falscher {@code Content-Type} (415) oder ein nicht erfüllbarer {@code Accept}-Header (406) gilt als
-     * „Anfrage nicht lesbar“: Der Vertrag kennt 415 nur für Bilder und 406 gar nicht. Für jeden anderen Status ohne
+     * „Anfrage nicht lesbar“: Der Vertrag kennt 415 nur für Bilder und 406 gar nicht. 413 meldet Spring nur, wenn
+     * eine hochgeladene Datei seine eigene Grenze übersteigt (siehe {@code application.properties}); das ist ein zu
+     * großes Bild. Für jeden anderen Status ohne
      * eigene Zeile gibt es keinen passenden Code; er wird als unerwarteter Fehler gemeldet, damit die Lücke auffällt
      * und nicht still zu einer falschen Auskunft an das Frontend wird.
      */
@@ -67,6 +69,7 @@ public enum ProblemCode {
             case 401 -> NOT_AUTHENTICATED;
             case 404 -> NOT_FOUND;
             case 405 -> METHOD_NOT_ALLOWED;
+            case 413 -> FILE_TOO_LARGE;
             default -> INTERNAL_ERROR;
         };
     }

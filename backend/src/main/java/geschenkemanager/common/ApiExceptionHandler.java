@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -76,6 +77,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             response.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()));
         }
         return response.body(problem);
+    }
+
+    /**
+     * Ein Formular mit Datei ({@code multipart/form-data}) ließ sich nicht zerlegen, z. B. weil die Trennzeile fehlt:
+     * Die Anfrage ist nicht lesbar. (Eine zu große Datei behandelt die Oberklasse selbst, mit 413.)
+     */
+    @ExceptionHandler(MultipartException.class)
+    ResponseEntity<Object> unreadableUpload(MultipartException ex, HttpServletRequest request) {
+        return Problem.of(ProblemCode.MALFORMED_REQUEST, request.getRequestURI())
+                .toResponse();
     }
 
     /** Unerwarteter Fehler: Einzelheiten nur ins Protokoll, nie in die Antwort (QZ-09). */

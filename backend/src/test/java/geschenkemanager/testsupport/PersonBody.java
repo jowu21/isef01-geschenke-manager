@@ -61,6 +61,11 @@ public final class PersonBody {
         return set("occasionIds", occasionIds);
     }
 
+    /** Interessen-Tags der Person (E12.3). */
+    public PersonBody tagIds(List<String> tagIds) {
+        return set("tagIds", tagIds);
+    }
+
     /** Beliebiges Feld setzen, auch {@code null} oder ein Feld, das nur der Server setzt (z. B. {@code id}). */
     public PersonBody set(String key, Object value) {
         fields.put(key, value);

@@ -5,11 +5,13 @@ import geschenkemanager.common.ApiException;
 import geschenkemanager.common.FieldErrorCode;
 import geschenkemanager.common.JsonInput;
 import geschenkemanager.common.ProblemCode;
+import geschenkemanager.image.ImageStore;
 import geschenkemanager.occasion.Occasion;
 import geschenkemanager.occasion.OccasionKind;
 import geschenkemanager.occasion.OccasionRepository;
 import geschenkemanager.person.Birthday;
 import geschenkemanager.share.ShareReferences;
+import geschenkemanager.tag.TagRepository;
 import java.text.Collator;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -19,6 +21,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,12 +45,22 @@ public class GiftService {
     private final GiftRepository gifts;
     private final OccasionRepository occasions;
     private final ShareReferences shares;
+    private final TagRepository tags;
+    private final ImageStore images;
     private final Clock clock;
 
-    GiftService(GiftRepository gifts, OccasionRepository occasions, ShareReferences shares, Clock clock) {
+    GiftService(
+            GiftRepository gifts,
+            OccasionRepository occasions,
+            ShareReferences shares,
+            TagRepository tags,
+            ImageStore images,
+            Clock clock) {
         this.gifts = gifts;
         this.occasions = occasions;
         this.shares = shares;
+        this.tags = tags;
+        this.images = images;
         this.clock = clock;
     }
 
@@ -70,8 +83,10 @@ public class GiftService {
         }
         LocalDate today = LocalDate.now(clock);
         Map<UUID, List<Task>> tasks = gifts.tasksByGift(accountId);
+        Map<UUID, List<UUID>> tagIds = gifts.tagIdsByGift(accountId);
         return gifts.findAll(accountId, personId).stream()
-                .map(row -> Gift.of(row, tasks.getOrDefault(row.id(), List.of()), today))
+                .map(row -> Gift.of(
+                        row, tasks.getOrDefault(row.id(), List.of()), tagIds.getOrDefault(row.id(), List.of()), today))
                 .sorted(listOrder())
                 .toList();
     }
@@ -80,7 +95,7 @@ public class GiftService {
     @Transactional(readOnly = true)
     public Gift get(UUID accountId, UUID id) {
         GiftRepository.Row row = gifts.find(accountId, id).orElseThrow(GiftService::notFound);
-        return Gift.of(row, gifts.tasks(id), LocalDate.now(clock));
+        return Gift.of(row, gifts.tasks(id), gifts.tagIds(id), LocalDate.now(clock));
     }
 
     // ---------------------------------------------------------------- anlegen, ändern, löschen
@@ -116,9 +131,29 @@ public class GiftService {
         Phase phase = givenDate == null ? Phase.IDEA : Phase.GIVEN;
         OffsetDateTime createdAt = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         gifts.insert(accountId, id, personId, phase, fields.content(), givenDate, reaction, createdAt);
+        gifts.replaceTags(id, fields.tagIds());
         if (phase == Phase.IDEA) {
             gifts.insertTask(id, Task.DEFAULT_TEXT);
         }
+        return get(accountId, id);
+    }
+
+    /**
+     * Legt für die Person eine Idee an, die nur einen Titel hat, mit der Aufgabe „Besorgen“. So werden Vorschläge
+     * übernommen (E12.2); der Titel kommt dort aus dem Katalog und ist schon geprüft. 404, wenn es die Person in
+     * diesem Konto nicht gibt.
+     */
+    @Transactional
+    public Gift createIdea(UUID accountId, UUID personId, String title) {
+        // gesperrt, damit die Person nicht gleichzeitig gelöscht wird
+        if (gifts.lockRecipient(accountId, personId).isEmpty()) {
+            throw notFound();
+        }
+        UUID id = UUID.randomUUID();
+        OffsetDateTime createdAt = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+        GiftRepository.Content content = new GiftRepository.Content(title, null, null, null);
+        gifts.insert(accountId, id, personId, Phase.IDEA, content, null, null, createdAt);
+        gifts.insertTask(id, Task.DEFAULT_TEXT);
         return get(accountId, id);
     }
 
@@ -174,21 +209,55 @@ public class GiftService {
             throw ApiException.of(ProblemCode.OCCASION_IN_PAST);
         }
         gifts.update(id, fields.content(), givenDate, reaction);
+        gifts.replaceTags(id, fields.tagIds());
         return get(accountId, id);
     }
 
     /**
      * Löscht den Eintrag samt Aufgaben und entfernt ihn vorher aus allen Teilen-Links (Vertrag deleteGift). 404, wenn
-     * es ihn in diesem Konto nicht gibt.
+     * es ihn in diesem Konto nicht gibt. Die Datei seines Bildes wird gelöscht, sobald die Transaktion abgeschlossen
+     * ist.
      *
      * <p>Zuerst wird der Eintrag gesperrt: Ein Teilen-Link, der gerade mit ihm angelegt wird, ist dann fertig
      * gespeichert und wird hier mit aufgeräumt.
      */
     @Transactional
     public void delete(UUID accountId, UUID id) {
-        lock(accountId, id);
+        GiftRepository.Row row = lock(accountId, id);
         shares.removeGift(accountId, id);
         gifts.delete(accountId, id);
+        if (row.imageId() != null) {
+            images.deleteAfterCommit(accountId, List.of(row.imageId()));
+        }
+    }
+
+    // ---------------------------------------------------------------- Bild
+
+    /** Die Kennung des Bildes eines Eintrags; leer, wenn es den Eintrag in diesem Konto nicht gibt oder er kein Bild hat. */
+    @Transactional(readOnly = true)
+    public Optional<UUID> imageId(UUID accountId, UUID id) {
+        return gifts.find(accountId, id).map(GiftRepository.Row::imageId);
+    }
+
+    /** Je Eintrag des Kontos mit Bild die Kennung des Bildes (für die Bildkopien eines Teilen-Links). */
+    @Transactional(readOnly = true)
+    public Map<UUID, UUID> imageIds(UUID accountId) {
+        return gifts.imageIdsByGift(accountId);
+    }
+
+    /**
+     * Setzt das Bild des Eintrags auf {@code imageId}; {@code null} entfernt es. Die Datei des neuen Bildes liegt
+     * schon in der Ablage ({@link GiftImageService}). Die Datei des bisherigen Bildes wird gelöscht, sobald die
+     * Transaktion abgeschlossen ist. 404, wenn es den Eintrag in diesem Konto nicht gibt.
+     */
+    @Transactional
+    public Gift replaceImage(UUID accountId, UUID id, UUID imageId) {
+        GiftRepository.Row row = lock(accountId, id);
+        gifts.setImage(id, imageId);
+        if (row.imageId() != null) {
+            images.deleteAfterCommit(accountId, List.of(row.imageId()));
+        }
+        return get(accountId, id);
     }
 
     // ---------------------------------------------------------------- Status wechseln
@@ -270,8 +339,9 @@ public class GiftService {
      *
      * @param occasion der Anlass zu {@code occasionId} oder {@code null}
      * @param content bereinigte Werte zum Speichern
+     * @param tagIds die gültigen Tags; leer, wenn die Eingabe keine nennt
      */
-    private record Fields(Occasion occasion, GiftRepository.Content content) {}
+    private record Fields(Occasion occasion, GiftRepository.Content content, List<UUID> tagIds) {}
 
     private Fields fields(JsonInput input, UUID accountId) {
         String title = input.text("title", 200, true, false);
@@ -281,10 +351,13 @@ public class GiftService {
             input.error("url", FieldErrorCode.INVALID_URL);
         }
         Occasion occasion = occasion(input, accountId);
-        // Tags gibt es noch nicht: Jede genannte ID ist unbekannt.
-        input.uuids("tagIds", tagId -> false);
+        // Jeder Tag höchstens einmal und nur Tags, die es gibt (E12.3). Fehlt die Liste beim Anlegen, hat der
+        // Eintrag keine Tags.
+        List<UUID> tagIds = input.uuids("tagIds", tags.findAllIds()::contains);
         return new Fields(
-                occasion, new GiftRepository.Content(title, description, url, occasion == null ? null : occasion.id()));
+                occasion,
+                new GiftRepository.Content(title, description, url, occasion == null ? null : occasion.id()),
+                tagIds == null ? List.of() : tagIds);
     }
 
     /**

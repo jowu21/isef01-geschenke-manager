@@ -1,6 +1,7 @@
 // KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 package geschenkemanager.gift;
 
+import geschenkemanager.image.ImageStore;
 import geschenkemanager.occasion.Occasion;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -13,9 +14,11 @@ import org.springframework.stereotype.Component;
 public class GiftReferences {
 
     private final GiftRepository gifts;
+    private final ImageStore images;
 
-    GiftReferences(GiftRepository gifts) {
+    GiftReferences(GiftRepository gifts, ImageStore images) {
         this.gifts = gifts;
+        this.images = images;
     }
 
     /**
@@ -51,5 +54,14 @@ public class GiftReferences {
      */
     public void releaseBirthday(UUID accountId, UUID personId) {
         gifts.releaseBirthdayOfIdeas(accountId, personId);
+    }
+
+    /**
+     * Die Person wird gleich gelöscht, ihre Einträge verschwinden über die Löschregel der Datenbank mit. Die Dateien
+     * ihrer Bilder kennt die Datenbank danach nicht mehr, deshalb werden sie hier vorgemerkt: Sie werden gelöscht,
+     * sobald die Transaktion abgeschlossen ist.
+     */
+    public void removeImagesOfPerson(UUID accountId, UUID personId) {
+        images.deleteAfterCommit(accountId, gifts.imageIdsOfPerson(accountId, personId));
     }
 }

@@ -19,15 +19,19 @@ RUN ./mvnw -B -ntp -q -DskipTests package && cp target/geschenkemanager-*.jar /a
 # ---- Stufe 2: ausführen
 FROM eclipse-temurin:25-jre@sha256:4ed132f6832e9804b123e89a849a7b4502756ae64a4ee08ebab939d9d5d0a9fa
 # eigener Benutzer ohne besondere Rechte statt root
-RUN useradd --system --uid 10001 --home-dir /app geschenke && mkdir -p /app && chown geschenke /app
-# Bilder (ENT-06, Vorversuch): Das Programm vips (libvips) wandelt Bilder nach WebP um. Für HEIC (Fotos vom iPhone)
+# /app/bilder ist das Bildverzeichnis der Anwendung (geschenke.images.dir=bilder, ab dem Arbeitsverzeichnis /app). Der
+# Ordner gehört dem Benutzer der Anwendung: Ein neues Docker-Volume, das dort eingehängt wird, übernimmt beim ersten
+# Start den Besitzer und ist damit für die Anwendung beschreibbar.
+RUN useradd --system --uid 10001 --home-dir /app geschenke && mkdir -p /app/bilder && chown -R geschenke /app
+# Bilder (ENT-06): Das Programm vips (libvips) wandelt hochgeladene Bilder nach WebP um. Für HEIC (Fotos vom iPhone)
 # braucht es dazu libheif mit dem Decoder libde265. Der kommt als eigenes Paket. Ohne empfohlene Zusatzpakete, damit
 # das Image klein bleibt.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libvips-tools libheif-plugin-libde265 \
     && rm -rf /var/lib/apt/lists/*
 # vips liest nur Bildformate, deren Leser als sicher für fremde Dateien gelten (JPEG, PNG, WebP, HEIC ...). Leser
-# für seltene Formate, die nie für Dateien aus dem Internet gedacht waren, sind damit abgeschaltet.
+# für seltene Formate, die nie für Dateien aus dem Internet gedacht waren, sind damit abgeschaltet. Die Anwendung
+# setzt dieselbe Einstellung bei jedem Aufruf von vips selbst; hier gilt sie zusätzlich für die Probe unten.
 ENV VIPS_BLOCK_UNTRUSTED=1
 # Probe beim Bauen: Lässt sich die HEIC-Beispieldatei aus den Tests nicht umwandeln, entsteht kein Image.
 COPY src/test/resources/heic/beispiel.heic /tmp/beispiel.heic

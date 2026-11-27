@@ -47,19 +47,8 @@ class OpenApiContractTest {
     /** Pfade, die Spring selbst anlegt und die nicht im Vertrag stehen (Fehlerseite von Spring Boot). */
     static final Set<String> ALLOWED_OUTSIDE_CONTRACT = Set.of("/error");
 
-    /** Noch nicht umgesetzt ({@code operationId}); schrumpft mit jedem PR. */
-    static final Set<String> NOT_YET_IMPLEMENTED = Set.of(
-            // Bilder
-            "putGiftImage",
-            "getGiftImage",
-            "deleteGiftImage",
-            // Vorschläge
-            "listSuggestions",
-            "acceptSuggestions",
-            // Tags
-            "listTags",
-            // Teilen (createShare, getPublicShare umgesetzt; Bilder im Link folgen mit den Bildern)
-            "getPublicShareImage");
+    /** Noch nicht umgesetzt ({@code operationId}); seit PR 5 ist der Vertrag vollständig umgesetzt. */
+    static final Set<String> NOT_YET_IMPLEMENTED = Set.of();
 
     @Autowired
     ApplicationContext context;

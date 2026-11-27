@@ -5,12 +5,16 @@ import geschenkemanager.common.ApiException;
 import geschenkemanager.common.FieldErrorCode;
 import geschenkemanager.common.JsonInput;
 import geschenkemanager.common.ProblemCode;
+import geschenkemanager.common.WebConfiguration;
 import geschenkemanager.gift.Gift;
 import geschenkemanager.gift.GiftService;
 import geschenkemanager.gift.GiftStatus;
+import geschenkemanager.image.ImageStore;
 import geschenkemanager.share.PublicShare.Item;
 import geschenkemanager.share.PublicShare.PersonGroup;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
@@ -26,6 +30,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -33,8 +39,9 @@ import tools.jackson.databind.JsonNode;
 /**
  * Teilen-Links anlegen und ohne Anmeldung anzeigen (E10.1, E10.2, ENT-10).
  *
- * <p>Ein Link ist ein Snapshot: Beim Anlegen werden Titel, Link und Name des Anlasses aller Ideen der gewählten
- * Personen kopiert. Spätere Änderungen an den Ideen erscheinen im Link nicht. Nur das Löschen wirkt nach
+ * <p>Ein Link ist ein Snapshot: Beim Anlegen werden Titel, Link, Name des Anlasses und Bild aller Ideen der gewählten
+ * Personen kopiert. Das Bild wird als eigene Datei mit eigener Kennung kopiert. Spätere Änderungen an den Ideen
+ * erscheinen im Link nicht, auch nicht ein ersetztes oder entferntes Bild. Nur das Löschen wirkt nach
  * ({@link ShareReferences}).
  *
  * <p>Das Token ist der einzige Schlüssel zum Link. Es besteht aus 128 zufälligen Bit (22 Zeichen) und wird nur als
@@ -53,14 +60,18 @@ public class ShareService {
     /** 16 Byte = 128 Bit. In Base64 ohne Füllzeichen sind das genau 22 Zeichen. */
     private static final int TOKEN_BYTES = 16;
 
+    private static final Logger LOG = LoggerFactory.getLogger(ShareService.class);
+
     private final ShareRepository shares;
     private final GiftService gifts;
+    private final ImageStore images;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
-    ShareService(ShareRepository shares, GiftService gifts, Clock clock) {
+    ShareService(ShareRepository shares, GiftService gifts, ImageStore images, Clock clock) {
         this.shares = shares;
         this.gifts = gifts;
+        this.images = images;
         this.clock = clock;
     }
 
@@ -107,17 +118,45 @@ public class ShareService {
         UUID shareId = UUID.randomUUID();
         OffsetDateTime createdAt = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         shares.insertShare(shareId, accountId, hash(token), createdAt);
+        Map<UUID, UUID> imageIds = gifts.imageIds(accountId);
         int personPosition = 0;
         for (Map.Entry<UUID, List<Gift>> person : ideasByPerson.entrySet()) {
             shares.insertPerson(shareId, person.getKey(), personPosition++);
             int itemPosition = 0;
             for (Gift idea : person.getValue()) {
-                ShareRepository.ItemRow copy =
-                        new ShareRepository.ItemRow(person.getKey(), idea.title(), idea.url(), idea.occasionName());
+                ShareRepository.ItemRow copy = new ShareRepository.ItemRow(
+                        person.getKey(),
+                        idea.title(),
+                        idea.url(),
+                        idea.occasionName(),
+                        copyImage(accountId, imageIds.get(idea.id())));
                 shares.insertItem(shareId, idea.id(), itemPosition++, copy);
             }
         }
         return new Share(PAGE_PREFIX + token, createdAt);
+    }
+
+    /**
+     * Kopiert das Bild einer Idee für den Link und gibt die Kennung der Kopie zurück; {@code null} ohne Bild.
+     *
+     * <p>Die Kopie ist eine eigene Datei: Wird das Bild an der Idee später ersetzt oder entfernt, zeigt der Link
+     * weiter den Stand von jetzt. Scheitert das Anlegen des Links danach noch, wird die Kopie wieder gelöscht.
+     */
+    private UUID copyImage(UUID accountId, UUID imageId) {
+        if (imageId == null) {
+            return null;
+        }
+        UUID copyId = UUID.randomUUID();
+        images.deleteOnRollback(accountId, copyId);
+        try {
+            images.copy(accountId, imageId, copyId);
+        } catch (UncheckedIOException e) {
+            // Die Datei fehlt oder lässt sich nicht lesen. Der Link entsteht trotzdem, diese Idee dann ohne Bild.
+            LOG.error("Bild {} von Konto {} ließ sich nicht für den Teilen-Link kopieren", imageId, accountId, e);
+            images.delete(accountId, copyId);
+            return null;
+        }
+        return copyId;
     }
 
     /**
@@ -137,7 +176,7 @@ public class ShareService {
         for (ShareRepository.ItemRow row : shares.findItems(hash(token))) {
             itemsByPerson
                     .computeIfAbsent(row.personId(), id -> new ArrayList<>())
-                    .add(new Item(row.title(), row.url(), null, row.occasionName()));
+                    .add(new Item(row.title(), row.url(), imageUrl(token, row.imageId()), row.occasionName()));
         }
         if (itemsByPerson.isEmpty()) {
             throw ApiException.of(ProblemCode.NOT_FOUND);
@@ -147,6 +186,25 @@ public class ShareService {
             groups.add(new PersonGroup("Person " + (groups.size() + 1), items));
         }
         return new PublicShare(groups);
+    }
+
+    /**
+     * Die Datei einer Bildkopie des Links zu diesem Token. 404, wenn das Token nicht die richtige Form hat, es den
+     * Link nicht (mehr) gibt oder das Bild nicht zu ihm gehört (Vertrag getPublicShareImage).
+     */
+    @Transactional(readOnly = true)
+    public Path imageFile(String token, UUID imageId) {
+        if (!TOKEN.matcher(token).matches()) {
+            throw ApiException.of(ProblemCode.NOT_FOUND);
+        }
+        return shares.findAccountOfImage(hash(token), imageId)
+                .flatMap(accountId -> images.find(accountId, imageId))
+                .orElseThrow(() -> ApiException.of(ProblemCode.NOT_FOUND));
+    }
+
+    /** Adresse einer Bildkopie für die öffentliche Ansicht, direkt im Browser nutzbar; {@code null} ohne Bild. */
+    private static String imageUrl(String token, UUID imageId) {
+        return imageId == null ? null : WebConfiguration.API_PREFIX + "/public/shares/" + token + "/images/" + imageId;
     }
 
     /** Neues Token: 128 zufällige Bit als 22 Zeichen aus Buchstaben, Ziffern, {@code -} und {@code _}. */
