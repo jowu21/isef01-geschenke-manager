@@ -1,6 +1,7 @@
 // KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 package geschenkemanager.gift;
 
+import geschenkemanager.common.WebConfiguration;
 import geschenkemanager.occasion.Occasion;
 import geschenkemanager.occasion.OccasionKind;
 import geschenkemanager.person.Birthday;
@@ -19,7 +20,7 @@ import java.util.UUID;
  * @param title Titel
  * @param description Beschreibung oder {@code null}
  * @param url Link oder {@code null}
- * @param imageUrl Adresse des Bildes; solange es keine Bilder gibt, immer {@code null}
+ * @param imageUrl Adresse des Bildes ({@code /api/v1/gifts/{id}/image?v={imageId}}) oder {@code null} ohne Bild
  * @param occasionId Anlass („geplant für“ bei Ideen) oder {@code null}
  * @param occasionName Name des Anlasses; bei vergangenen Geschenken auch nach dem Löschen des Anlasses
  * @param plannedDate nächster Termin des Anlasses für diese Person; wird bei jedem Abruf berechnet, nie gespeichert
@@ -62,7 +63,7 @@ public record Gift(
                 row.title(),
                 row.description(),
                 row.url(),
-                null,
+                imageUrl(row.id(), row.imageId()),
                 occasion == null ? null : occasion.id(),
                 occasion == null ? row.keptOccasionName() : occasion.name(),
                 row.phase() == Phase.GIVEN ? null : plannedDate(occasion, row.personBirthday(), today),
@@ -71,6 +72,15 @@ public record Gift(
                 tagIds,
                 tasks,
                 row.createdAt());
+    }
+
+    /**
+     * Adresse des Bildes, direkt im Browser nutzbar (z. B. in {@code <img src>}). Hinter {@code ?v=} steht die Kennung
+     * des Bildes: Ein neues Bild hat damit eine neue Adresse, und der Browser zeigt kein altes aus seinem
+     * Zwischenspeicher.
+     */
+    static String imageUrl(UUID giftId, UUID imageId) {
+        return imageId == null ? null : WebConfiguration.API_PREFIX + "/gifts/" + giftId + "/image?v=" + imageId;
     }
 
     /** Ein Geschenk ist fertig, wenn es mindestens eine Aufgabe hat und alle erledigt sind (ENT-01). */

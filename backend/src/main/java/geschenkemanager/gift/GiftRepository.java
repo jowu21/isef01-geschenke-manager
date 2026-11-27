@@ -28,7 +28,8 @@ class GiftRepository {
 
     /**
      * Ein Eintrag mit allem, was für die Antwort nötig ist: dazu der Anlass (falls einer gesetzt ist) und der
-     * Geburtstag der Person, aus denen der nächste Termin berechnet wird.
+     * Geburtstag der Person, aus denen der nächste Termin berechnet wird. {@code imageId} ist die Kennung des Bildes
+     * oder {@code null}; die Datei dazu liegt im Bildverzeichnis.
      */
     record Row(
             UUID id,
@@ -37,6 +38,7 @@ class GiftRepository {
             String title,
             String description,
             String url,
+            UUID imageId,
             Occasion occasion,
             String keptOccasionName,
             LocalDate givenDate,
@@ -235,6 +237,39 @@ class GiftRepository {
         return rows == 1;
     }
 
+    // ---------------------------------------------------------------- Bilder
+
+    /** Setzt das Bild des Eintrags; {@code null} entfernt es. */
+    void setImage(UUID id, UUID imageId) {
+        jdbc.sql("update gift set image_id = :imageId where id = :id")
+                .param("id", id)
+                .param("imageId", imageId)
+                .update();
+    }
+
+    /** Je Eintrag des Kontos mit Bild die Kennung des Bildes. */
+    Map<UUID, UUID> imageIdsByGift(UUID accountId) {
+        Map<UUID, UUID> result = new HashMap<>();
+        jdbc.sql("select id, image_id from gift where account_id = :accountId and image_id is not null")
+                .param("accountId", accountId)
+                .query(row -> {
+                    result.put(row.getObject("id", UUID.class), row.getObject("image_id", UUID.class));
+                });
+        return result;
+    }
+
+    /** Die Bilder aller Einträge einer Person. */
+    List<UUID> imageIdsOfPerson(UUID accountId, UUID personId) {
+        return jdbc.sql("""
+                select image_id from gift
+                where account_id = :accountId and person_id = :personId and image_id is not null
+                """)
+                .param("accountId", accountId)
+                .param("personId", personId)
+                .query(UUID.class)
+                .list();
+    }
+
     // ---------------------------------------------------------------- Einträge, die an einem Anlass hängen
 
     /**
@@ -429,6 +464,7 @@ class GiftRepository {
                 row.getString("title"),
                 row.getString("description"),
                 row.getString("url"),
+                row.getObject("image_id", UUID.class),
                 occasion,
                 row.getString("occasion_name"),
                 row.getObject("given_date", LocalDate.class),

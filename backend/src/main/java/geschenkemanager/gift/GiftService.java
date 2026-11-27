@@ -5,6 +5,7 @@ import geschenkemanager.common.ApiException;
 import geschenkemanager.common.FieldErrorCode;
 import geschenkemanager.common.JsonInput;
 import geschenkemanager.common.ProblemCode;
+import geschenkemanager.image.ImageStore;
 import geschenkemanager.occasion.Occasion;
 import geschenkemanager.occasion.OccasionKind;
 import geschenkemanager.occasion.OccasionRepository;
@@ -20,6 +21,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +46,7 @@ public class GiftService {
     private final OccasionRepository occasions;
     private final ShareReferences shares;
     private final TagRepository tags;
+    private final ImageStore images;
     private final Clock clock;
 
     GiftService(
@@ -51,11 +54,13 @@ public class GiftService {
             OccasionRepository occasions,
             ShareReferences shares,
             TagRepository tags,
+            ImageStore images,
             Clock clock) {
         this.gifts = gifts;
         this.occasions = occasions;
         this.shares = shares;
         this.tags = tags;
+        this.images = images;
         this.clock = clock;
     }
 
@@ -191,16 +196,49 @@ public class GiftService {
 
     /**
      * Löscht den Eintrag samt Aufgaben und entfernt ihn vorher aus allen Teilen-Links (Vertrag deleteGift). 404, wenn
-     * es ihn in diesem Konto nicht gibt.
+     * es ihn in diesem Konto nicht gibt. Die Datei seines Bildes wird gelöscht, sobald die Transaktion abgeschlossen
+     * ist.
      *
      * <p>Zuerst wird der Eintrag gesperrt: Ein Teilen-Link, der gerade mit ihm angelegt wird, ist dann fertig
      * gespeichert und wird hier mit aufgeräumt.
      */
     @Transactional
     public void delete(UUID accountId, UUID id) {
-        lock(accountId, id);
+        GiftRepository.Row row = lock(accountId, id);
         shares.removeGift(accountId, id);
         gifts.delete(accountId, id);
+        if (row.imageId() != null) {
+            images.deleteAfterCommit(accountId, List.of(row.imageId()));
+        }
+    }
+
+    // ---------------------------------------------------------------- Bild
+
+    /** Die Kennung des Bildes eines Eintrags; leer, wenn es den Eintrag in diesem Konto nicht gibt oder er kein Bild hat. */
+    @Transactional(readOnly = true)
+    public Optional<UUID> imageId(UUID accountId, UUID id) {
+        return gifts.find(accountId, id).map(GiftRepository.Row::imageId);
+    }
+
+    /** Je Eintrag des Kontos mit Bild die Kennung des Bildes (für die Bildkopien eines Teilen-Links). */
+    @Transactional(readOnly = true)
+    public Map<UUID, UUID> imageIds(UUID accountId) {
+        return gifts.imageIdsByGift(accountId);
+    }
+
+    /**
+     * Setzt das Bild des Eintrags auf {@code imageId}; {@code null} entfernt es. Die Datei des neuen Bildes liegt
+     * schon in der Ablage ({@link GiftImageService}). Die Datei des bisherigen Bildes wird gelöscht, sobald die
+     * Transaktion abgeschlossen ist. 404, wenn es den Eintrag in diesem Konto nicht gibt.
+     */
+    @Transactional
+    public Gift replaceImage(UUID accountId, UUID id, UUID imageId) {
+        GiftRepository.Row row = lock(accountId, id);
+        gifts.setImage(id, imageId);
+        if (row.imageId() != null) {
+            images.deleteAfterCommit(accountId, List.of(row.imageId()));
+        }
+        return get(accountId, id);
     }
 
     // ---------------------------------------------------------------- Status wechseln

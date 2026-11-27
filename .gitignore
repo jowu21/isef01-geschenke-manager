@@ -22,3 +22,6 @@ application-local.properties
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Bilddateien beim lokalen Start des Backends (geschenke.images.dir)
+/backend/bilder/

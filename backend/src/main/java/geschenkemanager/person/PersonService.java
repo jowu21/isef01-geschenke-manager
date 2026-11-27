@@ -119,8 +119,8 @@ public class PersonService {
     /**
      * Löscht die Person mit allem, was an ihr hängt (E1.2): Zuweisungen, Einträge jedes Status, deren Aufgaben und die
      * Benachrichtigungen zu ihrem Geburtstag verschwinden über die Löschregeln der Datenbank mit. Teilen-Links, in
-     * denen sie vorkommt, werden vorher ganz gelöscht (Vertrag deletePerson). 404, wenn es sie in diesem Konto nicht
-     * gibt.
+     * denen sie vorkommt, werden vorher ganz gelöscht (Vertrag deletePerson). Die Dateien der Bilder ihrer Einträge
+     * werden gelöscht, sobald die Transaktion abgeschlossen ist. 404, wenn es sie in diesem Konto nicht gibt.
      *
      * <p>Zuerst wird die Person gesperrt: Ein Teilen-Link, der gerade mit ihr angelegt wird, ist dann fertig
      * gespeichert und wird hier mitgelöscht.
@@ -131,6 +131,7 @@ public class PersonService {
             throw ApiException.of(ProblemCode.NOT_FOUND);
         }
         shares.removePerson(accountId, id);
+        gifts.removeImagesOfPerson(accountId, id);
         persons.delete(accountId, id);
     }
 
