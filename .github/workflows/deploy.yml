@@ -1,13 +1,14 @@
 # KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 #
-# Auslieferung des Backends an den Server (QZ-15):
+# Auslieferung von Backend und Frontend an den Server (QZ-15):
 # - automatisch, sobald der Workflow "Backend" (Tests, gitleaks) auf main erfolgreich war, also nach jedem Merge;
 # - von Hand: Actions → Auslieferung → Run workflow (nur vom Branch main). Mit einem Tag im Feld "image_tag" wird nichts gebaut, sondern
 #   ein früherer Stand wieder in Betrieb genommen (z. B. sha-3b31f3e).
 #
-# Ablauf: Image bauen → mit Trivy auf bekannte Sicherheitslücken prüfen → in die Registry von GitHub (GHCR) legen →
-# über SSH deploy/deploy.sh am Server starten (Sicherung, Start, Probe, bei Fehler zurück zum alten Stand) → Probe
-# von außen. Einrichtung des Servers und der Secrets: deploy/README.md.
+# Ablauf: zwei Images bauen, "backend" (backend/Dockerfile) und "web" (Caddy mit dem gebauten Frontend,
+# deploy/web.Dockerfile), beide mit demselben Tag sha-<commit> → mit Trivy auf bekannte Sicherheitslücken prüfen →
+# in die Registry von GitHub (GHCR) legen → über SSH deploy/deploy.sh am Server starten (Sicherung, Start, Probe, bei
+# Fehler zurück zum alten Stand) → Probe von außen. Einrichtung des Servers und der Secrets: deploy/README.md.
 #
 # Fremde Actions sind auf einen festen Commit festgelegt (die Version steht als Kommentar daneben).
 name: Auslieferung
@@ -29,6 +30,7 @@ permissions:
 
 env:
   IMAGE: ghcr.io/jowu21/isef01-geschenke-manager-backend
+  WEB_IMAGE: ghcr.io/jowu21/isef01-geschenke-manager-web
 
 jobs:
   image:
@@ -70,24 +72,43 @@ jobs:
             ${{ env.IMAGE }}:main
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Sicherheitslücken im Image (Trivy)
+      - name: Image web bauen (Caddy mit Frontend)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          # Kontext ist der Wurzelordner; was hineinkommt, regelt deploy/web.Dockerfile.dockerignore
+          context: .
+          file: deploy/web.Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: |
+            ${{ env.WEB_IMAGE }}:${{ steps.tag.outputs.tag }}
+            ${{ env.WEB_IMAGE }}:main
+          # eigener Bereich im Zwischenspeicher, damit sich die beiden Images nicht gegenseitig verdrängen
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Sicherheitslücken in den Images (Trivy)
         # Trivy als Image mit festem Prüfwert statt als Action. Der Lauf scheitert bei Lücken der Stufen HIGH und
         # CRITICAL, für die es schon eine Korrektur gibt.
         run: |
-          docker run --rm \
-            -v /var/run/docker.sock:/var/run/docker.sock:ro \
-            aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
-            image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
-            "$IMAGE:${{ steps.tag.outputs.tag }}"
+          for bild in "$IMAGE" "$WEB_IMAGE"; do
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock:ro \
+              aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
+              image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
+              "$bild:${{ steps.tag.outputs.tag }}"
+          done
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Image hochladen
+      - name: Images hochladen
         run: |
-          docker push "$IMAGE:${{ steps.tag.outputs.tag }}"
-          docker push "$IMAGE:main"
+          for bild in "$IMAGE" "$WEB_IMAGE"; do
+            docker push "$bild:${{ steps.tag.outputs.tag }}"
+            docker push "$bild:main"
+          done
 
   deploy:
     name: Am Server in Betrieb nehmen
@@ -143,11 +164,14 @@ jobs:
             sleep 10
           done
           echo "https://$DEPLOY_DOMAIN/api/v1/auth/csrf -> $code"
+          # das Frontend
+          web=$(curl -sS -o /dev/null -w '%{http_code}' -m 15 "https://$DEPLOY_DOMAIN/" || echo 000)
+          echo "https://$DEPLOY_DOMAIN/ -> $web"
           {
             echo "### Ausgeliefert"
             echo "| | |"
             echo "|---|---|"
-            echo "| Image | \`$IMAGE:$TAG\` |"
-            echo "| Probe | \`GET /api/v1/auth/csrf\` → $code |"
+            echo "| Images | \`$IMAGE:$TAG\`, \`$WEB_IMAGE:$TAG\` |"
+            echo "| Probe | \`GET /api/v1/auth/csrf\` → $code, \`GET /\` → $web |"
           } >> "$GITHUB_STEP_SUMMARY"
-          [ "$code" = 204 ]
+          [ "$code" = 204 ] && [ "$web" = 200 ]

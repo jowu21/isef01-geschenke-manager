@@ -1,7 +1,7 @@
 # KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 #
 # Dependabot schlägt einmal pro Woche neue Versionen als Pull Request vor: für die Bibliotheken und Plugins des
-# Backends (Maven), für die Actions der CI, für die Basis-Images im Dockerfile und für die Images in den
+# Backends (Maven), für die Actions der CI, für die Basis-Images in den Dockerfiles und für die Images in den
 # compose-Dateien. Kleine Sprünge (Minor, Patch) bei Maven und den Actions kommen gesammelt in einem Pull Request,
 # große (Major) einzeln.
 version: 2
@@ -24,9 +24,11 @@ updates:
         update-types:
           - minor
           - patch
-  # Basis-Images im Dockerfile des Backends
+  # Basis-Images in den Dockerfiles: Backend und Image web (deploy/web.Dockerfile, Node und Caddy)
   - package-ecosystem: docker
-    directory: /backend
+    directories:
+      - /backend
+      - /deploy
     schedule:
       interval: weekly
   # Images der Dienste in den compose-Dateien (lokal und am Server)

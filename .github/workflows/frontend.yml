@@ -1,0 +1,45 @@
+# KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
+#
+# CI für das Frontend und den Webserver: läuft bei jedem Pull Request und nach jedem Merge auf main, wenn sich das
+# Frontend, das Caddyfile oder das Image "web" ändert. Gebaut wird genau das Image, das später ausgeliefert wird
+# (deploy/web.Dockerfile: npm ci, npm run build, Caddy mit Caddyfile). Fehler im Frontend oder im Caddyfile fallen so
+# vor dem Merge auf und nicht erst bei der Auslieferung.
+name: Frontend
+
+on:
+  push:
+    branches: [main]
+    paths: &pfade
+      - "frontend/**"
+      - "deploy/Caddyfile"
+      - "deploy/web.Dockerfile"
+      - "deploy/web.Dockerfile.dockerignore"
+      - ".github/workflows/frontend.yml"
+  pull_request:
+    # dieselben Pfade wie oben (YAML-Anker)
+    paths: *pfade
+
+permissions:
+  contents: read
+
+# Ein neuer Push auf denselben Branch oder Pull Request bricht den älteren Lauf ab; auf main läuft jeder zu Ende.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    name: Frontend bauen, Caddyfile prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Image web bauen (npm ci, npm run build)
+        run: docker build -f deploy/web.Dockerfile -t geschenke-web .
+      - name: Caddyfile prüfen
+        # Caddy liest die Datei im Image so wie am Server; die Adresse ist nur ein Beispiel.
+        run: |
+          docker run --rm -e GM_DOMAIN=beispiel.example -e GM_HSTS_SEKUNDEN=60 geschenke-web \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Frontend im Image vorhanden
+        run: docker run --rm geschenke-web test -f /srv/app/index.html
