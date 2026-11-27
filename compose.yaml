@@ -49,6 +49,10 @@ services:
       GESCHENKE_ACCOUNTS_1_TESTACCOUNT: "true"
     ports:
       - "127.0.0.1:8080:8080"
+    volumes:
+      # hochgeladene Bilder; überleben so ein neues Bauen des Backends
+      - geschenke-bilder:/app/bilder
 
 volumes:
   geschenke-db:
+  geschenke-bilder:

@@ -69,6 +69,10 @@ services:
         target: /run/geheim/db/spring.datasource.password
       - source: konten
         target: /run/geheim/konten.properties
+    volumes:
+      # Bilddateien (ENT-06): je Konto ein Ordner mit WebP-Dateien. Sie müssen einen neuen Stand des Backends
+      # überleben und werden von deploy.sh mitgesichert.
+      - geschenke-bilder:/app/bilder
     networks: [intern]
     logging: *logging
 
@@ -106,5 +110,7 @@ networks:
 
 volumes:
   geschenke-db:
+  # Docker nennt es geschenke_geschenke-bilder (Name des Projekts davor); unter diesem Namen sichert es deploy.sh
+  geschenke-bilder:
   caddy-data:
   caddy-config:

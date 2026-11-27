@@ -3,12 +3,13 @@
 *KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)*
 
 Der Geschenke-Manager läuft auf einem Server mit Ubuntu 26.04 in drei Containern: Caddy (HTTPS, einziger Dienst mit
-offenen Ports), Backend und Datenbank ([`compose.yaml`](compose.yaml)). Jeder Merge auf `main` wird automatisch
-ausgeliefert ([`../.github/workflows/deploy.yml`](../.github/workflows/deploy.yml)).
+offenen Ports), Backend und Datenbank ([`compose.yaml`](compose.yaml)). Die Daten liegen in zwei Docker-Volumes: die
+Datenbank in `geschenke_geschenke-db`, die hochgeladenen Bilder in `geschenke_geschenke-bilder`. Jeder Merge auf
+`main` wird automatisch ausgeliefert ([`../.github/workflows/deploy.yml`](../.github/workflows/deploy.yml)).
 
 | Datei | Zweck |
 |---|---|
-| `compose.yaml` | die drei Dienste, ihre Netze und Geheimnisse |
+| `compose.yaml` | die drei Dienste, ihre Netze, Geheimnisse und Volumes |
 | `Caddyfile` | Zertifikat, Weiterleitung `/api/*` an das Backend, feste Seiten, Kopfzeilen |
 | `deploy.sh` | bringt einen Stand in Betrieb: Sicherung, Start, Probe, bei Fehler zurück zum alten Stand |
 | `deploy-ssh.sh` | einziger Befehl, den die CI am Server ausführen darf; ruft `deploy.sh` |
@@ -23,7 +24,7 @@ Nur am Server, nie im Repository (`.gitignore` in diesem Ordner): `.env`, `secre
 2. War er erfolgreich, startet „Auslieferung“: Image bauen, mit Trivy auf bekannte Sicherheitslücken prüfen, in die
    Registry von GitHub legen (Tag `sha-<commit>`).
 3. Die CI meldet sich per SSH als Benutzer `deploy` an. Dieser Benutzer kann nur `deploy-ssh.sh` ausführen.
-4. `deploy.sh` am Server: Datenbank sichern → Image holen → Dienste starten und warten, bis sie gesund sind →
+4. `deploy.sh` am Server: Datenbank und Bilder sichern → Image holen → Dienste starten und warten, bis sie gesund sind →
    `GET /api/v1/auth/csrf` über Caddy muss 204 liefern. Schlägt etwas fehl, läuft wieder der vorherige Stand.
 5. Die CI ruft dieselbe Adresse noch einmal von außen auf.
 
@@ -299,9 +300,31 @@ Adresse mit IPv6-Eintrag, vorher im Netz `web` von `compose.yaml` IPv6 einschalt
 Kontrolle oben über IPv6 wiederholen. IPv6-Adressen
 zählt das Backend je Netz (die ersten 64 Bit), weil ein einzelner Anschluss sehr viele davon hat.
 
+## Sicherung
+
+Vor jedem Deploy legt `deploy.sh` zwei Dateien mit demselben Zeitstempel nach `backups/` (je die jüngsten 10 bleiben):
+
+| Datei | Inhalt |
+|---|---|
+| `<zeit>_vor_<tag>.dump` | die Datenbank (`pg_dump`) |
+| `<zeit>_vor_<tag>.bilder.tar` | alle Bilddateien: der Inhalt des Volumes `geschenke_geschenke-bilder` |
+
+Beide gehören zusammen: Die Datenbank nennt zu jedem Bild nur eine Kennung, die Datei dazu liegt im Volume (je Konto
+ein Ordner, darin `<kennung>.webp`). Eine Datenbank ohne die passenden Dateien zeigt Einträge, deren Bild fehlt.
+
+- Die Bilder werden gleich nach der Datenbank gesichert, während die Anwendung weiterläuft. Lädt in diesen Sekunden
+  jemand ein Bild hoch oder löscht eines, kann die Sicherung der Bilder um dieses eine Bild von der Sicherung der
+  Datenbank abweichen. Eine überzählige Datei stört nicht; fehlt eine Datei, hat der Eintrag nach dem Einspielen kein
+  abrufbares Bild.
+- Jede Sicherung enthält alle Bilder. Mit vielen Bildern wächst `backups/` deshalb auf das Zehnfache des Volumes.
+  Platz prüfen mit `sudo du -sh /opt/geschenke/deploy/backups` und `sudo docker system df -v`.
+- Gibt es das Volume noch nicht (erster Deploy eines Stands mit Bildern), meldet `deploy.sh` das und sichert nur die
+  Datenbank.
+- Außerhalb des Servers liegt beides nur über die tägliche Sicherung des ganzen Servers beim Anbieter (Abschnitt 1).
+
 ## Wiederherstellen
 
-Vor jedem Deploy legt `deploy.sh` eine Sicherung der Datenbank nach `backups/` (die jüngsten 10 bleiben). Einspielen:
+Datenbank und Bilder aus Sicherungen mit demselben Zeitstempel einspielen:
 
 ```sh
 cd /opt/geschenke/deploy
@@ -311,13 +334,21 @@ sudo docker compose stop backend                                    # niemand sc
 sudo docker compose exec -T db psql -U geschenke -d geschenke -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
 # in einer Shell als root, weil nur root den Ordner backups/ lesen darf
 sudo sh -c 'docker compose exec -T db pg_restore -U geschenke -d geschenke < backups/<datei>.dump'
+# Die Bilder: Ein kurzlebiger Container aus dem Image der Datenbank (es enthält tar) leert das Volume und packt die
+# Sicherung hinein. Die Dateien gehören danach wieder dem Benutzer des Backends (Nummer 10001).
+image=$(sudo docker inspect --format '{{.Config.Image}}' "$(sudo docker compose ps -q db)")
+sudo sh -c "docker run --rm -i --network none -v geschenke_geschenke-bilder:/bilder --entrypoint sh $image \
+  -c 'find /bilder -mindepth 1 -delete && tar -C /bilder --numeric-owner -xf -' < backups/<datei>.bilder.tar"
 sudo ./deploy.sh <tag, der zu dieser Sicherung passt>
 ```
 
+Gibt es zur Sicherung der Datenbank keine Datei `.bilder.tar` (Stand vor den Bildern), entfallen die drei Zeilen zu
+den Bildern.
+
 Die ganze Ausgabe jedes Laufs von `deploy.sh` steht in `deploy.log`, auch wenn die Verbindung der CI abgebrochen ist.
 
-Ist der ganze Server verloren: Sicherung des Anbieters zurückspielen (höchstens ein Tag alt). Ohne diese: Abschnitte
-1 bis 10 erneut, die Daten sind dann verloren.
+Ist der ganze Server verloren: Sicherung des Anbieters zurückspielen (höchstens ein Tag alt, mit Datenbank und
+Bildern). Ohne diese: Abschnitte 1 bis 10 erneut, die Daten sind dann verloren.
 
 ## Aufräumen
 
