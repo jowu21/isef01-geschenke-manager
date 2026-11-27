@@ -24,7 +24,7 @@ Benachrichtigungen erzeugt ein Scheduler im Backend und speichert sie samt Statu
 
 ### ENT-05
 
-Vorschläge aus einer festen Themen- und Ideenliste im Code, keine Admin-Oberfläche und unabhängig von Ideen-Vorlagen (E8.3). Abgleich mit Titeln und Beschreibungen der vergangenen Geschenke und Geschenkideen, mit Tags, falls vorhanden (E12.5). Die Vorschläge werden beim Öffnen von „Ideen vorschlagen“ erzeugt (E12.1).
+Vorschläge aus einer festen Themen- und Ideenliste im Code, keine Admin-Oberfläche und unabhängig von Ideen-Vorlagen (E8.3). Abgleich mit Titeln und Beschreibungen der vergangenen Geschenke und Geschenkideen, mit Tags, falls vorhanden (E12.5). Die Punkte je Fall stehen in einer einzigen Tabelle im Code, damit sie sich leicht anpassen lassen (Ort siehe README des Backends). Die Vorschläge werden beim Öffnen von „Ideen vorschlagen“ erzeugt (E12.1).
 
 ### ENT-06
 

@@ -130,7 +130,7 @@ Aus vergangenen Geschenken und Geschenkideen werden automatisch weitere Ideen er
 | E12.2 | MUST | Ausgewählte Vorschläge lassen sich einfach als Geschenkidee übernehmen, ohne Ideen-Vorlage (E8.3). |
 | E12.3 | SHOULD | Standard-Tags (Kochen, Lesen, Sport, Technik, Musik) an Personen, Geschenkideen und Geschenken. |
 | E12.4 | SHOULD | Reaktion 1–5 bei vergangenen Geschenken (ersetzt eine Notiz am Geschenk). |
-| E12.5 | SHOULD | Gewichtung: Tags und Texte der vergangenen Geschenke und Geschenkideen am stärksten, Interessen-Tags der Person schwächer. Die Reaktion wirkt als Faktor (4–5 verstärkt, 1–2 schwächt ab ohne Ausschluss, leer oder 3 neutral). |
+| E12.5 | SHOULD | Gewichtung: Tags und Texte der vergangenen Geschenke und Geschenkideen am stärksten, Interessen-Tags der Person schwächer. Die Reaktion eines vergangenen Geschenks verändert seinen Beitrag: 5 und 4 verstärken, 3 oder keine Reaktion ist neutral, 2 schwächt ab, und ein Geschenk mit Reaktion 1 (hat nicht gefallen) liefert keinen Beitrag. |
 | E12.6 | COULD | Weitere Kriterien (Alter bzw. Altersgruppe, Ausschlüsse, Kosten-Stufe); abgelehnte Vorschläge je Person merken. |
 | E12.7 | COULD | Eigene Tags (umbenennen, löschen, nur für das eigene Konto); Tag-Gruppen Kosten (€ bis 10 €, €€ bis 25 €, €€€ bis 50 €, €€€€ bis 100 €, €€€€€ darüber), Geschenkart, Ausschluss. |
 | E12.8 | SHOULD | Jeder Vorschlag hat eine Begründung. |
