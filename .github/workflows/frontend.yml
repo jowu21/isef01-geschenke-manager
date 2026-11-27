@@ -3,7 +3,7 @@
 # CI für das Frontend und den Webserver: läuft bei jedem Pull Request und nach jedem Merge auf main, wenn sich das
 # Frontend, das Caddyfile oder das Image "web" ändert. Gebaut wird genau das Image, das später ausgeliefert wird
 # (deploy/web.Dockerfile: npm ci, npm run build, Caddy mit Caddyfile). Fehler im Frontend oder im Caddyfile fallen so
-# vor dem Merge auf und nicht erst bei der Auslieferung.
+# vor dem Merge auf und nicht erst bei der Auslieferung. Trivy prüft das Image wie in deploy.yml.
 name: Frontend
 
 on:
@@ -44,3 +44,11 @@ jobs:
             caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Frontend im Image vorhanden
         run: docker run --rm geschenke-web test -f /srv/app/index.html
+      - name: Sicherheitslücken im Image (Trivy)
+        # Dieselbe Prüfung wie bei der Auslieferung (deploy.yml), damit ein Befund schon im Pull Request auffällt und
+        # nicht erst nach dem Merge.
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock:ro \
+            aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
+            image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress geschenke-web
