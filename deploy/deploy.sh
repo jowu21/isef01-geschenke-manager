@@ -150,10 +150,16 @@ bilder_sichern() {
     # der Dateien wird als Nummer vermerkt (10001, der Benutzer des Backends), nicht als Name.
     # (Lässt sich das Image nicht ermitteln, scheitert der Aufruf danach und wird dort gemeldet.)
     image=$(docker inspect --format '{{.Config.Image}}' "$(compose ps -q db </dev/null)") || true
-    if ! docker run --rm --network none -v "$BILDER_VOLUME:/bilder:ro" --entrypoint tar "$image" \
-        -C /bilder --exclude=./tmp --numeric-owner -cf - . >"$datei.teil" </dev/null; then
+    # Die Anwendung läuft währenddessen weiter. Löscht jemand genau jetzt ein Bild, ist die Datei weg, bevor tar sie
+    # liest. Das soll den Deploy nicht aufhalten: tar überspringt sie (--ignore-failed-read) und endet dann mit 1
+    # ("etwas hat sich beim Lesen geändert"). Erst ab 2 ist die Sicherung wirklich gescheitert.
+    local ergebnis=0
+    docker run --rm --network none -v "$BILDER_VOLUME:/bilder:ro" --entrypoint tar "$image" \
+        -C /bilder --exclude=./tmp --numeric-owner --ignore-failed-read --warning=no-file-changed -cf - . \
+        >"$datei.teil" </dev/null || ergebnis=$?
+    if ((ergebnis >= 2)); then
         rm -f "$datei.teil"
-        log "Sicherung der Bilder FEHLGESCHLAGEN; es wurde nichts geändert, es läuft weiter $vorher"
+        log "Sicherung der Bilder FEHLGESCHLAGEN (tar: $ergebnis); es wurde nichts geändert, es läuft weiter $vorher"
         verlauf sicherung-fehlgeschlagen "$tag" "$vorher"
         exit 1
     fi

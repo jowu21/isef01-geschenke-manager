@@ -314,7 +314,7 @@ ein Ordner, darin `<kennung>.webp`). Eine Datenbank ohne die passenden Dateien z
 
 - Die Bilder werden gleich nach der Datenbank gesichert, während die Anwendung weiterläuft. Lädt in diesen Sekunden
   jemand ein Bild hoch oder löscht eines, kann die Sicherung der Bilder um dieses eine Bild von der Sicherung der
-  Datenbank abweichen. Eine überzählige Datei stört nicht; fehlt eine Datei, hat der Eintrag nach dem Einspielen kein
+  Datenbank abweichen. Der Deploy läuft trotzdem weiter. Eine überzählige Datei stört nicht; fehlt eine Datei, hat der Eintrag nach dem Einspielen kein
   abrufbares Bild.
 - Jede Sicherung enthält alle Bilder. Mit vielen Bildern wächst `backups/` deshalb auf das Zehnfache des Volumes.
   Platz prüfen mit `sudo du -sh /opt/geschenke/deploy/backups` und `sudo docker system df -v`.
