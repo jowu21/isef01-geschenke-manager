@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: Geschenke-Manager API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     **Konventionen**
     - Alle Adressen beginnen mit `/api/v1`; die Pfade in dieser Datei sind der Teil danach
@@ -89,20 +89,6 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Csrf' } ]
       responses:
         '204': { description: Gelöscht }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /account/test-data/reset:
-    post:
-      tags: [Konto]
-      operationId: resetTestData
-      summary: Testdaten zurücksetzen (SHOULD, R.10)
-      description: |
-        Nur für Testkonten (sonst 403 `NOT_A_TEST_ACCOUNT`). Legt die Beispieldaten relativ zum heutigen Tag neu an,
-        **mit neuen IDs** (offene Ansichten zeigen danach „nicht gefunden“). Alte Teilen-Links werden ungültig.
-        Benachrichtigungen werden sofort erzeugt.
-      parameters: [ { $ref: '#/components/parameters/Csrf' } ]
-      responses:
-        '200': { $ref: '#/components/responses/AccountOk' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 

@@ -47,10 +47,8 @@ class OpenApiContractTest {
     /** Pfade, die Spring selbst anlegt und die nicht im Vertrag stehen (Fehlerseite von Spring Boot). */
     static final Set<String> ALLOWED_OUTSIDE_CONTRACT = Set.of("/error");
 
-    /** Noch nicht umgesetzt ({@code operationId}); schrumpft mit jedem PR. */
-    static final Set<String> NOT_YET_IMPLEMENTED = Set.of(
-            // Konto (getCsrf, login, logout, getAccount, deleteAccount umgesetzt)
-            "resetTestData");
+    /** Noch nicht umgesetzt ({@code operationId}); seit PR 5 ist der Vertrag vollständig umgesetzt. */
+    static final Set<String> NOT_YET_IMPLEMENTED = Set.of();
 
     @Autowired
     ApplicationContext context;
@@ -119,9 +117,9 @@ class OpenApiContractTest {
     }
 
     @Test
-    @DisplayName("Vertrag OpenAPI, Gegenprobe: Der Vertrag wurde gelesen (41 Operationen in Fassung 1.0.0)")
+    @DisplayName("Vertrag OpenAPI, Gegenprobe: Der Vertrag wurde gelesen (40 Operationen in Fassung 1.1.0)")
     void contractWasRead() {
-        assertThat(contract).hasSize(41);
+        assertThat(contract).hasSize(40);
     }
 
     @Test
