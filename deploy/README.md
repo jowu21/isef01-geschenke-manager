@@ -100,8 +100,11 @@ sudo docker compose --project-directory /opt/geschenke/deploy ps  # caddy mit Im
 curl -sI https://<domain>/ | head -n 1                            # HTTP/2 200
 ```
 
-Läuft die CI vor dem `pull`, liefert sie mit der alten `compose.yaml` nur das Backend aus. Das schadet nicht, das
-Frontend fehlt dann nur bis zum Aufruf oben.
+Am besten gleich nach dem Merge, solange noch der Workflow „Backend“ läuft: Dann liefert die CI schon mit den neuen
+Dateien aus. Läuft die CI vor dem `pull`, liefert sie mit der alten `compose.yaml` nur das Backend aus. Das schadet
+nicht, die Probe von außen meldet dann aber `GET /` → 404 und der Lauf wird rot. Das Frontend fehlt nur bis zum
+Aufruf von `deploy.sh` oben. Neu laden muss Caddy nichts: Das `Caddyfile` steckt im Image, der Container wird mit
+dem neuen Image neu angelegt.
 
 **Rollback** geht nur auf Stände ab dieser Umstellung: Für ältere gibt es kein Image `web`, `docker compose` bricht
 dann beim Holen ab. Scheitert gleich der erste Deploy mit Frontend, nimmt `deploy.sh` deshalb den alten Stand nicht
