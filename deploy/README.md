@@ -14,6 +14,7 @@ Datenbank in `geschenke_geschenke-db`, die hochgeladenen Bilder in `geschenke_ge
 | `deploy.sh` | bringt einen Stand in Betrieb: Sicherung, Start, Probe, bei Fehler zurück zum alten Stand |
 | `deploy-ssh.sh` | einziger Befehl, den die CI am Server ausführen darf; ruft `deploy.sh` |
 | `.env.example` | Vorlage für `.env` (Adresse und laufender Stand, keine Geheimnisse) |
+| `web.Dockerfile` | Image `web` für den Dienst `caddy`: Caddy mit diesem `Caddyfile` und dem gebauten Frontend |
 
 Nur am Server, nie im Repository (`.gitignore` in diesem Ordner): `.env`, `secrets/`, `seiten/`, `backups/`,
 `verlauf.log`.
@@ -27,6 +28,9 @@ Nur am Server, nie im Repository (`.gitignore` in diesem Ordner): `.env`, `secre
 4. `deploy.sh` am Server: Datenbank und Bilder sichern → Image holen → Dienste starten und warten, bis sie gesund sind →
    `GET /api/v1/auth/csrf` über Caddy muss 204 liefern. Schlägt etwas fehl, läuft wieder der vorherige Stand.
 5. Die CI ruft dieselbe Adresse noch einmal von außen auf.
+
+Gebaut werden dabei zwei Images mit demselben Tag: `backend` und `web` (Caddy mit dem Frontend, Abschnitt „Frontend“).
+`deploy.sh` holt beide und prüft zusätzlich `GET /` → 200. Ein Rollback nimmt beide zurück.
 
 Von Hand: *Actions* → *Auslieferung* → *Run workflow*. Mit einem Tag im Feld `image_tag` (z. B. `sha-3b31f3e`) wird
 nichts gebaut, sondern dieser frühere Stand wieder in Betrieb genommen. Am Server selbst:
@@ -52,6 +56,65 @@ nächsten Start leer wieder an. Soll es ganz verschwinden, muss es auch aus den 
 **Migrationen der Datenbank** (`backend/src/main/resources/db/migration`) werden nach ihrem ersten Lauf am Server
 nie mehr geändert; Änderungen kommen als neue Datei mit der nächsten Nummer. Ein Rollback dreht eine Migration nicht
 zurück; dafür gibt es die Sicherung vor jedem Deploy (Abschnitt „Wiederherstellen“).
+
+## Frontend
+
+Das Vue-Frontend (`frontend/`) kommt mit Caddy in ein gemeinsames Image `web`
+([`web.Dockerfile`](web.Dockerfile)): Die erste Stufe baut es mit `npm ci` und `npm run build`, die zweite ist das
+bisherige Caddy-Image mit dem `Caddyfile` und dem Ordner `dist/` unter `/srv/app`. Das `Caddyfile` steckt damit im
+Image und kommt mit jedem Deploy an den Server. Frontend, `Caddyfile` und Backend eines Stands passen immer zusammen.
+
+| Pfad | Antwort |
+|---|---|
+| `/api/*` | Backend, wie bisher |
+| `/impressum`, `/datenschutz`, `/cookies` | Dateien aus `seiten/` am Server, wie bisher |
+| `/geteilt`, `/geteilt/*` | `index.html` mit `Referrer-Policy: no-referrer` und `X-Robots-Tag: noindex, nofollow`. Das Frontend erkennt den Link selbst |
+| `/assets/*` | Dateien des Builds, ein Jahr im Browser (der Name enthält einen Prüfwert). Fehlt eine, 404 |
+| alles andere | die Datei aus `dist/`, wenn es sie gibt, sonst `index.html` |
+
+Für alle Antworten gilt eine strenge Content Security Policy (CSP): Skripte, Stile, Schriften und Anfragen nur von
+der eigenen Adresse, Bilder zusätzlich als `data:` und `blob:` (Vorschau vor dem Hochladen), keine fremde Seite darf
+die Anwendung in einem Rahmen zeigen. Lädt das Frontend etwas nicht, steht der Grund in der Konsole des Browsers
+(„Refused to load …“). Dann die Zeile `Content-Security-Policy` im `Caddyfile` anpassen.
+
+Im Pull Request baut der Workflow „Frontend“ ([`../.github/workflows/frontend.yml`](../.github/workflows/frontend.yml))
+genau dieses Image und prüft das `Caddyfile`, sobald sich `frontend/`, das `Caddyfile` oder `web.Dockerfile` ändern.
+
+Lokal bauen und ansehen (ohne Backend, `/api/*` antwortet dann mit 502):
+
+```sh
+docker build -f deploy/web.Dockerfile -t geschenke-web .
+docker run --rm -p 8080:80 -e GM_DOMAIN=:80 -e GM_HSTS_SEKUNDEN=0 geschenke-web    # http://localhost:8080
+```
+
+### Umstellung auf das Image `web` (einmalig, beim ersten Deploy mit Frontend)
+
+Bis zu diesem Stand hat `compose.yaml` am Server das fertige Caddy-Image und das `Caddyfile` aus dem Checkout
+genommen. Die neue `compose.yaml` kommt nur von Hand an den Server. Deshalb nach dem Merge, **bevor** die
+Auslieferung den Server erreicht oder gleich danach:
+
+```sh
+sudo git -C /opt/geschenke pull                                   # neue compose.yaml, deploy.sh, Caddyfile
+sudo /opt/geschenke/deploy/deploy.sh sha-<commit des Merges>     # nur nötig, wenn die CI vor dem pull ausgeliefert hat
+sudo docker compose --project-directory /opt/geschenke/deploy ps  # caddy mit Image ...-web, alle "healthy"
+curl -sI https://<domain>/ | head -n 1                            # HTTP/2 200
+```
+
+Am besten gleich nach dem Merge, solange noch der Workflow „Backend“ läuft: Dann liefert die CI schon mit den neuen
+Dateien aus. Läuft die CI vor dem `pull`, liefert sie mit der alten `compose.yaml` nur das Backend aus. Das schadet
+nicht, die Probe von außen meldet dann aber `GET /` → 404 und der Lauf wird rot. Das Frontend fehlt nur bis zum
+Aufruf von `deploy.sh` oben. Neu laden muss Caddy nichts: Das `Caddyfile` steckt im Image, der Container wird mit
+dem neuen Image neu angelegt.
+
+**Rollback** geht nur auf Stände ab dieser Umstellung: Für ältere gibt es kein Image `web`, `docker compose` bricht
+dann beim Holen ab. Scheitert gleich der erste Deploy mit Frontend, nimmt `deploy.sh` deshalb den alten Stand nicht
+von selbst zurück. Dann von Hand:
+
+```sh
+sudo git -C /opt/geschenke checkout <commit vor der Umstellung> -- deploy   # alte compose.yaml und alte Skripte
+sudo /opt/geschenke/deploy/deploy.sh <letzter guter Tag aus verlauf.log>
+sudo git -C /opt/geschenke checkout main -- deploy                          # danach wieder auf den neuen Stand
+```
 
 ## Einrichtung des Servers (einmalig)
 
@@ -156,8 +219,9 @@ sudo git -C /opt/geschenke config core.sshCommand "ssh -i /root/.ssh/geschenke-r
 ```
 
 Der Checkout gehört root: `deploy.sh` läuft als root, also darf es nur ändern können, wer ohnehin root ist.
-Ändern sich `compose.yaml`, `Caddyfile` oder die Skripte, holt `<admin>` den neuen Stand von Hand
-(`sudo git -C /opt/geschenke pull`) und liefert danach aus. Die CI kann diese Dateien am Server nicht ändern.
+Ändern sich `compose.yaml` oder die Skripte, holt `<admin>` den neuen Stand von Hand
+(`sudo git -C /opt/geschenke pull`) und liefert danach aus. Die CI kann diese Dateien am Server nicht ändern. Das
+`Caddyfile` kommt dagegen im Image `web` mit jedem Deploy (Abschnitt „Frontend“).
 
 ### 6. Einstellungen, Geheimnisse und Seiten (am Server)
 

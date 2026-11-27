@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 #
-# Bringt einen Stand des Backends, den die CI gebaut hat, am Server in Betrieb:
+# Bringt einen Stand, den die CI gebaut hat (Images backend und web mit demselben Tag), am Server in Betrieb:
 #   sudo /opt/geschenke/deploy/deploy.sh <tag>          z. B. sha-3b31f3e
 #   sudo /opt/geschenke/deploy/deploy.sh --rollback     zurück zum letzten guten Stand vor dem jetzigen
 # Gestartet von Hand oder vom Workflow deploy.yml über SSH (Benutzer deploy, deploy-ssh.sh). Anleitung: README.md.
 #
 # 1. Sicherung der Datenbank und der Bilder in backups/ (eine Migration der Datenbank lässt sich nicht zurückdrehen)
 # 2. GM_BACKEND_TAG=<tag> in .env (compose.yaml nimmt den Tag von dort)
-# 3. Image holen, Dienste starten und warten, bis alle laufen und gesund sind
-# 4. Probe über Caddy mit dem echten Zertifikat: GET /api/v1/auth/csrf muss 204 liefern
+# 3. Images holen, Dienste starten und warten, bis alle laufen und gesund sind
+# 4. Probe über Caddy mit dem echten Zertifikat: GET /api/v1/auth/csrf muss 204 liefern, GET / (Frontend) 200
 # 5. Schlägt etwas fehl: letzter guter Stand wieder in Betrieb (Rollback), das Skript endet mit Fehler
 # Jeder Lauf steht in verlauf.log (Zeit, Ergebnis, Tag, Tag davor), seine ganze Ausgabe in deploy.log.
 set -euo pipefail
@@ -181,12 +181,16 @@ probe() {
         sleep 5
     done
     log "Probe: https://$domain/api/v1/auth/csrf -> $code"
-    [[ $code == 204 ]]
+    [[ $code == 204 ]] || return 1
+    # das Frontend aus dem Image web
+    code=$(status /)
+    log "Probe: https://$domain/ -> $code"
+    [[ $code == 200 ]]
 }
 # $1 = ja: Image vorher aus der Registry holen
 starten() {
     if [[ $1 == ja ]]; then
-        compose pull --quiet backend </dev/null || return 1
+        compose pull --quiet backend caddy </dev/null || return 1
     fi
     compose up -d --wait --wait-timeout "$WARTEN" </dev/null && probe
 }
@@ -204,7 +208,7 @@ fi
 
 log "$tag ist FEHLGESCHLAGEN"
 compose ps </dev/null || true
-compose logs --tail 40 backend </dev/null || true
+compose logs --tail 40 backend caddy </dev/null || true
 verlauf fehlgeschlagen "$tag" "$vorher"
 if [[ -z $zurueck || $zurueck == "$tag" ]]; then
     log "kein anderer Stand, auf den es zurückgehen könnte; Fehler beheben und neu ausliefern"

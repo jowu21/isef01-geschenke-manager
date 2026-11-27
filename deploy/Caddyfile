@@ -1,7 +1,9 @@
 # KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 #
 # Caddy nimmt alle Anfragen von außen an: Er holt und erneuert das Zertifikat für GM_DOMAIN selbst (Let's Encrypt),
-# leitet http auf https um und reicht /api/* an das Backend weiter. GM_DOMAIN kommt aus .env.
+# leitet http auf https um, reicht /api/* an das Backend weiter und liefert alles andere aus dem gebauten Frontend
+# (/srv/app). GM_DOMAIN kommt aus .env. Diese Datei steckt im Image "web" (web.Dockerfile) und kommt mit jedem
+# Deploy an den Server, nicht über den Checkout dort.
 #
 # Caddy setzt bei jeder weitergereichten Anfrage X-Forwarded-For (Adresse des Clients) und X-Forwarded-Proto neu;
 # Werte, die ein Client selbst mitschickt, verwirft er. Darauf verlässt sich das Backend bei der Sperre je Adresse
@@ -12,6 +14,10 @@
 		Strict-Transport-Security "max-age={$GM_HSTS_SEKUNDEN}"
 		# Dateien werden nur als der Typ behandelt, den der Server nennt
 		X-Content-Type-Options "nosniff"
+		# Der Browser lädt Skripte, Stile, Schriften und Daten nur von dieser Adresse. Bilder auch als data: (Vorschau
+		# eines gewählten Bildes vor dem Hochladen) und blob:. Keine Plugins, kein <base>, Formulare nur hierher, und
+		# keine fremde Seite darf die Anwendung in einem Rahmen zeigen (Schutz vor Clickjacking).
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 		# nicht verraten, welcher Server antwortet
 		-Server
 	}
@@ -41,15 +47,36 @@
 	}
 
 	# Geteilte Geschenkelisten: Der Link selbst ist der Zugang. Er darf deshalb weder an andere Seiten
-	# weitergegeben werden (Referrer) noch in Suchmaschinen landen. Die Seite selbst kommt mit dem Frontend.
-	handle /geteilt/* {
+	# weitergegeben werden (Referrer) noch in Suchmaschinen landen. Die Seite ist das Frontend selbst. App.vue
+	# erkennt /geteilt/<token> und lädt die Liste über /api/v1/public/shares/<token>.
+	@geteilt path /geteilt /geteilt/*
+	handle @geteilt {
 		header Referrer-Policy "no-referrer"
 		header X-Robots-Tag "noindex, nofollow"
-		respond 404
+		header Cache-Control "no-cache"
+		root * /srv/app
+		rewrite * /index.html
+		file_server
 	}
 
-	# Alles andere gibt es noch nicht (später: das Frontend)
+	# Dateien des Frontends mit Prüfwert im Namen (index-3f9a1c.js): Sie ändern sich nie, der Browser darf sie ein
+	# Jahr behalten. Fehlt eine, bleibt es bei 404 (kein index.html, das sonst als Skript ein Jahr im Speicher läge).
+	handle /assets/* {
+		@vorhanden file {
+			root /srv/app
+		}
+		header @vorhanden Cache-Control "public, max-age=31536000, immutable"
+		root * /srv/app
+		file_server
+	}
+
+	# Alles andere: das Frontend. Gibt es den Pfad als Datei (favicon.svg), kommt sie, sonst index.html. Der Browser
+	# fragt bei jedem Aufruf nach, ob es einen neuen Stand gibt (no-cache), damit nach einem Deploy niemand mit dem
+	# alten arbeitet.
 	handle {
-		respond 404
+		header Cache-Control "no-cache"
+		root * /srv/app
+		try_files {path} /index.html
+		file_server
 	}
 }
