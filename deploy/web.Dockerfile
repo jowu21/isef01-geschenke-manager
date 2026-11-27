@@ -1,7 +1,8 @@
 # KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 #
 # Image "web" für den Dienst caddy am Server: Caddy samt Caddyfile und dem gebauten Vue-Frontend. Die erste Stufe
-# baut das Frontend (npm ci, npm run build), die zweite enthält nur Caddy und die fertigen Dateien aus dist/.
+# baut das Frontend (npm ci, npm run build), die zweite baut Caddy selbst (Begründung dort), die dritte enthält nur
+# Caddy und die fertigen Dateien aus dist/.
 # Gebaut wird mit dem Wurzelordner des Repositorys als Kontext:
 #   docker build -f deploy/web.Dockerfile -t geschenke-web .
 # Was in den Kontext kommt, regelt web.Dockerfile.dockerignore daneben (nur frontend/ und das Caddyfile).
@@ -17,8 +18,19 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
-# ---- Stufe 2: ausliefern
-# derselbe Stand von Caddy wie bisher in compose.yaml
+# ---- Stufe 2: Caddy selbst bauen
+# Das Programm caddy im offiziellen Image 2.11.9 enthält golang.org/x/net v0.60.0 mit der Lücke CVE-2026-78661 (HIGH,
+# behoben in v0.62.0). Trivy hält deshalb die Auslieferung an. Ein offizielles Image mit dem Fix gibt es noch nicht.
+# Darum baut xcaddy hier dieselbe Version 2.11.9 aus den Quellen, mit golang.org/x/net in der korrigierten Fassung,
+# ohne zusätzliche Module. Sobald ein Release von Caddy den Fix enthält: diese Stufe und das COPY unten streichen und
+# nur noch das offizielle Image nehmen.
+FROM caddy:2.11.9-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee41e11405873e5931f37 AS caddy
+RUN CGO_ENABLED=0 xcaddy build v2.11.9 --output /usr/bin/caddy \
+    --replace golang.org/x/net=golang.org/x/net@v0.62.0
+
+# ---- Stufe 3: ausliefern
+# das offizielle Image als Grundlage (Benutzer, Ordner, Einstellungen), nur das Programm caddy aus Stufe 2
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /src/dist/ /srv/app/
