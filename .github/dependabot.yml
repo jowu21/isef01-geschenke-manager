@@ -31,6 +31,11 @@ updates:
       - /deploy
     schedule:
       interval: weekly
+    groups:
+      # Caddy-Builder und Caddy-Laufzeit in web.Dockerfile immer zusammen auf dieselbe Version
+      caddy:
+        patterns:
+          - "caddy"
   # Images der Dienste in den compose-Dateien (lokal und am Server)
   - package-ecosystem: docker-compose
     directories:
