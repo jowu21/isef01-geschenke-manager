@@ -82,6 +82,11 @@ public final class GiftBody {
         return set("reaction", reaction);
     }
 
+    /** Tags des Eintrags (E12.3). */
+    public GiftBody tagIds(List<String> tagIds) {
+        return set("tagIds", tagIds);
+    }
+
     /** Beliebiges Feld setzen, auch {@code null} oder ein Feld, das nur der Server setzt (z. B. {@code status}). */
     public GiftBody set(String key, Object value) {
         fields.put(key, value);
