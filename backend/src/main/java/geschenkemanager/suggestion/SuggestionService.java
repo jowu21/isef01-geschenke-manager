@@ -178,6 +178,11 @@ public class SuggestionService {
      * (E12.2). Jeder Schlüssel aus dem Katalog geht, auch wenn er gerade nicht vorgeschlagen wird. Eine Idee, deren
      * Titel die Person schon als Eintrag hat, wird übersprungen. Alles in einer Transaktion: ganz oder gar nicht.
      *
+     * <p>Zuerst wird die Person gesperrt, erst danach werden ihre vorhandenen Titel gelesen. Kommt dieselbe Anfrage
+     * zweimal fast gleichzeitig (Doppelklick), wartet die zweite an der Sperre, sieht dann die Ideen der ersten und
+     * überspringt sie. Ohne die Sperre läsen beide die Titel, bevor eine gespeichert hat, und legten alles doppelt an.
+     * Die Reihenfolge der Sperren ist wie überall: erst die Person, dann Einträge.
+     *
      * <p>Geprüft wird in der Reihenfolge 404 (Person) → 400 (Eingabe): {@code keys} fehlt oder ist leer →
      * {@code REQUIRED}, derselbe Schlüssel zweimal → {@code DUPLICATE}, kein Schlüssel aus dem Katalog →
      * {@code UNKNOWN_REFERENCE}, je mit Index.
@@ -186,7 +191,7 @@ public class SuggestionService {
      */
     @Transactional
     public List<Gift> accept(UUID accountId, UUID personId, JsonNode body) {
-        persons.get(accountId, personId);
+        persons.lock(accountId, personId);
         JsonInput input = new JsonInput(body);
         input.require("keys");
         List<String> keys =

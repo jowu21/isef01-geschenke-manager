@@ -78,6 +78,18 @@ public class PersonService {
         return person(row, occasionIds, tagIds, LocalDate.now(clock));
     }
 
+    /**
+     * Sperrt die Person bis zum Ende der laufenden Transaktion gegen jede andere Änderung; 404, wenn es sie in diesem
+     * Konto nicht gibt. Für Abläufe, die erst lesen und dann schreiben und dabei nicht zweimal gleichzeitig für
+     * dieselbe Person laufen dürfen (Vorschläge übernehmen): Der zweite Aufruf wartet hier, bis der erste fertig ist.
+     */
+    @Transactional
+    public void lock(UUID accountId, UUID id) {
+        if (persons.lock(accountId, id).isEmpty()) {
+            throw ApiException.of(ProblemCode.NOT_FOUND);
+        }
+    }
+
     /** Legt eine Person an, weist sie den genannten Anlässen zu und speichert ihre Tags. */
     @Transactional
     public Person create(UUID accountId, JsonNode body) {
