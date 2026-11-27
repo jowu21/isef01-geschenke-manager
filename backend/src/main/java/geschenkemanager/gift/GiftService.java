@@ -139,6 +139,25 @@ public class GiftService {
     }
 
     /**
+     * Legt für die Person eine Idee an, die nur einen Titel hat, mit der Aufgabe „Besorgen“. So werden Vorschläge
+     * übernommen (E12.2); der Titel kommt dort aus dem Katalog und ist schon geprüft. 404, wenn es die Person in
+     * diesem Konto nicht gibt.
+     */
+    @Transactional
+    public Gift createIdea(UUID accountId, UUID personId, String title) {
+        // gesperrt, damit die Person nicht gleichzeitig gelöscht wird
+        if (gifts.lockRecipient(accountId, personId).isEmpty()) {
+            throw notFound();
+        }
+        UUID id = UUID.randomUUID();
+        OffsetDateTime createdAt = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+        GiftRepository.Content content = new GiftRepository.Content(title, null, null, null);
+        gifts.insert(accountId, id, personId, Phase.IDEA, content, null, null, createdAt);
+        gifts.insertTask(id, Task.DEFAULT_TEXT);
+        return get(accountId, id);
+    }
+
+    /**
      * Ändert den Inhalt; der Status bleibt (Vertrag updateGift). Alle Schlüssel sind Pflicht, welche Werte erlaubt
      * sind, hängt vom Status ab.
      */

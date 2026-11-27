@@ -132,3 +132,14 @@ $env:GESCHENKE_ACCOUNTS_0_TESTACCOUNT = "true"
   `export NAME="Wert"`).
 - `GESCHENKE_ACCOUNTS_0_…`: die Einstellung `geschenke.accounts[0].…` der Anwendung; ein zweites Konto heißt
   `…_1_…`.
+
+### Vorschläge: Katalog und Punkte
+
+Die Vorschläge (`GET /persons/{id}/suggestions`) entstehen nach festen Regeln, ohne KI. Zwei Dateien bestimmen das
+Ergebnis:
+
+- [`SuggestionCatalog.java`](src/main/java/geschenkemanager/suggestion/SuggestionCatalog.java): die Themen mit ihren
+  Stichwörtern und Ideen. Neue Ideen oder Stichwörter kommen hier dazu; die Regeln dafür stehen im Kopf der Datei.
+- [`SuggestionScores.java`](src/main/java/geschenkemanager/suggestion/SuggestionScores.java): die Punktetabelle, also
+  wie stark ein vergangenes Geschenk je Reaktion, eine Geschenkidee und ein Interessen-Tag der Person zählen. **Das
+  ist die eine Stelle, an der die Gewichtung angepasst wird.**
