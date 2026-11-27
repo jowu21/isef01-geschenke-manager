@@ -28,7 +28,7 @@ Vorschläge aus einer festen Themen- und Ideenliste im Code, keine Admin-Oberfl�
 
 ### ENT-06
 
-Bilder: Upload bis 15 MB (JPEG, PNG, WebP, HEIC), serverseitig nach WebP (maximale Breite vorläufig 1600 px, wird in der Implementierung festgelegt; Qualität ca. 80 %), Ablage auf der Serverplatte (Docker-Volume). HEIC früh auf Machbarkeit prüfen.
+Bilder: Upload bis 15 MB (JPEG, PNG, WebP, HEIC), serverseitig nach WebP (längste Seite höchstens 1600 px, kleinere Bilder werden nicht vergrößert, Qualität ca. 80 %), Ablage auf der Serverplatte (Docker-Volume). HEIC früh auf Machbarkeit prüfen.
 
 ### ENT-07
 
