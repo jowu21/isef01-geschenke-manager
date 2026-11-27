@@ -7,7 +7,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -24,6 +29,10 @@ import org.springframework.web.multipart.MultipartFile;
  *       Dateien (415) ab.
  * </ol>
  *
+ * <p>Höchstens {@value #MAX_PARALLEL} Bilder werden gleichzeitig umgewandelt. Jede Umwandlung braucht Rechenzeit,
+ * Arbeitsspeicher und für Sekunden eine große Zwischendatei; viele auf einmal würden den kleinen Server überlasten.
+ * Weitere Uploads warten in der Reihenfolge ihres Eintreffens auf einen freien Platz.
+ *
  * <p>Diese Klasse kennt keine Einträge. Wem das Bild gehört, trägt der Aufrufer danach in die Datenbank ein.
  */
 @Service
@@ -34,6 +43,20 @@ public class ImageService {
      * ganze Anfrage (die ist um den Rahmen des Formulars etwas größer, siehe {@code RequestSizeFilter}).
      */
     public static final long MAX_BYTES = 15L * 1024 * 1024;
+
+    /** So viele Umwandlungen laufen höchstens gleichzeitig. */
+    static final int MAX_PARALLEL = 2;
+
+    /** So lange wartet ein Upload höchstens auf einen freien Platz. */
+    static final Duration MAX_WAIT = Duration.ofSeconds(30);
+
+    private static final Logger LOG = LoggerFactory.getLogger(ImageService.class);
+
+    /**
+     * Die Plätze für Umwandlungen. Wer umwandeln will, nimmt sich einen Platz und gibt ihn danach zurück. „Fair“
+     * ({@code true}) heißt: Wer zuerst wartet, kommt zuerst dran.
+     */
+    private final Semaphore slots = new Semaphore(MAX_PARALLEL, true);
 
     private final ImageConverter converter;
     private final ImageStore store;
@@ -49,6 +72,10 @@ public class ImageService {
      * <p>Umgewandelt wird in einem Arbeitsordner. Erst das fertige Bild kommt in die Ablage. Scheitert die Umwandlung,
      * bleibt dort deshalb nichts liegen, auch keine leere Datei.
      *
+     * <p>Ist nach {@link #MAX_WAIT} noch kein Platz für die Umwandlung frei, endet der Aufruf mit 500
+     * {@code INTERNAL_ERROR}. Der Vertrag kennt für „Server gerade überlastet“ keinen eigenen Code (ein 503 gibt es
+     * dort nicht); mit dem Bild ist dann nichts falsch, deshalb passen 413 und 415 nicht.
+     *
      * @return die Kennung des neuen Bildes
      * @throws ApiException 413 oder 415, wenn die Datei abgelehnt wird
      */
@@ -56,11 +83,37 @@ public class ImageService {
         if (file.getSize() > MAX_BYTES) {
             throw ApiException.of(ProblemCode.FILE_TOO_LARGE);
         }
-        Path workDir = null;
+        ImageFormat format;
         try {
-            ImageFormat format = ImageFormat.detect(firstBytes(file))
+            format = ImageFormat.detect(firstBytes(file))
                     .orElseThrow(() -> ApiException.of(ProblemCode.UNSUPPORTED_IMAGE));
-            workDir = store.newWorkDir();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        waitForSlot();
+        try {
+            return convertAndSave(accountId, file, format);
+        } finally {
+            slots.release();
+        }
+    }
+
+    /** Wartet auf einen freien Platz für die Umwandlung, höchstens {@link #MAX_WAIT}. */
+    private void waitForSlot() {
+        try {
+            if (!slots.tryAcquire(MAX_WAIT.toSeconds(), TimeUnit.SECONDS)) {
+                LOG.warn("Bild nicht angenommen: nach {} s kein Platz für die Umwandlung frei", MAX_WAIT.toSeconds());
+                throw ApiException.of(ProblemCode.INTERNAL_ERROR);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Warten auf die Umwandlung unterbrochen", e);
+        }
+    }
+
+    private UUID convertAndSave(UUID accountId, MultipartFile file, ImageFormat format) {
+        Path workDir = store.newWorkDir();
+        try {
             file.transferTo(workDir.resolve(ImageConverter.UPLOAD));
             Path webp = converter.toWebp(workDir, format);
             UUID imageId = UUID.randomUUID();
@@ -69,9 +122,7 @@ public class ImageService {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } finally {
-            if (workDir != null) {
-                store.deleteWorkDir(workDir);
-            }
+            store.deleteWorkDir(workDir);
         }
     }
 

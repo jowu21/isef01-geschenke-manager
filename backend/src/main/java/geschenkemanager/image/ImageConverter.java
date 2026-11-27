@@ -15,7 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Wandelt ein hochgeladenes Bild in WebP um (ENT-06): höchstens {@value #MAX_WIDTH} Pixel breit, Qualität
+ * Wandelt ein hochgeladenes Bild in WebP um (ENT-06): die längste Seite höchstens {@value #MAX_SIDE} Pixel, Qualität
  * {@value #QUALITY}, ohne Metadaten (kein EXIF, kein GPS, kein XMP), gedreht nach der Ausrichtung aus EXIF.
  *
  * <p>Die Arbeit macht das Programm {@code vips} (libvips, für HEIC mit libheif), denn reines Java kann weder HEIC lesen
@@ -30,13 +30,17 @@ import org.springframework.stereotype.Component;
  *       nicht erst entpackt.
  *   <li>{@code vips <leser> upload dekodiert.tif}: Der Leser wird ausdrücklich genannt ({@link ImageFormat#loader()}),
  *       passend zum Format, das die Anwendung an den ersten Bytes erkannt hat. libvips sucht ihn nicht selbst aus. Das
- *       Ergebnis ist eine unkomprimierte Zwischendatei. Eine abgeschnittene oder kaputte Datei fällt hier auf → 415.
+ *       Ergebnis ist eine unkomprimierte Zwischendatei. Sie kann groß werden: gemessen bis etwa 400 MB (PNG mit 50
+ *       Megapixeln, 16 Bit je Farbe und Transparenz), bei einem Foto vom Handy mit 12 Megapixeln 36 MB. Eine
+ *       abgeschnittene oder kaputte Datei fällt hier auf → 415.
  *   <li>{@code vips thumbnail dekodiert.tif bild.webp}: verkleinert (nie vergrößert), dreht und schreibt WebP ohne
  *       Metadaten. Dieser Aufruf liest nur noch die eigene Zwischendatei.
  * </ol>
  *
  * <p>Jeder Aufruf läuft mit {@code VIPS_BLOCK_UNTRUSTED=1}: libvips schaltet damit alle Leser ab, die nicht für Dateien
- * aus fremder Quelle gedacht sind.
+ * aus fremder Quelle gedacht sind. {@code VIPS_CONCURRENCY=1} lässt jeden Aufruf nur auf einem Prozessorkern rechnen.
+ * Zusammen mit der Grenze von zwei gleichzeitigen Umwandlungen ({@link ImageService}) bleibt die Last am Server so
+ * berechenbar.
  */
 @Component
 public class ImageConverter {
@@ -47,11 +51,11 @@ public class ImageConverter {
     /** Größte Zahl an Pixeln (Breite mal Höhe), etwa 50 Megapixel; ein Foto vom Handy hat 12 bis 48. */
     static final long MAX_PIXELS = 50_000_000;
 
-    /** Größte Breite des gespeicherten Bildes in Pixeln (ENT-06). */
-    static final int MAX_WIDTH = 1600;
-
-    /** Größte Höhe: mehr als 16383 Pixel je Seite kann WebP nicht speichern. */
-    static final int MAX_HEIGHT = 16_383;
+    /**
+     * Größte Länge der längeren Seite des gespeicherten Bildes in Pixeln, egal ob Quer- oder Hochformat: Ein Foto mit
+     * 4000 × 3000 wird 1600 × 1200, eines mit 3000 × 4000 wird 1200 × 1600. Kleinere Bilder bleiben, wie sie sind.
+     */
+    static final int MAX_SIDE = 1600;
 
     /** Qualität des WebP von 1 bis 100 (ENT-06: ca. 80 %). */
     static final int QUALITY = 80;
@@ -91,6 +95,7 @@ public class ImageConverter {
         }
 
         // Hinter dem Namen der Zieldatei stehen die Optionen für das Schreiben in eckigen Klammern.
+        // Die Zahl nach der Zieldatei ist die größte Breite, "--height" die größte Höhe; das Seitenverhältnis bleibt.
         // "--size down": nur verkleinern. Gedreht wird nach der Ausrichtung, die der Leser aus EXIF übernommen hat.
         Result written = run(
                 workDir,
@@ -98,9 +103,9 @@ public class ImageConverter {
                 "thumbnail",
                 "dekodiert.tif",
                 "bild.webp[Q=" + QUALITY + ",keep=none]",
-                String.valueOf(MAX_WIDTH),
+                String.valueOf(MAX_SIDE),
                 "--height",
-                String.valueOf(MAX_HEIGHT),
+                String.valueOf(MAX_SIDE),
                 "--size",
                 "down");
         if (!written.ok()) {
@@ -155,10 +160,16 @@ public class ImageConverter {
                 .redirectOutput(output.toFile())
                 .redirectError(errors.toFile());
         builder.environment().put("VIPS_BLOCK_UNTRUSTED", "1");
+        builder.environment().put("VIPS_CONCURRENCY", "1");
         try {
             Process process = builder.start();
             if (!process.waitFor(TIMEOUT.toSeconds(), TimeUnit.SECONDS)) {
+                // Beenden und kurz warten, bis der Prozess wirklich weg ist: Solange er läuft, hält er Dateien im
+                // Arbeitsordner offen, den der Aufrufer gleich löscht.
                 process.destroyForcibly();
+                if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                    LOG.error("{} ließ sich nach der Zeitgrenze nicht beenden", command[0]);
+                }
                 return new Result(false, "", "Zeitgrenze von " + TIMEOUT.toSeconds() + " s überschritten");
             }
             // ISO 8859-1 liest jedes Byte; Meldungen können Bytes aus der Datei enthalten, die kein UTF-8 sind

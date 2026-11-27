@@ -137,13 +137,16 @@ $env:GESCHENKE_ACCOUNTS_0_TESTACCOUNT = "true"
 ### Bilder
 
 Ein hochgeladenes Bild (`PUT /gifts/{id}/image`: JPEG, PNG, WebP oder HEIC bis 15 MB) wandelt das Backend mit `vips`
-in WebP um (höchstens 1600 Pixel breit, ohne Metadaten) und legt es als Datei ab:
+in WebP um (längste Seite höchstens 1600 Pixel, ohne Metadaten) und legt es als Datei ab:
 `<Bildverzeichnis>/<Konto>/<Kennung des Bildes>.webp`. In der Datenbank steht nur die Kennung.
 
 - Das Bildverzeichnis ist die Einstellung `geschenke.images.dir`: beim Start aus dem Quelltext der Ordner
   `backend/bilder` (Git übernimmt ihn nicht), im Container `/app/bilder` mit einem Docker-Volume.
 - Mit `spring-boot:run` unter Windows lässt sich kein Bild hochladen, weil `vips` fehlt (Antwort 500). Dafür das
   Backend mit `docker compose up --build` starten.
+- Höchstens zwei Bilder werden gleichzeitig umgewandelt, weitere Uploads warten bis zu 30 Sekunden auf einen Platz.
+  Während einer Umwandlung liegt im Bildverzeichnis (Ordner `tmp`) für Sekunden eine unkomprimierte Zwischendatei:
+  bei einem Foto mit 12 Megapixeln 36 MB, im äußersten Fall etwa 400 MB.
 - Die Umwandlung steht in
   [`ImageConverter.java`](src/main/java/geschenkemanager/image/ImageConverter.java), die Ablage und das Löschen der
   Dateien in [`ImageStore.java`](src/main/java/geschenkemanager/image/ImageStore.java).
