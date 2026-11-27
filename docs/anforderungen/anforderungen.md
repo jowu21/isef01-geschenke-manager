@@ -151,7 +151,7 @@ Vorgaben der Aufgabenstellung (MS 4) und des Datenschutzrechts.
 | R.7 | MUST | Konto löschen entfernt alle Daten einschließlich der Teilen-Links, auch bei Testkonten (Recht auf Löschung); über eine minimale Kontoseite (Konto löschen, Abmelden). |
 | R.8 | COULD | Profilseite (Name, E-Mail, Passwort ändern, Standard-Vorlaufzeit E6.3). |
 | R.9 | SHOULD | Responsiv für Smartphone und Tablet (Maßstab QZ-05). |
-| R.10 | SHOULD | „Testdaten zurücksetzen“ auf der Kontoseite setzt die Daten des eigenen Kontos auf die Beispieldaten zurück; nur für Testkonten. Die Beispieldaten liegen relativ zum aktuellen Datum, damit Benachrichtigungen sofort sichtbar sind. |
+| R.10 | SHOULD | Testdaten lassen sich per Skript exportieren und wieder importieren (über die API). Keine Funktion in der Anwendung. |
 | R.11 | MUST | Die Liefergegenstände der Meilensteine (u. a. Dokumentation, Testabschlussbericht, Zugang zum Repository) gemäß Aufgabenstellung. |
 
 ## Nicht in dieser Version (WON'T)
