@@ -49,8 +49,6 @@ class OpenApiContractTest {
 
     /** Noch nicht umgesetzt ({@code operationId}); schrumpft mit jedem PR. */
     static final Set<String> NOT_YET_IMPLEMENTED = Set.of(
-            // Konto (getCsrf, login, logout, getAccount, deleteAccount umgesetzt)
-            "resetTestData",
             // Bilder
             "putGiftImage",
             "getGiftImage",
