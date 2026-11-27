@@ -36,7 +36,8 @@ public record PublicShare(List<PersonGroup> persons) {
      *
      * @param title Titel
      * @param url Link oder {@code null}
-     * @param imageUrl Adresse der Bildkopie. Solange es keine Bilder gibt, immer {@code null}
+     * @param imageUrl Adresse der Bildkopie ({@code /api/v1/public/shares/{token}/images/{imageId}}) oder {@code null}
+     *     ohne Bild
      * @param occasionName Name des Anlasses, für den die Idee geplant war, oder {@code null}
      */
     public record Item(String title, String url, String imageUrl, String occasionName) {}

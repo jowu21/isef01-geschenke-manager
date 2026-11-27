@@ -4,6 +4,7 @@ package geschenkemanager.share;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,8 +27,9 @@ class ShareRepository {
      * @param title Titel
      * @param url Link oder {@code null}
      * @param occasionName Name des Anlasses oder {@code null}
+     * @param imageId Kennung der Bildkopie oder {@code null}. Eine eigene Kennung, nicht die des Bildes am Eintrag
      */
-    record ItemRow(UUID personId, String title, String url, String occasionName) {}
+    record ItemRow(UUID personId, String title, String url, String occasionName, UUID imageId) {}
 
     private final JdbcClient jdbc;
 
@@ -81,8 +83,8 @@ class ShareRepository {
 
     void insertItem(UUID shareId, UUID giftId, int position, ItemRow item) {
         jdbc.sql("""
-                insert into share_item (share_id, person_id, gift_id, position, title, url, occasion_name)
-                values (:shareId, :personId, :giftId, :position, :title, :url, :occasionName)
+                insert into share_item (share_id, person_id, gift_id, position, title, url, occasion_name, image_id)
+                values (:shareId, :personId, :giftId, :position, :title, :url, :occasionName, :imageId)
                 """)
                 .param("shareId", shareId)
                 .param("personId", item.personId())
@@ -91,6 +93,7 @@ class ShareRepository {
                 .param("title", item.title())
                 .param("url", item.url())
                 .param("occasionName", item.occasionName())
+                .param("imageId", item.imageId())
                 .update();
     }
 
@@ -102,7 +105,7 @@ class ShareRepository {
      */
     List<ItemRow> findItems(String tokenHash) {
         return jdbc.sql("""
-                select sp.person_id, si.title, si.url, si.occasion_name
+                select sp.person_id, si.title, si.url, si.occasion_name, si.image_id
                 from share s
                 join share_person sp on sp.share_id = s.id
                 join share_item si on si.share_id = sp.share_id and si.person_id = sp.person_id
@@ -114,11 +117,59 @@ class ShareRepository {
                         row.getObject("person_id", UUID.class),
                         row.getString("title"),
                         row.getString("url"),
-                        row.getString("occasion_name")))
+                        row.getString("occasion_name"),
+                        row.getObject("image_id", UUID.class)))
                 .list();
     }
 
+    /**
+     * Das Konto, dem der Link mit diesem Token-Hash gehört, wenn eine seiner kopierten Ideen genau diese Bildkopie
+     * hat. Leer, wenn es den Link nicht gibt oder das Bild nicht zu ihm gehört: So lässt sich über ein Token kein Bild
+     * eines anderen Links und kein Bild eines Eintrags abrufen.
+     */
+    Optional<UUID> findAccountOfImage(String tokenHash, UUID imageId) {
+        return jdbc.sql("""
+                select s.account_id
+                from share s
+                join share_item si on si.share_id = s.id
+                where s.token_hash = :tokenHash and si.image_id = :imageId
+                """)
+                .param("tokenHash", tokenHash)
+                .param("imageId", imageId)
+                .query(UUID.class)
+                .optional();
+    }
+
     // ---------------------------------------------------------------- aufräumen
+
+    /** Die Bildkopien aller Links des Kontos, in denen die Person vorkommt (auch die der anderen Personen darin). */
+    List<UUID> imageIdsOfSharesWithPerson(UUID accountId, UUID personId) {
+        return jdbc.sql("""
+                select si.image_id
+                from share_item si
+                join share s on s.id = si.share_id
+                where s.account_id = :accountId and si.image_id is not null
+                  and s.id in (select share_id from share_person where person_id = :personId)
+                """)
+                .param("accountId", accountId)
+                .param("personId", personId)
+                .query(UUID.class)
+                .list();
+    }
+
+    /** Die Bildkopien eines Eintrags in allen Links des Kontos. */
+    List<UUID> imageIdsOfGift(UUID accountId, UUID giftId) {
+        return jdbc.sql("""
+                select si.image_id
+                from share_item si
+                join share s on s.id = si.share_id
+                where s.account_id = :accountId and si.gift_id = :giftId and si.image_id is not null
+                """)
+                .param("accountId", accountId)
+                .param("giftId", giftId)
+                .query(UUID.class)
+                .list();
+    }
 
     /** Löscht jeden Link des Kontos, in dem die Person vorkommt, ganz (mit allen Personen und Ideen darin). */
     void deleteSharesWithPerson(UUID accountId, UUID personId) {
