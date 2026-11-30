@@ -14,7 +14,11 @@ const props = defineProps({
   ausgewaehlterEintragId: {
     type: [String, Number],
     default: null
-  }
+  },
+  neueIdeeAnforderung: {
+  type: Number,
+  default: 0
+}
 })
 
 async function zurGeschenkideeScrollen() {
@@ -193,7 +197,98 @@ function anlassIdFuerApi(anlassId) {
 
 const ausgewaehlterAnlass = ref('')
 const ausgewaehltePersonId = ref('')
+const personensuche = ref('')
+const personenlisteOffen = ref(false)
+const aktiverPersonenIndex = ref(-1)
 
+const ausgewaehltePerson = computed(() =>
+  personen.value.find(
+    person => person.id === ausgewaehltePersonId.value
+  )
+)
+
+const gefiltertePersonen = computed(() => {
+  const suchbegriff = personensuche.value.trim().toLowerCase()
+
+  return personen.value.filter(person =>
+    person.name.toLowerCase().includes(suchbegriff)
+  )
+})
+
+function personenlisteOeffnen() {
+  if (personenlisteOffen.value) return
+
+  personensuche.value = ''
+  aktiverPersonenIndex.value = -1
+  personenlisteOffen.value = true
+}
+
+function personenlisteSchliessen() {
+  personenlisteOffen.value = false
+  aktiverPersonenIndex.value = -1
+  personensuche.value = ''
+}
+
+function personensucheAendern(event) {
+  personensuche.value = event.target.value
+  ausgewaehltePersonId.value = ''
+  personenlisteOffen.value = true
+  aktiverPersonenIndex.value = -1
+}
+
+function personAuswaehlen(person) {
+  ausgewaehltePersonId.value = person.id
+  personenlisteSchliessen()
+}
+
+function personensucheTastatur(event) {
+  if (event.key === 'Escape') {
+    personenlisteSchliessen()
+    return
+  }
+
+  if (event.key === 'Tab') {
+    personenlisteSchliessen()
+    return
+  }
+
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    personenlisteOeffnen()
+
+    const anzahl = gefiltertePersonen.value.length
+
+    if (!anzahl) return
+
+    if (event.key === 'ArrowDown') {
+      aktiverPersonenIndex.value =
+        (aktiverPersonenIndex.value + 1) % anzahl
+    } else {
+      aktiverPersonenIndex.value =
+        aktiverPersonenIndex.value <= 0
+          ? anzahl - 1
+          : aktiverPersonenIndex.value - 1
+    }
+
+    nextTick(() => {
+      document.getElementById(
+        `person-option-${aktiverPersonenIndex.value}`
+      )?.scrollIntoView({ block: 'nearest' })
+    })
+  }
+
+  if (event.key === 'Enter' && personenlisteOffen.value) {
+    event.preventDefault()
+
+    const person =
+      gefiltertePersonen.value[aktiverPersonenIndex.value] ||
+      (gefiltertePersonen.value.length === 1
+        ? gefiltertePersonen.value[0]
+        : null)
+
+    if (person) personAuswaehlen(person)
+  }
+}
 const weihnachtenVerfuegbar = computed(() => {
   if (!ausgewaehltePersonId.value) return false
 
@@ -580,7 +675,8 @@ function bearbeitenAbbrechen() {
   bildDatei.value = null
 
   ausgewaehltePersonId.value = ''
-  ausgewaehlterAnlass.value = ''
+personenlisteSchliessen()
+ausgewaehlterAnlass.value = ''
 
   aufgaben.value = []
   neueAufgabe.value = ''
@@ -670,7 +766,20 @@ async function geschenkideenSeiteLaden() {
 
 
 onMounted(geschenkideenSeiteLaden)
+watch(
+  () => props.neueIdeeAnforderung,
+  async (anforderung) => {
+    if (!anforderung || apiLaedt.value) return
 
+    if (formularSichtbar.value) return
+
+    bearbeitenAbbrechen()
+    formularSichtbar.value = true
+
+    await nextTick()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
@@ -737,24 +846,98 @@ maxlength="200"
 
 <label for="person">Für welche Person?</label>
 
-
-<select
-  id="person"
-  v-model="ausgewaehltePersonId"
-  :disabled="bearbeiteteIdeeId !== null || apiLaedt"
-
+<div
+  class="personen-combobox"
+  @focusout="personenlisteSchliessen"
 >
+  <div class="personen-eingabe">
+    <input
+      id="person"
+      type="text"
+      role="combobox"
+      autocomplete="off"
+      aria-autocomplete="list"
+      aria-controls="personen-auswahlliste"
+      aria-required="true"
+      :aria-expanded="personenlisteOffen"
+      :aria-activedescendant="
+        personenlisteOffen && aktiverPersonenIndex >= 0
+          ? `person-option-${aktiverPersonenIndex}`
+          : undefined
+      "
+      :value="
+        personenlisteOffen
+          ? personensuche
+          : ausgewaehltePerson?.name || ''
+      "
+      :placeholder="
+        ausgewaehltePerson?.name ||
+        'Person suchen oder auswählen …'
+      "
+      :disabled="bearbeiteteIdeeId !== null || apiLaedt"
+      @focus="personenlisteOeffnen"
+      @click="personenlisteOeffnen"
+      @input="personensucheAendern"
+      @keydown="personensucheTastatur"
+    />
 
-  <option value="">Bitte Person auswählen</option>
+    <button
+      type="button"
+      class="personen-pfeil"
+      tabindex="-1"
+      aria-label="Personenliste umschalten"
+      :disabled="bearbeiteteIdeeId !== null || apiLaedt"
+      @mousedown.prevent
+      @click="
+        personenlisteOffen
+          ? personenlisteSchliessen()
+          : personenlisteOeffnen()
+      "
+    >
+      {{ personenlisteOffen ? '▴' : '▾' }}
+    </button>
+  </div>
 
-  <option
-    v-for="person in personen"
-    :key="person.id"
-    :value="person.id"
+  <div
+    v-if="personenlisteOffen"
+    class="personen-auswahlliste"
   >
-    {{ person.name }}
-  </option>
-</select>
+    <ul
+      id="personen-auswahlliste"
+      role="listbox"
+      aria-label="Verfügbare Personen"
+    >
+      <li
+        v-for="(person, index) in gefiltertePersonen"
+        :id="`person-option-${index}`"
+        :key="person.id"
+        role="option"
+        :aria-selected="person.id === ausgewaehltePersonId"
+        :class="{
+          'person-aktiv': index === aktiverPersonenIndex,
+          'person-ausgewaehlt':
+            person.id === ausgewaehltePersonId
+        }"
+        @mousedown.prevent
+        @click="personAuswaehlen(person)"
+      >
+        {{ person.name }}
+
+        <span v-if="person.id === ausgewaehltePersonId">
+          ✓
+        </span>
+      </li>
+    </ul>
+
+    <p
+      v-if="gefiltertePersonen.length === 0"
+      class="personensuche-hinweis"
+      role="status"
+    >
+      Keine passende Person gefunden.
+    </p>
+  </div>
+</div>
 <label for="beschreibung">Beschreibung (optional)</label>
 
 <textarea
@@ -1132,6 +1315,79 @@ button:disabled {
 
 .umwandeln-option input[type="checkbox"] {
   width: auto;
+}
+.personen-combobox {
+  position: relative;
+  width: 100%;
+  max-width: 450px;
+}
+
+.personen-eingabe {
+  position: relative;
+  width: 100%;
+}
+
+.personen-eingabe input {
+  padding-right: 44px;
+}
+
+.personen-eingabe .personen-pfeil {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  color: #253047;
+  border: none;
+  padding: 8px 12px;
+  margin: 0;
+  cursor: pointer;
+  font-size: 18px;
+}
+
+.personen-auswahlliste {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  background: white;
+  border: 1px solid #dce3ef;
+  border-radius: 8px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.personen-auswahlliste ul {
+  list-style: none;
+  padding: 4px;
+  margin: 0;
+}
+
+.personen-auswahlliste li {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.personen-auswahlliste li:hover,
+.personen-auswahlliste .person-aktiv {
+  background: #eff6ff;
+}
+
+.personen-auswahlliste .person-ausgewaehlt {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.personensuche-hinweis {
+  padding: 12px;
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
 }
 </style>
 

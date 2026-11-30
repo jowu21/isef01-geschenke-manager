@@ -6,6 +6,7 @@
 import { ref, onMounted, computed, nextTick } from 'vue'
 import { API_BASIS_URL, apiSchreiben } from '../api.js'
 import TagAuswahl from './TagAuswahl.vue'
+import ReaktionsAuswahl from './ReaktionsAuswahl.vue'
 
 const props = defineProps({
   ausgewaehlterEintragId: {
@@ -78,6 +79,8 @@ const vergangenePersonId = ref('')
 const vergangenesSchenkdatum = ref('')
 const vergangenerGeschenklink = ref('')
 const vergangeneTagIds = ref([])
+const vergangeneReaktion = ref(null)
+const schenkreaktion = ref(null)
 
 const bearbeitetesGeschenkId = ref(null)
 const formularSichtbar = ref(false)
@@ -426,11 +429,13 @@ function personGewechselt() {
 function geschenkAlsVerschenktMarkieren(geschenk) {
   zuVerschenkendesGeschenkId.value = geschenk.id
   schenkdatum.value = heutigesDatum
+  schenkreaktion.value = null
 }
 
 function verschenkenAbbrechen() {
   zuVerschenkendesGeschenkId.value = null
   schenkdatum.value = ''
+  schenkreaktion.value = null
 }
 
 function schenkdatumFuerApi() {
@@ -440,7 +445,8 @@ function schenkdatumFuerApi() {
 function verschenkenFuerApi(geschenk) {
   return {
     givenDate: schenkdatumFuerApi(),
-    occasionId: anlassIdFuerApi(geschenk.anlassId)
+    occasionId: anlassIdFuerApi(geschenk.anlassId),
+    reaction: schenkreaktion.value
   }
 }
 
@@ -491,7 +497,7 @@ function vergangenesGeschenkFuerApi() {
     givenDate: vergangenesSchenkdatum.value,
     occasionId: null,
     tagIds: [...vergangeneTagIds.value],
-    reaction: null
+    reaction: vergangeneReaktion.value
   }
 }
 
@@ -544,6 +550,7 @@ async function vergangenesGeschenkSpeichern() {
     vergangenesSchenkdatum.value = ''
     vergangenerGeschenklink.value = ''
     vergangeneTagIds.value = []
+    vergangeneReaktion.value = null
     vergangenesGeschenkFormularSichtbar.value = false
 
     await geschenkeSeiteLaden()
@@ -920,11 +927,19 @@ function aufgabenStatusErmitteln(geschenk) {
   v-model="vergangeneTagIds"
   :deaktiviert="apiLaedt"
 />
+<ReaktionsAuswahl
+  v-model="vergangeneReaktion"
+  :deaktiviert="apiLaedt"
+/>
   <div class="vergangenes-geschenk-aktionen">
     <button
       type="button"
       class="btn-bestaetigen"
-      @click="vergangenesGeschenkSpeichern"
+      @click="
+  vergangenesGeschenkFormularSichtbar = false;
+  vergangeneTagIds = [];
+  vergangeneReaktion = null
+"
       :disabled="apiLaedt || !apiDatenGeladen"
     >
       ✓ Geschenk speichern
@@ -1250,7 +1265,10 @@ function aufgabenStatusErmitteln(geschenk) {
     type="date"
     :max="heutigesDatum"
   />
-
+<ReaktionsAuswahl
+  v-model="schenkreaktion"
+  :deaktiviert="apiLaedt"
+/>
   <div class="schenkdatum-aktionen">
     <button
       type="button"

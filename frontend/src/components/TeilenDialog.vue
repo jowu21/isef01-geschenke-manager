@@ -1,6 +1,6 @@
 
 <script setup>
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, useId } from 'vue'
 import { apiSchreiben } from '../api.js'
 
 const props = defineProps({
@@ -11,8 +11,18 @@ const props = defineProps({
   deaktiviert: {
     type: Boolean,
     default: false
+  },
+  vorausgewaehltePersonId: {
+    type: String,
+    default: null
+  },
+  kompakt: {
+    type: Boolean,
+    default: false
   }
 })
+const dialogTitelId = useId()
+const freigabeLinkId = useId()
 
 const dialog = ref(null)
 const teilenButton = ref(null)
@@ -25,7 +35,14 @@ const apiFehler = ref('')
 const kopierHinweis = ref('')
 
 function teilenOeffnen() {
-  ausgewaehltePersonen.value = []
+  ausgewaehltePersonen.value =
+    props.vorausgewaehltePersonId &&
+    props.personen.some(
+      person => person.id === props.vorausgewaehltePersonId
+    )
+      ? [props.vorausgewaehltePersonId]
+      : []
+
   freigabeLink.value = ''
   apiFehler.value = ''
   kopierHinweis.value = ''
@@ -119,26 +136,29 @@ async function linkKopieren() {
 
 <template>
   <button
-    ref="teilenButton"
-    class="teilen-button"
-    type="button"
-    aria-haspopup="dialog"
-    :disabled="deaktiviert"
-    @click="teilenOeffnen"
-  >
-    Geschenkideen teilen
-  </button>
+  ref="teilenButton"
+  class="teilen-button"
+  :class="{ kompakt: kompakt }"
+  type="button"
+  aria-haspopup="dialog"
+  aria-label="Geschenkideen teilen"
+  title="Geschenkideen teilen"
+  :disabled="deaktiviert"
+  @click="teilenOeffnen"
+>
+  {{ kompakt ? '↗' : 'Geschenkideen teilen' }}
+</button>
 
   <Teleport to="body">
     <dialog
       ref="dialog"
       class="teilen-dialog"
-      aria-labelledby="teilen-titel"
+      :aria-labelledby="dialogTitelId"
       @close="fokusZuruecksetzen"
       @cancel="apiLaedt && $event.preventDefault()"
     >
       <header class="teilen-kopf">
-        <h2 id="teilen-titel">Geschenkideen teilen</h2>
+        <h2 :id="dialogTitelId">Geschenkideen teilen</h2>
 
         <button
           class="schliessen-button"
@@ -218,11 +238,11 @@ async function linkKopieren() {
       </button>
 
       <div v-if="freigabeLink" class="freigabe-bereich">
-        <label for="freigabe-link">Dein Freigabelink</label>
+        <label :for="freigabeLinkId">Dein Freigabelink</label>
 
         <div class="link-zeile">
           <input
-            id="freigabe-link"
+            :id="freigabeLinkId"
             ref="linkEingabe"
             :value="freigabeLink"
             readonly
@@ -369,5 +389,10 @@ button:disabled {
   border-radius: 6px;
   background: #f3f4f6;
   cursor: pointer;
+}
+.teilen-button.kompakt {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 18px;
 }
 </style>
