@@ -128,14 +128,6 @@ const ausgewaehlteAnlassIds = ref([])
 
 const personen = ref([])
 
-function personenSeiteAusApi(personenAntwort, geschenkeAntwort, anlaesseAntwort) {
-  return {
-    personen: personenListeAusApi(personenAntwort),
-    geschenke: geschenkeListeAusApi(geschenkeAntwort),
-    anlaesse: anlassListeAusApi(anlaesseAntwort)
-  }
-}
-
 async function personenSeiteLaden() {
   apiLaedt.value = true
   apiFehler.value = ''
@@ -636,14 +628,14 @@ if (alter === null) {
   }
 
   if (alter <= 18) {
-    return 'Jugendlicher'
+    return 'Jugendliche/r'
   }
 
   if (alter <= 65) {
-    return 'Erwachsener'
+    return 'Erwachsene/r'
   }
 
-  return 'Senior'
+  return 'Senior/in'
 }
 
 
@@ -663,8 +655,9 @@ async function personSpeichern() {
   apiLaedt.value = true
   apiFehler.value = ''
 
-  try {
-    const daten = personFuerApi()
+ try {
+  const vorherigePersonId = bearbeitetePersonId.value
+  const daten = personFuerApi()
 
     if (bearbeitetePersonId.value !== null) {
       await apiSchreiben(
@@ -690,6 +683,7 @@ async function personSpeichern() {
     ausgewaehlteAnlassIds.value = []
 
     await personenSeiteLaden()
+    await zurPersonZurueckScrollen(vorherigePersonId)
   } catch (fehler) {
     apiFehler.value =
       'Die Person konnte nicht gespeichert werden.'
@@ -771,9 +765,20 @@ document.querySelector('.personen-formular')
     block: 'start'
   })
 }
+async function zurPersonZurueckScrollen(id) {
+  if (id == null) return
 
+  await nextTick()
+
+  document.getElementById('person-' + id)
+    ?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    })
+}
 
 function formularSchliessen() {
+        const vorherigePersonId = bearbeitetePersonId.value
   formularSichtbar.value = false
   bearbeitetePersonId.value = null
   name.value = ''
@@ -789,7 +794,7 @@ weihnachtenAktiv.value = true
 ausgewaehlteAnlassIds.value = []
 ausgewaehlteTagIds.value = []
 
-
+zurPersonZurueckScrollen(vorherigePersonId)
 }
 
 
@@ -912,11 +917,12 @@ onMounted(personenSeiteLaden)
     
 
 <button
+  v-if="!formularSichtbar"
   class="hinzufuegen-button"
   @click="formularOeffnen"
   :disabled="apiLaedt || !apiDatenGeladen"
 >
-  {{ formularSichtbar ? 'Abbrechen' : '+ Person hinzufügen' }}
+  + Person hinzufügen
 </button>
 
 
@@ -1040,22 +1046,36 @@ onMounted(personenSeiteLaden)
 </p>
 
   
-<button
-  type="button"
-  @click="personSpeichern"
-  :disabled="apiLaedt || !apiDatenGeladen"
->
-  {{ bearbeitetePersonId !== null ? 'Änderungen speichern' : 'Person speichern' }}
-</button>
-<button
-  v-if="bearbeitetePersonId !== null"
-  type="button"
-  class="person-loeschen-button"
-  :disabled="apiLaedt || !apiDatenGeladen"
-  @click="personLoeschen(bearbeitetePersonId)"
->
-  Person löschen
-</button>
+<div class="formular-aktionen">
+  <button
+    type="button"
+    class="formular-speichern"
+    @click="personSpeichern"
+    :disabled="apiLaedt || !apiDatenGeladen"
+  >
+    ✓ {{ bearbeitetePersonId !== null
+      ? 'Änderungen speichern'
+      : 'Person speichern' }}
+  </button>
+
+  <button
+    type="button"
+    class="formular-abbrechen"
+    @click="formularSchliessen"
+  >
+    Abbrechen
+  </button>
+
+  <button
+    v-if="bearbeitetePersonId !== null"
+    type="button"
+    class="person-loeschen-button"
+    :disabled="apiLaedt || !apiDatenGeladen"
+    @click="personLoeschen(bearbeitetePersonId)"
+  >
+    Person löschen
+  </button>
+</div>
 </div>
 
 
@@ -1085,7 +1105,8 @@ onMounted(personenSeiteLaden)
 v-for="person in sortiertePersonen"
 
     :key="person.id"
-    class="personen-karte"
+:id="'person-' + person.id"
+class="personen-karte"
   >
     <div class="karten-kopf">
       <div>
@@ -1512,23 +1533,37 @@ v-for="person in sortiertePersonen"
 .personen-formular {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-width: 400px;
-  margin-top: 24px;
-  margin-bottom: 32px;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 500px;
+  padding: 20px;
+  margin: 12px 0 28px;
+  background-color: #f8fafc;
+  border: 1px solid #dce3ef;
+  border-radius: 12px;
+}
+
+.personen-formular h2 {
+  margin: 0 0 8px;
 }
 
 .personen-formular label {
-  font-weight: bold;
+  font-weight: 600;
 }
 
-.personen-formular input,
+.personen-formular input:not([type="checkbox"]),
 .personen-formular textarea {
   width: 100%;
-  padding: 10px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: white;
   font: inherit;
+}
+
+.personen-formular textarea {
+  resize: vertical;
 }
 
 .personen-notiz {
@@ -1971,5 +2006,38 @@ v-for="person in sortiertePersonen"
 
 .personen-formular {
   scroll-margin-top: 20px;
+}
+.formular-aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.formular-aktionen button {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.formular-speichern {
+  background-color: #2563eb;
+  color: white;
+}
+
+.formular-speichern:hover {
+  background-color: #1d4ed8;
+}
+
+.formular-abbrechen {
+  background-color: #e2e8f0;
+  color: #334155;
+}
+
+.formular-abbrechen:hover {
+  background-color: #cbd5e1;
 }
 </style>

@@ -111,30 +111,6 @@ const neueAufgabe = ref('')
 
 const aufgaben = ref([])
 
-function neueAufgabeFuerApi() {
-  return {
-    text: neueAufgabe.value.trim()
-  }
-}
-
-
-function zusaetzlicheAufgabenFuerApi() {
-  return aufgaben.value
-    .filter(aufgabe => aufgabe.text.trim())
-    .map(aufgabe => ({
-      text: aufgabe.text.trim()
-    }))
-}
-
-
-
-function aufgabeAktualisierenFuerApi(aufgabe) {
-  return {
-    text: aufgabe.text.trim(),
-    done: aufgabe.erledigt
-  }
-}
-
 
 function aufgabeHinzufuegen() {
   if (!neueAufgabe.value.trim()) return
@@ -519,7 +495,8 @@ async function geschenkideeSpeichern() {
   let ideeGespeichert = false
 
   try {
-    let apiIdee
+  const vorherigeIdeeId = bearbeiteteIdeeId.value
+  let apiIdee
 
     if (bearbeiteteIdeeId.value !== null) {
       apiIdee = await apiSchreiben(
@@ -572,9 +549,11 @@ async function geschenkideeSpeichern() {
       )
     }
 
-    bearbeitenAbbrechen()
+    bearbeitenAbbrechen(false)
 
-    await geschenkideenSeiteLaden()
+await geschenkideenSeiteLaden()
+
+await zurIdeeZurueckScrollen(vorherigeIdeeId)
 
   } catch (fehler) {
     apiFehler.value = ideeGespeichert
@@ -652,11 +631,29 @@ aufgaben.value = (idee.aufgaben || []).map(
   await nextTick()
 
   ausgewaehlterAnlass.value = idee.anlassId || ''
+await nextTick()
+
+document.querySelector('.geschenkidee-formular')
+  ?.scrollIntoView({
+    behavior: 'smooth',
+    block: 'start'
+  })
 }
 
+async function zurIdeeZurueckScrollen(id) {
+  if (id == null) return
 
+  await nextTick()
 
-function bearbeitenAbbrechen() {
+  document.getElementById('geschenkidee-' + id)
+    ?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    })
+}
+
+function bearbeitenAbbrechen(zurueckScrollen = true) {
+  const vorherigeIdeeId = bearbeiteteIdeeId.value
     direktUmwandeln.value = false
   bearbeiteteIdeeId.value = null
 
@@ -682,6 +679,9 @@ ausgewaehlterAnlass.value = ''
   neueAufgabe.value = ''
 
   formularSichtbar.value = false
+  if (zurueckScrollen !== false) {
+  zurIdeeZurueckScrollen(vorherigeIdeeId)
+}
 }
 
 
@@ -787,10 +787,6 @@ watch(
     <h1>Geschenkideen 🎁</h1>
 
     <p>Hier kannst du deine Geschenkideen verwalten.</p>
-    <TeilenDialog
-  :personen="personen"
-  :deaktiviert="apiLaedt || !apiDatenGeladen"
-/>
     <p v-if="apiLaedt">
   Daten werden geladen ...
 </p>
@@ -810,25 +806,32 @@ watch(
   Erneut versuchen
 </button>
 
-<button
-  v-if="!formularSichtbar"
-  type="button"
-  class="hinzufuegen-button"
-  :disabled="apiLaedt || !apiDatenGeladen"
-  @click="formularSichtbar = true"
->
-  + Geschenkidee hinzufügen
-</button>
+<div class="geschenkideen-aktionen">
+  <TeilenDialog
+    :personen="personen"
+    :deaktiviert="apiLaedt || !apiDatenGeladen"
+  />
+
+  <button
+    v-if="!formularSichtbar"
+    type="button"
+    class="hinzufuegen-button"
+    :disabled="apiLaedt || !apiDatenGeladen"
+    @click="formularSichtbar = true"
+  >
+    + Geschenkidee hinzufügen
+  </button>
+</div>
 
 <div v-if="formularSichtbar">
+
+<div class="geschenkidee-formular">
 
 <h2>
   {{ bearbeiteteIdeeId !== null
     ? 'Geschenkidee bearbeiten'
     : 'Neue Geschenkidee erstellen' }}
 </h2>
-
-<div class="geschenkidee-formular">
 
 
 <label for="titel">Titel der Geschenkidee</label>
@@ -1095,7 +1098,8 @@ maxlength="200"
 <div
   v-for="idee in sichtbareGeschenkideen"
   :key="idee.id"
-  class="geschenkidee-karte"
+:id="'geschenkidee-' + idee.id"
+class="geschenkidee-karte"
   
 :class="{
   'geschenkidee-hervorgehoben':
@@ -1236,25 +1240,32 @@ maxlength="200"
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 32px;
+  gap: 12px;
+  max-width: 500px;
+  padding: 20px;
+  margin: 12px 0 28px;
+  background-color: #f8fafc;
+  border: 1px solid #dce3ef;
+  border-radius: 12px;
+}
+
+.geschenkidee-formular h2 {
+  margin: 0 0 8px;
 }
 
 .geschenkidee-formular label {
-  display: block;
-  margin-top: 12px;
   font-weight: 600;
 }
 
-.geschenkidee-formular input,
+.geschenkidee-formular input:not([type="checkbox"]),
 .geschenkidee-formular select,
 .geschenkidee-formular textarea {
   width: 100%;
-  max-width: 450px;
   box-sizing: border-box;
   padding: 10px 12px;
-  border: 1px solid #dce3ef;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
+  background-color: white;
   font: inherit;
 }
 
@@ -1262,16 +1273,29 @@ maxlength="200"
   resize: vertical;
 }
 
+.geschenkidee-formular textarea {
+  resize: vertical;
+}
+
+.geschenkideen-aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 24px;
+}
+
+.geschenkideen-aktionen :deep(.teilen-button),
 .hinzufuegen-button {
   background-color: #253047;
   color: white;
   border: none;
-  border-radius: 8px;
-  padding: 12px 20px;
+  border-radius: 6px;
+  padding: 10px 16px;
   font: inherit;
-  font-weight: 600;
+  font-weight: normal;
   cursor: pointer;
-  margin-bottom: 24px;
+  margin: 0;
 }
 
 .hinzufuegen-button:hover {
@@ -1319,7 +1343,6 @@ button:disabled {
 .personen-combobox {
   position: relative;
   width: 100%;
-  max-width: 450px;
 }
 
 .personen-eingabe {
