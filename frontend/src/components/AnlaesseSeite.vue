@@ -30,12 +30,6 @@ function anlassFuerApi() {
   }
 }
 
-function anlassPersonenFuerApi(anlass) {
-  return {
-    personIds: [...(anlass.personenIds || [])]
-  }
-}
-
 function geburtstagAusApi(birthday) {
   if (!birthday) return null
 
@@ -231,90 +225,6 @@ const sortierteEigeneAnlaesse = computed(() => {
 
     return datumA - datumB
   })
-})
-
-
-const kalenderEintraege = computed(() => {
-  const eintraege = []
-
-  personen.value.forEach(person => {
-    if (!person.geburtstag || !istGeburtstagZugeordnet(person.id)) {
-      return
-    }
-
-    const [tag, monat] = person.geburtstag.split('.').map(Number)
-
-    const heute = new Date()
-    const jahr = heute.getFullYear()
-
-    const naechsterGeburtstag = new Date(jahr, monat - 1, tag)
-
-    if (naechsterGeburtstag < new Date(
-      jahr, heute.getMonth(), heute.getDate()
-    )) {
-      naechsterGeburtstag.setFullYear(jahr + 1)
-    }
-
-    eintraege.push({
-      id: `geburtstag-${person.id}`,
-      titel: `🎂 Geburtstag von ${person.name}`,
-      datum: naechsterGeburtstag,
-      personen: [person.name]
-    })
-  })
-
-  const heute = new Date()
-  const jahr = heute.getFullYear()
-
-  const naechstesWeihnachten = new Date(jahr, 11, 24)
-
-  if (naechstesWeihnachten < new Date(
-    jahr, heute.getMonth(), heute.getDate()
-  )) {
-    naechstesWeihnachten.setFullYear(jahr + 1)
-  }
-
-  if (weihnachtenPersonen.value.length > 0) {
-    eintraege.push({
-      id: 'weihnachten',
-      titel: '🎄 Weihnachten',
-      datum: naechstesWeihnachten,
-      personen: weihnachtenPersonen.value.map(person => person.name)
-    })
-  }
-
-  anlasse.value.forEach(anlass => {
-    const [jahr, monat, tag] = anlass.datum.split('-').map(Number)
-
-    const anlassDatum = new Date(jahr, monat - 1, tag)
-    const heute = new Date()
-    heute.setHours(0, 0, 0, 0)
-
-    if (anlass.wiederholung === 'jaehrlich') {
-      anlassDatum.setFullYear(heute.getFullYear())
-
-      if (anlassDatum < heute) {
-        anlassDatum.setFullYear(heute.getFullYear() + 1)
-      }
-    } else if (anlassDatum < heute) {
-      return
-    }
-
-    const zugeordnetePersonen = personen.value.filter(person =>
-      (anlass.personenIds || []).includes(person.id)
-    )
-
-    eintraege.push({
-      id: `anlass-${anlass.id}`,
-      titel: `🎉 ${anlass.name}`,
-      datum: anlassDatum,
-      personen: zugeordnetePersonen.map(person => person.name)
-    })
-  })
-
-  
-return eintraege.sort((a, b) => a.datum - b.datum)
-
 })
 
 

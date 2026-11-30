@@ -421,11 +421,6 @@ async function geschenkSpeichern() {
   }
 }
 
-function personGewechselt() {
-  ausgewaehlterAnlass.value = ''
-}
-
-
 function geschenkAlsVerschenktMarkieren(geschenk) {
   zuVerschenkendesGeschenkId.value = geschenk.id
   schenkdatum.value = heutigesDatum
@@ -673,19 +668,6 @@ bildDatei.value = null
   }
 }
 
-function aufgabenFuerApi() {
-  return aufgaben.value.map(aufgabe => ({
-    text: aufgabe.text.trim(),
-    done: aufgabe.erledigt
-  }))
-}
-
-function neueAufgabeFuerApi() {
-  return {
-    text: neueAufgabe.value.trim()
-  }
-}
-
 function aufgabeAktualisierenFuerApi(aufgabe) {
   return {
     text: aufgabe.text.trim(),
@@ -793,20 +775,6 @@ function anlassNameErmitteln(anlassId) {
   if (anlass.kind === 'BIRTHDAY') return '🎂 Geburtstag'
 
   return anlass.name
-}
-
-function geschenkStatusFuerApi(geschenk) {
-  const aufgaben = geschenk.aufgaben || []
-
-  if (aufgaben.length === 0) {
-    return 'IN_PROGRESS'
-  }
-
-  const alleErledigt = aufgaben.every(
-    aufgabe => aufgabe.erledigt
-  )
-
-  return alleErledigt ? 'READY' : 'IN_PROGRESS'
 }
 
 function geschenkStatusAusApi(status) {
@@ -935,11 +903,7 @@ function aufgabenStatusErmitteln(geschenk) {
     <button
       type="button"
       class="btn-bestaetigen"
-      @click="
-  vergangenesGeschenkFormularSichtbar = false;
-  vergangeneTagIds = [];
-  vergangeneReaktion = null
-"
+      @click="vergangenesGeschenkSpeichern"
       :disabled="apiLaedt || !apiDatenGeladen"
     >
       ✓ Geschenk speichern

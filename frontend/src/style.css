@@ -126,31 +126,31 @@ a {
     overflow-y: auto;
   }
 
-  #app .gesamtliste-dialog {
+  .gesamtliste-dialog {
     width: calc(100vw - 24px);
     max-height: calc(100dvh - 24px);
     padding: 16px;
   }
 
-  #app .tabellen-container {
+  .tabellen-container {
     max-width: 100%;
     overflow-x: auto;
   }
 
   /* Freigabelinks */
 
-  #app .teilen-dialog {
+  .teilen-dialog {
     width: calc(100vw - 24px);
     max-height: calc(100dvh - 24px);
     padding: 16px;
     overflow-y: auto;
   }
 
-  #app .link-zeile {
+  .link-zeile {
     flex-wrap: wrap;
   }
 
-  #app .link-zeile input {
+  .link-zeile input {
     width: 100%;
   }
 
