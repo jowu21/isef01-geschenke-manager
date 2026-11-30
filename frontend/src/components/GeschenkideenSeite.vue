@@ -14,7 +14,11 @@ const props = defineProps({
   ausgewaehlterEintragId: {
     type: [String, Number],
     default: null
-  }
+  },
+  neueIdeeAnforderung: {
+  type: Number,
+  default: 0
+}
 })
 
 async function zurGeschenkideeScrollen() {
@@ -107,30 +111,6 @@ const neueAufgabe = ref('')
 
 const aufgaben = ref([])
 
-function neueAufgabeFuerApi() {
-  return {
-    text: neueAufgabe.value.trim()
-  }
-}
-
-
-function zusaetzlicheAufgabenFuerApi() {
-  return aufgaben.value
-    .filter(aufgabe => aufgabe.text.trim())
-    .map(aufgabe => ({
-      text: aufgabe.text.trim()
-    }))
-}
-
-
-
-function aufgabeAktualisierenFuerApi(aufgabe) {
-  return {
-    text: aufgabe.text.trim(),
-    done: aufgabe.erledigt
-  }
-}
-
 
 function aufgabeHinzufuegen() {
   if (!neueAufgabe.value.trim()) return
@@ -193,7 +173,98 @@ function anlassIdFuerApi(anlassId) {
 
 const ausgewaehlterAnlass = ref('')
 const ausgewaehltePersonId = ref('')
+const personensuche = ref('')
+const personenlisteOffen = ref(false)
+const aktiverPersonenIndex = ref(-1)
 
+const ausgewaehltePerson = computed(() =>
+  personen.value.find(
+    person => person.id === ausgewaehltePersonId.value
+  )
+)
+
+const gefiltertePersonen = computed(() => {
+  const suchbegriff = personensuche.value.trim().toLowerCase()
+
+  return personen.value.filter(person =>
+    person.name.toLowerCase().includes(suchbegriff)
+  )
+})
+
+function personenlisteOeffnen() {
+  if (personenlisteOffen.value) return
+
+  personensuche.value = ''
+  aktiverPersonenIndex.value = -1
+  personenlisteOffen.value = true
+}
+
+function personenlisteSchliessen() {
+  personenlisteOffen.value = false
+  aktiverPersonenIndex.value = -1
+  personensuche.value = ''
+}
+
+function personensucheAendern(event) {
+  personensuche.value = event.target.value
+  ausgewaehltePersonId.value = ''
+  personenlisteOffen.value = true
+  aktiverPersonenIndex.value = -1
+}
+
+function personAuswaehlen(person) {
+  ausgewaehltePersonId.value = person.id
+  personenlisteSchliessen()
+}
+
+function personensucheTastatur(event) {
+  if (event.key === 'Escape') {
+    personenlisteSchliessen()
+    return
+  }
+
+  if (event.key === 'Tab') {
+    personenlisteSchliessen()
+    return
+  }
+
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    personenlisteOeffnen()
+
+    const anzahl = gefiltertePersonen.value.length
+
+    if (!anzahl) return
+
+    if (event.key === 'ArrowDown') {
+      aktiverPersonenIndex.value =
+        (aktiverPersonenIndex.value + 1) % anzahl
+    } else {
+      aktiverPersonenIndex.value =
+        aktiverPersonenIndex.value <= 0
+          ? anzahl - 1
+          : aktiverPersonenIndex.value - 1
+    }
+
+    nextTick(() => {
+      document.getElementById(
+        `person-option-${aktiverPersonenIndex.value}`
+      )?.scrollIntoView({ block: 'nearest' })
+    })
+  }
+
+  if (event.key === 'Enter' && personenlisteOffen.value) {
+    event.preventDefault()
+
+    const person =
+      gefiltertePersonen.value[aktiverPersonenIndex.value] ||
+      (gefiltertePersonen.value.length === 1
+        ? gefiltertePersonen.value[0]
+        : null)
+
+    if (person) personAuswaehlen(person)
+  }
+}
 const weihnachtenVerfuegbar = computed(() => {
   if (!ausgewaehltePersonId.value) return false
 
@@ -424,7 +495,8 @@ async function geschenkideeSpeichern() {
   let ideeGespeichert = false
 
   try {
-    let apiIdee
+  const vorherigeIdeeId = bearbeiteteIdeeId.value
+  let apiIdee
 
     if (bearbeiteteIdeeId.value !== null) {
       apiIdee = await apiSchreiben(
@@ -477,9 +549,11 @@ async function geschenkideeSpeichern() {
       )
     }
 
-    bearbeitenAbbrechen()
+    bearbeitenAbbrechen(false)
 
-    await geschenkideenSeiteLaden()
+await geschenkideenSeiteLaden()
+
+await zurIdeeZurueckScrollen(vorherigeIdeeId)
 
   } catch (fehler) {
     apiFehler.value = ideeGespeichert
@@ -557,11 +631,29 @@ aufgaben.value = (idee.aufgaben || []).map(
   await nextTick()
 
   ausgewaehlterAnlass.value = idee.anlassId || ''
+await nextTick()
+
+document.querySelector('.geschenkidee-formular')
+  ?.scrollIntoView({
+    behavior: 'smooth',
+    block: 'start'
+  })
 }
 
+async function zurIdeeZurueckScrollen(id) {
+  if (id == null) return
 
+  await nextTick()
 
-function bearbeitenAbbrechen() {
+  document.getElementById('geschenkidee-' + id)
+    ?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    })
+}
+
+function bearbeitenAbbrechen(zurueckScrollen = true) {
+  const vorherigeIdeeId = bearbeiteteIdeeId.value
     direktUmwandeln.value = false
   bearbeiteteIdeeId.value = null
 
@@ -580,12 +672,16 @@ function bearbeitenAbbrechen() {
   bildDatei.value = null
 
   ausgewaehltePersonId.value = ''
-  ausgewaehlterAnlass.value = ''
+personenlisteSchliessen()
+ausgewaehlterAnlass.value = ''
 
   aufgaben.value = []
   neueAufgabe.value = ''
 
   formularSichtbar.value = false
+  if (zurueckScrollen !== false) {
+  zurIdeeZurueckScrollen(vorherigeIdeeId)
+}
 }
 
 
@@ -670,7 +766,20 @@ async function geschenkideenSeiteLaden() {
 
 
 onMounted(geschenkideenSeiteLaden)
+watch(
+  () => props.neueIdeeAnforderung,
+  async (anforderung) => {
+    if (!anforderung || apiLaedt.value) return
 
+    if (formularSichtbar.value) return
+
+    bearbeitenAbbrechen()
+    formularSichtbar.value = true
+
+    await nextTick()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
@@ -678,10 +787,6 @@ onMounted(geschenkideenSeiteLaden)
     <h1>Geschenkideen 🎁</h1>
 
     <p>Hier kannst du deine Geschenkideen verwalten.</p>
-    <TeilenDialog
-  :personen="personen"
-  :deaktiviert="apiLaedt || !apiDatenGeladen"
-/>
     <p v-if="apiLaedt">
   Daten werden geladen ...
 </p>
@@ -701,25 +806,32 @@ onMounted(geschenkideenSeiteLaden)
   Erneut versuchen
 </button>
 
-<button
-  v-if="!formularSichtbar"
-  type="button"
-  class="hinzufuegen-button"
-  :disabled="apiLaedt || !apiDatenGeladen"
-  @click="formularSichtbar = true"
->
-  + Geschenkidee hinzufügen
-</button>
+<div class="geschenkideen-aktionen">
+  <TeilenDialog
+    :personen="personen"
+    :deaktiviert="apiLaedt || !apiDatenGeladen"
+  />
+
+  <button
+    v-if="!formularSichtbar"
+    type="button"
+    class="hinzufuegen-button"
+    :disabled="apiLaedt || !apiDatenGeladen"
+    @click="formularSichtbar = true"
+  >
+    + Geschenkidee hinzufügen
+  </button>
+</div>
 
 <div v-if="formularSichtbar">
+
+<div class="geschenkidee-formular">
 
 <h2>
   {{ bearbeiteteIdeeId !== null
     ? 'Geschenkidee bearbeiten'
     : 'Neue Geschenkidee erstellen' }}
 </h2>
-
-<div class="geschenkidee-formular">
 
 
 <label for="titel">Titel der Geschenkidee</label>
@@ -737,24 +849,98 @@ maxlength="200"
 
 <label for="person">Für welche Person?</label>
 
-
-<select
-  id="person"
-  v-model="ausgewaehltePersonId"
-  :disabled="bearbeiteteIdeeId !== null || apiLaedt"
-
+<div
+  class="personen-combobox"
+  @focusout="personenlisteSchliessen"
 >
+  <div class="personen-eingabe">
+    <input
+      id="person"
+      type="text"
+      role="combobox"
+      autocomplete="off"
+      aria-autocomplete="list"
+      aria-controls="personen-auswahlliste"
+      aria-required="true"
+      :aria-expanded="personenlisteOffen"
+      :aria-activedescendant="
+        personenlisteOffen && aktiverPersonenIndex >= 0
+          ? `person-option-${aktiverPersonenIndex}`
+          : undefined
+      "
+      :value="
+        personenlisteOffen
+          ? personensuche
+          : ausgewaehltePerson?.name || ''
+      "
+      :placeholder="
+        ausgewaehltePerson?.name ||
+        'Person suchen oder auswählen …'
+      "
+      :disabled="bearbeiteteIdeeId !== null || apiLaedt"
+      @focus="personenlisteOeffnen"
+      @click="personenlisteOeffnen"
+      @input="personensucheAendern"
+      @keydown="personensucheTastatur"
+    />
 
-  <option value="">Bitte Person auswählen</option>
+    <button
+      type="button"
+      class="personen-pfeil"
+      tabindex="-1"
+      aria-label="Personenliste umschalten"
+      :disabled="bearbeiteteIdeeId !== null || apiLaedt"
+      @mousedown.prevent
+      @click="
+        personenlisteOffen
+          ? personenlisteSchliessen()
+          : personenlisteOeffnen()
+      "
+    >
+      {{ personenlisteOffen ? '▴' : '▾' }}
+    </button>
+  </div>
 
-  <option
-    v-for="person in personen"
-    :key="person.id"
-    :value="person.id"
+  <div
+    v-if="personenlisteOffen"
+    class="personen-auswahlliste"
   >
-    {{ person.name }}
-  </option>
-</select>
+    <ul
+      id="personen-auswahlliste"
+      role="listbox"
+      aria-label="Verfügbare Personen"
+    >
+      <li
+        v-for="(person, index) in gefiltertePersonen"
+        :id="`person-option-${index}`"
+        :key="person.id"
+        role="option"
+        :aria-selected="person.id === ausgewaehltePersonId"
+        :class="{
+          'person-aktiv': index === aktiverPersonenIndex,
+          'person-ausgewaehlt':
+            person.id === ausgewaehltePersonId
+        }"
+        @mousedown.prevent
+        @click="personAuswaehlen(person)"
+      >
+        {{ person.name }}
+
+        <span v-if="person.id === ausgewaehltePersonId">
+          ✓
+        </span>
+      </li>
+    </ul>
+
+    <p
+      v-if="gefiltertePersonen.length === 0"
+      class="personensuche-hinweis"
+      role="status"
+    >
+      Keine passende Person gefunden.
+    </p>
+  </div>
+</div>
 <label for="beschreibung">Beschreibung (optional)</label>
 
 <textarea
@@ -912,7 +1098,8 @@ maxlength="200"
 <div
   v-for="idee in sichtbareGeschenkideen"
   :key="idee.id"
-  class="geschenkidee-karte"
+:id="'geschenkidee-' + idee.id"
+class="geschenkidee-karte"
   
 :class="{
   'geschenkidee-hervorgehoben':
@@ -1053,25 +1240,32 @@ maxlength="200"
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 32px;
+  gap: 12px;
+  max-width: 500px;
+  padding: 20px;
+  margin: 12px 0 28px;
+  background-color: #f8fafc;
+  border: 1px solid #dce3ef;
+  border-radius: 12px;
+}
+
+.geschenkidee-formular h2 {
+  margin: 0 0 8px;
 }
 
 .geschenkidee-formular label {
-  display: block;
-  margin-top: 12px;
   font-weight: 600;
 }
 
-.geschenkidee-formular input,
+.geschenkidee-formular input:not([type="checkbox"]),
 .geschenkidee-formular select,
 .geschenkidee-formular textarea {
   width: 100%;
-  max-width: 450px;
   box-sizing: border-box;
   padding: 10px 12px;
-  border: 1px solid #dce3ef;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
+  background-color: white;
   font: inherit;
 }
 
@@ -1079,16 +1273,29 @@ maxlength="200"
   resize: vertical;
 }
 
+.geschenkidee-formular textarea {
+  resize: vertical;
+}
+
+.geschenkideen-aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 24px;
+}
+
+.geschenkideen-aktionen :deep(.teilen-button),
 .hinzufuegen-button {
   background-color: #253047;
   color: white;
   border: none;
-  border-radius: 8px;
-  padding: 12px 20px;
+  border-radius: 6px;
+  padding: 10px 16px;
   font: inherit;
-  font-weight: 600;
+  font-weight: normal;
   cursor: pointer;
-  margin-bottom: 24px;
+  margin: 0;
 }
 
 .hinzufuegen-button:hover {
@@ -1132,6 +1339,78 @@ button:disabled {
 
 .umwandeln-option input[type="checkbox"] {
   width: auto;
+}
+.personen-combobox {
+  position: relative;
+  width: 100%;
+}
+
+.personen-eingabe {
+  position: relative;
+  width: 100%;
+}
+
+.personen-eingabe input {
+  padding-right: 44px;
+}
+
+.personen-eingabe .personen-pfeil {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  color: #253047;
+  border: none;
+  padding: 8px 12px;
+  margin: 0;
+  cursor: pointer;
+  font-size: 18px;
+}
+
+.personen-auswahlliste {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  background: white;
+  border: 1px solid #dce3ef;
+  border-radius: 8px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.personen-auswahlliste ul {
+  list-style: none;
+  padding: 4px;
+  margin: 0;
+}
+
+.personen-auswahlliste li {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.personen-auswahlliste li:hover,
+.personen-auswahlliste .person-aktiv {
+  background: #eff6ff;
+}
+
+.personen-auswahlliste .person-ausgewaehlt {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.personensuche-hinweis {
+  padding: 12px;
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
 }
 </style>
 

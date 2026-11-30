@@ -3,7 +3,7 @@
 
 
 
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, nextTick } from 'vue'
 import { API_BASIS_URL, apiSchreiben } from '../api.js'
 
 
@@ -27,12 +27,6 @@ function anlassFuerApi() {
     name: name.value.trim(),
     date: datum.value,
     recurrence: wiederholungFuerApi()
-  }
-}
-
-function anlassPersonenFuerApi(anlass) {
-  return {
-    personIds: [...(anlass.personenIds || [])]
   }
 }
 
@@ -234,90 +228,6 @@ const sortierteEigeneAnlaesse = computed(() => {
 })
 
 
-const kalenderEintraege = computed(() => {
-  const eintraege = []
-
-  personen.value.forEach(person => {
-    if (!person.geburtstag || !istGeburtstagZugeordnet(person.id)) {
-      return
-    }
-
-    const [tag, monat] = person.geburtstag.split('.').map(Number)
-
-    const heute = new Date()
-    const jahr = heute.getFullYear()
-
-    const naechsterGeburtstag = new Date(jahr, monat - 1, tag)
-
-    if (naechsterGeburtstag < new Date(
-      jahr, heute.getMonth(), heute.getDate()
-    )) {
-      naechsterGeburtstag.setFullYear(jahr + 1)
-    }
-
-    eintraege.push({
-      id: `geburtstag-${person.id}`,
-      titel: `🎂 Geburtstag von ${person.name}`,
-      datum: naechsterGeburtstag,
-      personen: [person.name]
-    })
-  })
-
-  const heute = new Date()
-  const jahr = heute.getFullYear()
-
-  const naechstesWeihnachten = new Date(jahr, 11, 24)
-
-  if (naechstesWeihnachten < new Date(
-    jahr, heute.getMonth(), heute.getDate()
-  )) {
-    naechstesWeihnachten.setFullYear(jahr + 1)
-  }
-
-  if (weihnachtenPersonen.value.length > 0) {
-    eintraege.push({
-      id: 'weihnachten',
-      titel: '🎄 Weihnachten',
-      datum: naechstesWeihnachten,
-      personen: weihnachtenPersonen.value.map(person => person.name)
-    })
-  }
-
-  anlasse.value.forEach(anlass => {
-    const [jahr, monat, tag] = anlass.datum.split('-').map(Number)
-
-    const anlassDatum = new Date(jahr, monat - 1, tag)
-    const heute = new Date()
-    heute.setHours(0, 0, 0, 0)
-
-    if (anlass.wiederholung === 'jaehrlich') {
-      anlassDatum.setFullYear(heute.getFullYear())
-
-      if (anlassDatum < heute) {
-        anlassDatum.setFullYear(heute.getFullYear() + 1)
-      }
-    } else if (anlassDatum < heute) {
-      return
-    }
-
-    const zugeordnetePersonen = personen.value.filter(person =>
-      (anlass.personenIds || []).includes(person.id)
-    )
-
-    eintraege.push({
-      id: `anlass-${anlass.id}`,
-      titel: `🎉 ${anlass.name}`,
-      datum: anlassDatum,
-      personen: zugeordnetePersonen.map(person => person.name)
-    })
-  })
-
-  
-return eintraege.sort((a, b) => a.datum - b.datum)
-
-})
-
-
 function istGeburtstagZugeordnet(personId) {
   return istPersonLautApiZugeordnet(
     festeAnlaesse.value.geburtstag,
@@ -425,7 +335,8 @@ async function anlassSpeichern() {
   apiFehler.value = ''
 
   try {
-    const daten = anlassFuerApi()
+  const vorherigeAnlassId = bearbeiteterAnlassId.value
+  const daten = anlassFuerApi()
 
     if (bearbeiteterAnlassId.value !== null) {
       await apiSchreiben(
@@ -441,9 +352,11 @@ async function anlassSpeichern() {
       )
     }
 
-    formularSchliessen()
+    formularSchliessen(false)
 
-    await anlaesseSeiteLaden()
+await anlaesseSeiteLaden()
+
+await zumAnlassZurueckScrollen(vorherigeAnlassId)
   } catch (fehler) {
     apiFehler.value =
       'Der Anlass konnte nicht gespeichert werden.'
@@ -468,7 +381,7 @@ function personVonAnlassEntfernen(anlassId, personId) {
 }
 
 
-function anlassBearbeiten(anlass) {
+async function anlassBearbeiten(anlass) {
   bearbeiteterAnlassId.value = anlass.id
 
   name.value = anlass.name
@@ -476,9 +389,27 @@ function anlassBearbeiten(anlass) {
   wiederholung.value = anlass.wiederholung
 
   formularSichtbar.value = true
+
+  await nextTick()
+
+  document.querySelector('.anlass-formular')
+    ?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    })
 }
 
+async function zumAnlassZurueckScrollen(id) {
+  if (id == null) return
 
+  await nextTick()
+
+  document.getElementById('anlass-' + id)
+    ?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    })
+}
 
 async function anlassLoeschen(id) {
   if (apiLaedt.value || !apiDatenGeladen.value) return
@@ -528,13 +459,19 @@ Dieser Vorgang kann nicht rückgängig gemacht werden.`
 
 
 
-function formularSchliessen() {
+function formularSchliessen(zurueckScrollen = true) {
+  const vorherigeAnlassId = bearbeiteterAnlassId.value
+
   formularSichtbar.value = false
   bearbeiteterAnlassId.value = null
 
   name.value = ''
   datum.value = ''
   wiederholung.value = 'jaehrlich'
+
+  if (zurueckScrollen !== false) {
+    zumAnlassZurueckScrollen(vorherigeAnlassId)
+  }
 }
 
 function formularOeffnen() {
@@ -655,6 +592,7 @@ function formularOeffnen() {
     <h2>Eigene Anlässe</h2>
 
 <button
+    v-if="!formularSichtbar"
   class="hinzufuegen-button"
   @click="formularOeffnen"
   :disabled="apiLaedt || !apiDatenGeladen"
@@ -663,7 +601,12 @@ function formularOeffnen() {
 </button>
 
 <div v-if="formularSichtbar" class="anlass-formular">
-  <label for="anlass-name">Name (Pflichtfeld)</label>
+  <h2>
+  {{ bearbeiteterAnlassId !== null
+    ? 'Anlass bearbeiten'
+    : 'Neuen Anlass anlegen' }}
+</h2>
+    <label for="anlass-name">Name (Pflichtfeld)</label>
   <input
     id="anlass-name"
     type="text"
@@ -686,13 +629,26 @@ function formularOeffnen() {
   </select>
 
   
-<button
-  type="button"
-  @click="anlassSpeichern"
-  :disabled="apiLaedt || !apiDatenGeladen"
->
-  {{ bearbeiteterAnlassId !== null ? 'Änderungen speichern' : 'Anlass speichern' }}
-</button>
+<div class="formular-aktionen">
+  <button
+    type="button"
+    class="formular-speichern"
+    @click="anlassSpeichern"
+    :disabled="apiLaedt || !apiDatenGeladen"
+  >
+    ✓ {{ bearbeiteterAnlassId !== null
+      ? 'Änderungen speichern'
+      : 'Anlass speichern' }}
+  </button>
+
+  <button
+    type="button"
+    class="formular-abbrechen"
+    @click="formularSchliessen"
+  >
+    Abbrechen
+  </button>
+</div>
 
 </div>
 
@@ -706,7 +662,8 @@ function formularOeffnen() {
 v-for="anlass in sortierteEigeneAnlaesse"
 
       :key="anlass.id"
-      class="anlass-karte"
+:id="'anlass-' + anlass.id"
+class="anlass-karte"
     >
       <h3>🎉 {{ anlass.name }}</h3>
 
@@ -805,16 +762,32 @@ v-for="anlass in sortierteEigeneAnlaesse"
 .anlass-formular {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-width: 400px;
-  margin-top: 24px;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 500px;
+  padding: 20px;
+  margin: 12px 0 28px;
+  background-color: #f8fafc;
+  border: 1px solid #dce3ef;
+  border-radius: 12px;
+}
+
+.anlass-formular h2 {
+  margin: 0 0 8px;
+}
+
+.anlass-formular label {
+  font-weight: 600;
 }
 
 .anlass-formular input,
 .anlass-formular select {
-  padding: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
   border: 1px solid #cbd5e1;
-  border-radius: 6px;
+  border-radius: 8px;
+  background-color: white;
   font: inherit;
 }
 
@@ -891,5 +864,37 @@ input:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+.formular-aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
 
+.formular-aktionen button {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.formular-speichern {
+  background-color: #2563eb;
+  color: white;
+}
+
+.formular-speichern:hover {
+  background-color: #1d4ed8;
+}
+
+.formular-abbrechen {
+  background-color: #e2e8f0;
+  color: #334155;
+}
+
+.formular-abbrechen:hover {
+  background-color: #cbd5e1;
+}
 </style>

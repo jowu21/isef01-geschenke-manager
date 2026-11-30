@@ -12,6 +12,7 @@ import LoginSeite from './components/LoginSeite.vue'
 import GeteilteGeschenkideenSeite from './components/GeteilteGeschenkideenSeite.vue'
 
 import { kontoAbrufen, abmelden } from './api.js'
+import KontoSeite from './components/KontoSeite.vue'
 
 // Öffentliche Freigabelinks
 
@@ -30,7 +31,23 @@ const konto = ref(null)
 const anmeldungWirdGeprueft = ref(true)
 const authentifizierungsFehler = ref('')
 const abmeldungLaeuft = ref(false)
+const kontoloeschungLaeuft = ref(false)
+const mobilesMenueOffen = ref(false)
+const neueGeschenkideeAnforderung = ref(0)
 
+function neueGeschenkideeErfassen() {
+  ausgewaehlterEintrag.value = null
+  neueGeschenkideeAnforderung.value++
+  seiteWechseln('Geschenkideen')
+}
+function kontoErfolgreichGeloescht() {
+  konto.value = null
+  aktuelleSeite.value = 'Personen'
+  mobilesMenueOffen.value = false
+  ausgewaehlterEintrag.value = null
+  authentifizierungsFehler.value = ''
+  kontoloeschungLaeuft.value = false
+}
 async function anmeldungPruefen() {
   anmeldungWirdGeprueft.value = true
   authentifizierungsFehler.value = ''
@@ -49,11 +66,12 @@ function anmeldungErfolgreich(angemeldetesKonto) {
   konto.value = angemeldetesKonto
   authentifizierungsFehler.value = ''
   aktuelleSeite.value = 'Personen'
+  mobilesMenueOffen.value = false
   ausgewaehlterEintrag.value = null
 }
 
 async function abmeldungDurchfuehren() {
-  if (abmeldungLaeuft.value) return
+  if (abmeldungLaeuft.value || kontoloeschungLaeuft.value) return
 
   abmeldungLaeuft.value = true
   authentifizierungsFehler.value = ''
@@ -63,6 +81,7 @@ async function abmeldungDurchfuehren() {
 
     konto.value = null
     aktuelleSeite.value = 'Personen'
+    mobilesMenueOffen.value = false
     ausgewaehlterEintrag.value = null
   } catch (error) {
     authentifizierungsFehler.value =
@@ -84,6 +103,7 @@ const aktuelleSeite = ref('Personen')
 
 async function seiteWechseln(seite) {
   aktuelleSeite.value = seite
+  mobilesMenueOffen.value = false
 
   await nextTick()
 
@@ -144,8 +164,25 @@ const seiten = [
   />
 
   <div v-else class="app-layout">
-    <aside class="sidebar">
-      <h2>🎁 Geschenke-Manager</h2>
+    <aside
+  class="sidebar"
+  :class="{ 'menue-offen': mobilesMenueOffen }"
+>
+  <div class="sidebar-kopf">
+    <h2>🎁 Geschenke-Manager</h2>
+
+    <button
+      type="button"
+      class="menue-button"
+      :aria-expanded="mobilesMenueOffen"
+      :aria-label="mobilesMenueOffen
+        ? 'Menü schließen'
+        : 'Menü öffnen'"
+      @click="mobilesMenueOffen = !mobilesMenueOffen"
+    >
+      {{ mobilesMenueOffen ? '✕' : '☰' }}
+    </button>
+  </div>
 
       <nav>
         <button
@@ -153,18 +190,33 @@ const seiten = [
           :key="seite"
           @click="seiteWechseln(seite)"
           :class="{ aktiv: aktuelleSeite === seite }"
-        >
+          :disabled="kontoloeschungLaeuft"
+          >
           {{ seite }}
         </button>
+        <button
+  type="button"
+  class="schnellerfassung-button"
+  :disabled="kontoloeschungLaeuft"
+  @click="neueGeschenkideeErfassen"
+>
+  + Geschenkidee
+</button>
       </nav>
 
       <div class="konto-bereich">
         <p>Angemeldet als</p>
         <strong>{{ konto.displayName }}</strong>
-
+        <button
+  class="abmelden-button"
+  :disabled="kontoloeschungLaeuft || abmeldungLaeuft"
+  @click="seiteWechseln('Konto')"
+>
+  Mein Konto
+</button>
         <button
           class="abmelden-button"
-          :disabled="abmeldungLaeuft"
+          :disabled="abmeldungLaeuft || kontoloeschungLaeuft"
           @click="abmeldungDurchfuehren"
         >
           {{ abmeldungLaeuft ? 'Abmeldung läuft ...' : 'Abmelden' }}
@@ -195,6 +247,7 @@ const seiten = [
       <GeschenkideenSeite
         v-else-if="aktuelleSeite === 'Geschenkideen'"
         :ausgewaehlter-eintrag-id="ausgewaehlterEintrag?.id"
+        :neue-idee-anforderung="neueGeschenkideeAnforderung"
       />
 
       <GeschenkeSeite
@@ -205,7 +258,14 @@ const seiten = [
             : null
         "
       />
-
+      <KontoSeite
+  v-else-if="aktuelleSeite === 'Konto'"
+  :konto="konto"
+  :abmeldung-laeuft="abmeldungLaeuft"
+  @abmelden="abmeldungDurchfuehren"
+  @konto-geloescht="kontoErfolgreichGeloescht"
+  @loeschstatus="kontoloeschungLaeuft = $event"
+/>
       <template v-else>
         <h1>{{ aktuelleSeite }}</h1>
         <p>Hier entsteht die Seite für {{ aktuelleSeite }}.</p>
@@ -318,5 +378,100 @@ const seiten = [
   align-items: center;
   justify-content: center;
   gap: 12px;
+}
+/* Responsive Navigation */
+
+.sidebar-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.menue-button {
+  display: none;
+}
+
+.content {
+  min-width: 0;
+}
+
+.sidebar {
+  overflow-y: auto;
+}
+
+@media screen and (max-width: 900px) {
+  .app-layout {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    position: static;
+    width: 100%;
+    height: auto;
+    padding: 12px 16px;
+    overflow: visible;
+  }
+
+  .sidebar-kopf {
+    gap: 12px;
+  }
+
+  .sidebar-kopf h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .menue-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    background: none;
+    color: white;
+    border: 1px solid #64748b;
+    border-radius: 6px;
+    font-size: 24px;
+    cursor: pointer;
+  }
+
+  .sidebar nav,
+  .sidebar .konto-bereich {
+    display: none;
+  }
+
+  .sidebar.menue-offen nav {
+    display: flex;
+    margin-top: 16px;
+    gap: 6px;
+  }
+
+  .sidebar.menue-offen .konto-bereich {
+    display: block;
+    margin-top: 16px;
+    padding-top: 16px;
+  }
+
+  .sidebar nav button {
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+
+  .content {
+    width: 100%;
+    padding: 16px;
+  }
+}
+.sidebar nav .schnellerfassung-button {
+  margin-top: 16px;
+  background: #15803d;
+  color: white;
+  font-weight: bold;
+  text-align: center;
+}
+
+.sidebar nav .schnellerfassung-button:hover {
+  background: #166534;
 }
 </style>

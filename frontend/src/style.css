@@ -1,4 +1,3 @@
-
 * {
   box-sizing: border-box;
 }
@@ -11,4 +10,194 @@ body {
 #app {
   width: 100%;
   min-height: 100vh;
+}
+
+/* Allgemeine Darstellung */
+
+img {
+  max-width: 100%;
+}
+
+input,
+select,
+textarea,
+fieldset {
+  max-width: 100%;
+  min-width: 0;
+}
+
+button {
+  max-width: 100%;
+}
+
+p,
+h1,
+h2,
+h3,
+h4,
+a {
+  overflow-wrap: anywhere;
+}
+
+/* Smartphones und Tablets */
+
+@media screen and (max-width: 900px) {
+
+  /* Karten und Übersichten */
+
+  #app .personen-grid,
+  #app .anlaesse-grid {
+    grid-template-columns:
+      repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  }
+
+  #app .ideen-liste {
+    grid-template-columns:
+      repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  }
+
+  #app .personen-karte,
+  #app .anlass-karte,
+  #app .geschenk-karte,
+  #app .geschenkidee-karte,
+  #app .konto-karte {
+    min-width: 0;
+    padding: 16px;
+  }
+
+  #app .karten-kopf,
+  #app .karten-aktionen,
+  #app .anlass-person,
+  #app .gesamtliste-aktionen,
+  #app .benachrichtigung-kopf {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Formulare und Touchbedienung */
+
+  #app input:not([type="checkbox"]):not([type="radio"]),
+  #app select,
+  #app textarea {
+    font-size: 16px;
+  }
+
+  #app button {
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #app .personen-formular,
+  #app .anlass-formular,
+  #app .geschenk-formular,
+  #app .geschenkidee-formular,
+  #app .vergangenes-geschenk-formular {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* Gesamtliste und Benachrichtigungen */
+
+  #app .gesamtliste-button {
+    position: static;
+    display: inline-block;
+    margin-right: 12px;
+    margin-bottom: 16px;
+  }
+
+  #app .benachrichtigungsbereich {
+    position: relative;
+    top: auto;
+    right: auto;
+    display: inline-block;
+    vertical-align: top;
+  }
+
+  #app .benachrichtigungsfenster {
+    position: fixed;
+    top: 130px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 146px);
+    padding: 16px;
+    overflow-y: auto;
+  }
+
+  .gesamtliste-dialog {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 16px;
+  }
+
+  .tabellen-container {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  /* Freigabelinks */
+
+  .teilen-dialog {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 16px;
+    overflow-y: auto;
+  }
+
+  .link-zeile {
+    flex-wrap: wrap;
+  }
+
+  .link-zeile input {
+    width: 100%;
+  }
+
+  #app .geteilte-seite {
+    padding: 20px 12px;
+  }
+
+  /* Anmeldung */
+
+  #app .login-seite {
+    padding: 16px;
+  }
+
+  #app .login-karte {
+    padding: 24px;
+  }
+}
+
+/* Kleine Smartphones */
+
+@media screen and (max-width: 480px) {
+  #app .personen-grid,
+  #app .anlaesse-grid,
+  #app .ideen-liste {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #app h1 {
+    font-size: 24px;
+  }
+
+  #app .personen-karte,
+  #app .anlass-karte,
+  #app .geschenk-karte,
+  #app .geschenkidee-karte {
+    padding: 12px;
+  }
+
+  #app .login-karte,
+  #app .listen-person,
+  #app .geteilte-person,
+  #app .vergangenes-geschenk-formular {
+    padding: 16px;
+  }
+
+  #app .vergangenes-geschenk-aktionen button {
+    width: auto;
+    flex: 1;
+  }
 }

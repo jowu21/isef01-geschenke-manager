@@ -1,9 +1,11 @@
 
 <script setup>
 
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { apiSchreiben } from '../api.js'
 import TagAuswahl from './TagAuswahl.vue'
+import ReaktionsAuswahl from './ReaktionsAuswahl.vue'
+import TeilenDialog from './TeilenDialog.vue'
 
 const API_BASIS_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 
@@ -126,14 +128,6 @@ const ausgewaehlteAnlassIds = ref([])
 
 const personen = ref([])
 
-function personenSeiteAusApi(personenAntwort, geschenkeAntwort, anlaesseAntwort) {
-  return {
-    personen: personenListeAusApi(personenAntwort),
-    geschenke: geschenkeListeAusApi(geschenkeAntwort),
-    anlaesse: anlassListeAusApi(anlaesseAntwort)
-  }
-}
-
 async function personenSeiteLaden() {
   apiLaedt.value = true
   apiFehler.value = ''
@@ -181,14 +175,28 @@ const sortiertePersonen = computed(() => {
 
 const bearbeitetePersonId = ref(null)
 
-const geoeffnetePersonId = ref(null)
+const geoeffnetePersonIds = ref([])
+
+const allePersonenGeoeffnet = computed(() =>
+  personen.value.length > 0 &&
+  personen.value.every(person =>
+    geoeffnetePersonIds.value.includes(person.id)
+  )
+)
 
 function personAufklappen(personId) {
-  if (geoeffnetePersonId.value === personId) {
-    geoeffnetePersonId.value = null
+  if (geoeffnetePersonIds.value.includes(personId)) {
+    geoeffnetePersonIds.value =
+      geoeffnetePersonIds.value.filter(id => id !== personId)
   } else {
-    geoeffnetePersonId.value = personId
+    geoeffnetePersonIds.value.push(personId)
   }
+}
+
+function allePersonenUmschalten() {
+  geoeffnetePersonIds.value = allePersonenGeoeffnet.value
+    ? []
+    : personen.value.map(person => person.id)
 }
 
 const geoeffneteKategorien = ref({})
@@ -199,6 +207,7 @@ const bearbeitetesVergangenesGeschenkId = ref(null)
 const bearbeiteterGeschenktitel = ref('')
 const bearbeitetesSchenkdatum = ref('')
 const bearbeiteterGeschenklink = ref('')
+const bearbeiteteReaktion = ref(null)
 
 function vergangenesGeschenkFuerApi(geschenk) {
   return {
@@ -206,29 +215,29 @@ function vergangenesGeschenkFuerApi(geschenk) {
     description: geschenk.beschreibung || null,
     url: bearbeiteterGeschenklink.value.trim() || null,
     occasionId: geschenk.occasionId || null,
-    givenDate: bearbeitetesSchenkdatum.value
+    tagIds: geschenk.tagIds || [],
+    givenDate: bearbeitetesSchenkdatum.value,
+    reaction: bearbeiteteReaktion.value
   }
 }
 
-function vergangenesGeschenkAenderungenSpeichern() {
-    alert('Diese Funktion ist momentan noch nicht verfügbar.')
-return
+async function vergangenesGeschenkAenderungenSpeichern() {
+  if (apiLaedt.value) return
+
   const titel = bearbeiteterGeschenktitel.value.trim()
   const datum = bearbeitetesSchenkdatum.value
+  const link = bearbeiteterGeschenklink.value.trim()
   const heute = new Date().toLocaleDateString('sv-SE')
 
-  if (!titel) {
-    alert('Bitte gib einen Geschenktitel ein.')
+  if (!titel || titel.length > 200) {
+    alert('Bitte gib einen Geschenktitel mit maximal 200 Zeichen ein.')
     return
   }
 
-const link = bearbeiteterGeschenklink.value.trim()
-
-if (link.length > 2000 || (link && !/^https?:\/\/.+/i.test(link))) {
-  alert('Bitte gib einen gültigen Link mit maximal 2000 Zeichen ein, der mit http:// oder https:// beginnt.')
-  return
-}
-
+  if (link.length > 2000 || (link && !/^https?:\/\/.+/i.test(link))) {
+    alert('Bitte gib einen gültigen Link ein.')
+    return
+  }
 
   const datumGueltig =
     /^\d{4}-\d{2}-\d{2}$/.test(datum) &&
@@ -236,7 +245,7 @@ if (link.length > 2000 || (link && !/^https?:\/\/.+/i.test(link))) {
     new Date(`${datum}T12:00:00`).toLocaleDateString('sv-SE') === datum
 
   if (!datumGueltig || datum > heute) {
-    alert('Bitte wähle ein gültiges Schenkdatum, das nicht in der Zukunft liegt.')
+    alert('Bitte wähle ein gültiges Schenkdatum.')
     return
   }
 
@@ -246,16 +255,28 @@ if (link.length > 2000 || (link && !/^https?:\/\/.+/i.test(link))) {
 
   if (!geschenk) return
 
-  geschenk.titel = titel
-  geschenk.geschenktAm = datum
-geschenk.link = bearbeiteterGeschenklink.value.trim()
+  apiLaedt.value = true
+  apiFehler.value = ''
 
-  localStorage.setItem(
-    'geschenke-manager-vergangene-geschenke',
-    JSON.stringify(vergangeneGeschenke.value)
-  )
+  try {
+    await apiSchreiben(
+      `/gifts/${geschenk.id}`,
+      'PUT',
+      vergangenesGeschenkFuerApi(geschenk)
+    )
 
-  vergangenesGeschenkBearbeitenAbbrechen()
+    vergangenesGeschenkBearbeitenAbbrechen()
+    await personenSeiteLaden()
+
+  } catch (fehler) {
+    apiFehler.value =
+      'Das vergangene Geschenk konnte nicht gespeichert werden.'
+
+    console.error('Fehler beim Speichern:', fehler)
+
+  } finally {
+    apiLaedt.value = false
+  }
 }
 
 function vergangenesGeschenkBearbeitenAbbrechen() {
@@ -263,39 +284,55 @@ function vergangenesGeschenkBearbeitenAbbrechen() {
   bearbeiteterGeschenktitel.value = ''
   bearbeitetesSchenkdatum.value = ''
   bearbeiteterGeschenklink.value = ''
+  bearbeiteteReaktion.value = null
 }
 
 function vergangenesGeschenkBearbeiten(geschenk) {
-    alert('Diese Funktion ist momentan noch nicht verfügbar.')
-return
+  if (apiLaedt.value) return
+
   bearbeitetesVergangenesGeschenkId.value = geschenk.id
   bearbeiteterGeschenktitel.value = geschenk.titel
   bearbeitetesSchenkdatum.value = geschenk.geschenktAm || ''
-bearbeiteterGeschenklink.value = geschenk.link || ''
+  bearbeiteterGeschenklink.value = geschenk.link || ''
+  bearbeiteteReaktion.value = geschenk.reaction ?? null
 }
 
-function vergangenesGeschenkLoeschen(geschenk) {
-    alert('Diese Funktion ist momentan noch nicht verfügbar.')
-return
+async function vergangenesGeschenkLoeschen(geschenk) {
+  if (apiLaedt.value) return
+
   const bestaetigt = confirm(
     `Möchtest du das vergangene Geschenk "${geschenk.titel}" wirklich löschen?`
   )
 
   if (!bestaetigt) return
 
-  vergangeneGeschenke.value = vergangeneGeschenke.value.filter(
-    eintrag => eintrag.id !== geschenk.id
-  )
+  apiLaedt.value = true
+  apiFehler.value = ''
 
-  localStorage.setItem(
-    'geschenke-manager-vergangene-geschenke',
-    JSON.stringify(vergangeneGeschenke.value)
-  )
+  try {
+    await apiSchreiben(`/gifts/${geschenk.id}`, 'DELETE')
 
-  if (geoeffnetesVergangenesGeschenkId.value === geschenk.id) {
-    geoeffnetesVergangenesGeschenkId.value = null
+    if (bearbeitetesVergangenesGeschenkId.value === geschenk.id) {
+      vergangenesGeschenkBearbeitenAbbrechen()
+    }
+
+    if (geoeffnetesVergangenesGeschenkId.value === geschenk.id) {
+      geoeffnetesVergangenesGeschenkId.value = null
+    }
+
+    await personenSeiteLaden()
+
+  } catch (fehler) {
+    apiFehler.value =
+      'Das vergangene Geschenk konnte nicht gelöscht werden.'
+
+    console.error('Fehler beim Löschen:', fehler)
+
+  } finally {
+    apiLaedt.value = false
   }
 }
+
 
 function vergangenesGeschenkAnklicken(id) {
   geoeffnetesVergangenesGeschenkId.value =
@@ -591,14 +628,14 @@ if (alter === null) {
   }
 
   if (alter <= 18) {
-    return 'Jugendlicher'
+    return 'Jugendliche/r'
   }
 
   if (alter <= 65) {
-    return 'Erwachsener'
+    return 'Erwachsene/r'
   }
 
-  return 'Senior'
+  return 'Senior/in'
 }
 
 
@@ -618,8 +655,9 @@ async function personSpeichern() {
   apiLaedt.value = true
   apiFehler.value = ''
 
-  try {
-    const daten = personFuerApi()
+ try {
+  const vorherigePersonId = bearbeitetePersonId.value
+  const daten = personFuerApi()
 
     if (bearbeitetePersonId.value !== null) {
       await apiSchreiben(
@@ -645,6 +683,7 @@ async function personSpeichern() {
     ausgewaehlteAnlassIds.value = []
 
     await personenSeiteLaden()
+    await zurPersonZurueckScrollen(vorherigePersonId)
   } catch (fehler) {
     apiFehler.value =
       'Die Person konnte nicht gespeichert werden.'
@@ -670,7 +709,12 @@ async function personLoeschen(id) {
 
   try {
     await apiSchreiben(`/persons/${id}`, 'DELETE')
+    if (bearbeitetePersonId.value === id) {
+  formularSchliessen()
+}
 
+geoeffnetePersonIds.value =
+  geoeffnetePersonIds.value.filter(personId => personId !== id)
     await personenSeiteLaden()
   } catch (fehler) {
     apiFehler.value =
@@ -683,7 +727,7 @@ async function personLoeschen(id) {
 }
 
 
-function personBearbeiten(person) {
+async function personBearbeiten(person) {
   bearbeitetePersonId.value = person.id
 
   name.value = person.name
@@ -713,10 +757,28 @@ function personBearbeiten(person) {
   )
 
   formularSichtbar.value = true
+  await nextTick()
+
+document.querySelector('.personen-formular')
+  ?.scrollIntoView({
+    behavior: 'smooth',
+    block: 'start'
+  })
+}
+async function zurPersonZurueckScrollen(id) {
+  if (id == null) return
+
+  await nextTick()
+
+  document.getElementById('person-' + id)
+    ?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    })
 }
 
-
 function formularSchliessen() {
+        const vorherigePersonId = bearbeitetePersonId.value
   formularSichtbar.value = false
   bearbeitetePersonId.value = null
   name.value = ''
@@ -732,7 +794,7 @@ weihnachtenAktiv.value = true
 ausgewaehlteAnlassIds.value = []
 ausgewaehlteTagIds.value = []
 
-
+zurPersonZurueckScrollen(vorherigePersonId)
 }
 
 
@@ -855,11 +917,12 @@ onMounted(personenSeiteLaden)
     
 
 <button
+  v-if="!formularSichtbar"
   class="hinzufuegen-button"
   @click="formularOeffnen"
   :disabled="apiLaedt || !apiDatenGeladen"
 >
-  {{ formularSichtbar ? 'Abbrechen' : '+ Person hinzufügen' }}
+  + Person hinzufügen
 </button>
 
 
@@ -873,7 +936,30 @@ onMounted(personenSeiteLaden)
 <label for="name">Name (Pflichtfeld)</label>
 <input id="name" type="text" v-model="name" maxlength="200" />
 <label for="beziehung">Beziehung (Pflichtfeld)</label>
-<input id="beziehung" type="text" v-model="beziehung" maxlength="100" />
+<input
+  id="beziehung"
+  type="text"
+  v-model="beziehung"
+  maxlength="100"
+  list="beziehungsvorschlaege"
+/>
+
+<datalist id="beziehungsvorschlaege">
+  <option value="Mutter" />
+  <option value="Vater" />
+  <option value="Schwester" />
+  <option value="Bruder" />
+  <option value="Partner" />
+  <option value="Partnerin" />
+  <option value="Oma" />
+  <option value="Opa" />
+  <option value="Freund" />
+  <option value="Freundin" />
+  <option value="Kollege" />
+  <option value="Kollegin" />
+  <option value="Kind" />
+  <option value="Verwandte" />
+</datalist>
 <label for="geburtstag">Geburtstag (optional)</label>
 <input
   id="geburtstag"
@@ -960,19 +1046,54 @@ onMounted(personenSeiteLaden)
 </p>
 
   
-<button
-  type="button"
-  @click="personSpeichern"
-  :disabled="apiLaedt || !apiDatenGeladen"
->
-  {{ bearbeitetePersonId !== null ? 'Änderungen speichern' : 'Person speichern' }}
-</button>
+<div class="formular-aktionen">
+  <button
+    type="button"
+    class="formular-speichern"
+    @click="personSpeichern"
+    :disabled="apiLaedt || !apiDatenGeladen"
+  >
+    ✓ {{ bearbeitetePersonId !== null
+      ? 'Änderungen speichern'
+      : 'Person speichern' }}
+  </button>
 
+  <button
+    type="button"
+    class="formular-abbrechen"
+    @click="formularSchliessen"
+  >
+    Abbrechen
+  </button>
+
+  <button
+    v-if="bearbeitetePersonId !== null"
+    type="button"
+    class="person-loeschen-button"
+    :disabled="apiLaedt || !apiDatenGeladen"
+    @click="personLoeschen(bearbeitetePersonId)"
+  >
+    Person löschen
+  </button>
+</div>
 </div>
 
 
     <div class="personen-liste">
-      <h2>Meine Personen</h2>
+      <div class="personen-listenkopf">
+  <h2>Meine Personen</h2>
+
+  <button
+    v-if="personen.length > 0"
+    type="button"
+    class="aufklappen-button"
+    @click="allePersonenUmschalten"
+  >
+    {{ allePersonenGeoeffnet
+      ? '▲ Alle zuklappen'
+      : '▼ Alle aufklappen' }}
+  </button>
+</div>
 
 <p v-if="apiDatenGeladen && personen.length === 0">        Du hast noch keine Personen angelegt.
       </p>
@@ -984,7 +1105,8 @@ onMounted(personenSeiteLaden)
 v-for="person in sortiertePersonen"
 
     :key="person.id"
-    class="personen-karte"
+:id="'person-' + person.id"
+class="personen-karte"
   >
     <div class="karten-kopf">
       <div>
@@ -1013,29 +1135,39 @@ v-for="person in sortiertePersonen"
     </p>
 
     <div class="karten-aktionen">
-      <button type="button" @click="personBearbeiten(person)" :disabled="apiLaedt || !apiDatenGeladen">
-        Bearbeiten
-      </button>
+  <button
+    type="button"
+    class="symbol-button"
+    title="Person bearbeiten"
+    :aria-label="`${person.name} bearbeiten`"
+    :disabled="apiLaedt || !apiDatenGeladen"
+    @click="personBearbeiten(person)"
+  >
+    ⚙
+  </button>
 
-      <button type="button" @click="personLoeschen(person.id)" :disabled="apiLaedt || !apiDatenGeladen">
-        Löschen
-      </button>
-    </div>
+  <TeilenDialog
+    :personen="sortiertePersonen"
+    :vorausgewaehlte-person-id="person.id"
+    :deaktiviert="apiLaedt || !apiDatenGeladen"
+    kompakt
+  />
+</div>
 
 <button
   type="button"
   class="details-button"
-  :aria-expanded="geoeffnetePersonId === person.id"
+  :aria-expanded="geoeffnetePersonIds.includes(person.id)"
   @click="personAufklappen(person.id)"
 >
-  {{ geoeffnetePersonId === person.id
+  {{ geoeffnetePersonIds.includes(person.id)
     ? '▲ Details schließen'
     : '▼ Geschenke anzeigen' }}
 </button>
 
 
 <div
-  v-if="geoeffnetePersonId === person.id"
+  v-if="geoeffnetePersonIds.includes(person.id)"
   class="personen-details"
 >
 <div class="vorschlags-bereich">
@@ -1091,7 +1223,16 @@ v-for="person in sortiertePersonen"
           :disabled="vorschlagsStatus(person.id).laedt"
         />
 
-        <span>{{ vorschlag.title }}</span>
+        <span class="vorschlags-text">
+  <strong>{{ vorschlag.title }}</strong>
+
+  <small
+    v-if="vorschlag.reason"
+    class="vorschlags-begruendung"
+  >
+    {{ vorschlag.reason }}
+  </small>
+</span>
       </label>
 
       <button
@@ -1226,6 +1367,22 @@ v-for="person in sortiertePersonen"
           <strong>Verschenkt am:</strong>
           {{ schenkdatumFormatieren(geschenk.geschenktAm) }}
         </p>
+        <p>
+  <strong>Reaktion:</strong>
+
+  <span
+    v-if="geschenk.reaction != null"
+    class="gespeicherte-reaktion"
+  >
+    {{ '★'.repeat(geschenk.reaction) }}
+    {{ '☆'.repeat(5 - geschenk.reaction) }}
+    ({{ geschenk.reaction }}/5)
+  </span>
+
+  <span v-else>
+    Noch nicht bewertet
+  </span>
+</p>
 
         <p v-if="geschenk.beschreibung">
           <strong>Beschreibung:</strong>
@@ -1255,7 +1412,7 @@ v-for="person in sortiertePersonen"
     type="button"
     class="vergangenes-geschenk-bearbeiten"
     @click="vergangenesGeschenkBearbeiten(geschenk)"
-    disabled
+    :disabled="apiLaedt"
     >
     ✏️ Bearbeiten
   </button>
@@ -1264,7 +1421,7 @@ v-for="person in sortiertePersonen"
     type="button"
     class="vergangenes-geschenk-loeschen"
     @click="vergangenesGeschenkLoeschen(geschenk)"
-    disabled
+    :disabled="apiLaedt"
   >
     🗑️ Löschen
   </button>
@@ -1312,20 +1469,25 @@ v-for="person in sortiertePersonen"
   maxlength="2000"
   placeholder="https://www.beispiel.de"
 />
-
+<ReaktionsAuswahl
+  v-model="bearbeiteteReaktion"
+  :deaktiviert="apiLaedt"
+/>
 
 <div class="vergangenes-geschenk-formular-aktionen">
     <button
       type="button"
       @click="vergangenesGeschenkAenderungenSpeichern"
-    >
+    :disabled="apiLaedt"
+      >
       ✓ Änderungen speichern
     </button>
 
     <button
       type="button"
       @click="vergangenesGeschenkBearbeitenAbbrechen"
-    >
+    :disabled="apiLaedt"
+      >
       Abbrechen
     </button>
   </div>
@@ -1371,23 +1533,37 @@ v-for="person in sortiertePersonen"
 .personen-formular {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-width: 400px;
-  margin-top: 24px;
-  margin-bottom: 32px;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 500px;
+  padding: 20px;
+  margin: 12px 0 28px;
+  background-color: #f8fafc;
+  border: 1px solid #dce3ef;
+  border-radius: 12px;
+}
+
+.personen-formular h2 {
+  margin: 0 0 8px;
 }
 
 .personen-formular label {
-  font-weight: bold;
+  font-weight: 600;
 }
 
-.personen-formular input,
+.personen-formular input:not([type="checkbox"]),
 .personen-formular textarea {
   width: 100%;
-  padding: 10px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: white;
   font: inherit;
+}
+
+.personen-formular textarea {
+  resize: vertical;
 }
 
 .personen-notiz {
@@ -1777,5 +1953,91 @@ v-for="person in sortiertePersonen"
   border: 1px solid #bbf7d0;
   border-radius: 6px;
 }
+.gespeicherte-reaktion {
+  color: #b45309;
+}
 
+.vorschlags-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vorschlags-begruendung {
+  color: #64748b;
+  font-size: 13px;
+  font-weight: normal;
+}
+.personen-listenkopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.aufklappen-button {
+  background: white;
+  color: #253047;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+.karten-aktionen .symbol-button {
+  font-size: 20px;
+  min-width: 44px;
+  padding: 8px 12px;
+}
+
+.personen-formular .person-loeschen-button {
+  background: white;
+  color: #b91c1c;
+  border: 1px solid #b91c1c;
+  border-radius: 6px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+.person-loeschen-button:hover {
+  background: #fef2f2;
+}
+
+.personen-formular {
+  scroll-margin-top: 20px;
+}
+.formular-aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.formular-aktionen button {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.formular-speichern {
+  background-color: #2563eb;
+  color: white;
+}
+
+.formular-speichern:hover {
+  background-color: #1d4ed8;
+}
+
+.formular-abbrechen {
+  background-color: #e2e8f0;
+  color: #334155;
+}
+
+.formular-abbrechen:hover {
+  background-color: #cbd5e1;
+}
 </style>
