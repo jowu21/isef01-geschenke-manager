@@ -206,6 +206,27 @@ const geoeffnetesVergangenesGeschenkId = ref(null)
 const bearbeitetesVergangenesGeschenkId = ref(null)
 const bearbeiteterGeschenktitel = ref('')
 const bearbeitetesSchenkdatum = ref('')
+const bearbeitetesSchenkdatumFehler = ref(false)
+
+function schenkdatumIstGueltig(datum) {
+  const heute = new Date().toLocaleDateString('sv-SE')
+
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(datum) &&
+    !Number.isNaN(new Date(`${datum}T12:00:00`).getTime()) &&
+    new Date(`${datum}T12:00:00`).toLocaleDateString('sv-SE') === datum &&
+    datum <= heute
+  )
+}
+
+function schenkdatumHatFehler(event) {
+  const feld = event.target
+
+  return (
+    feld.validity.badInput ||
+    (feld.value !== '' && !schenkdatumIstGueltig(feld.value))
+  )
+}
 const bearbeiteterGeschenklink = ref('')
 const bearbeiteteReaktion = ref(null)
 
@@ -227,7 +248,6 @@ async function vergangenesGeschenkAenderungenSpeichern() {
   const titel = bearbeiteterGeschenktitel.value.trim()
   const datum = bearbeitetesSchenkdatum.value
   const link = bearbeiteterGeschenklink.value.trim()
-  const heute = new Date().toLocaleDateString('sv-SE')
 
   if (!titel || titel.length > 200) {
     alert('Bitte gib einen Geschenktitel mit maximal 200 Zeichen ein.')
@@ -239,15 +259,10 @@ async function vergangenesGeschenkAenderungenSpeichern() {
     return
   }
 
-  const datumGueltig =
-    /^\d{4}-\d{2}-\d{2}$/.test(datum) &&
-    !Number.isNaN(new Date(`${datum}T12:00:00`).getTime()) &&
-    new Date(`${datum}T12:00:00`).toLocaleDateString('sv-SE') === datum
-
-  if (!datumGueltig || datum > heute) {
-    alert('Bitte wähle ein gültiges Schenkdatum.')
-    return
-  }
+  if (bearbeitetesSchenkdatumFehler.value || !schenkdatumIstGueltig(datum)) {
+  bearbeitetesSchenkdatumFehler.value = true
+  return
+}
 
   const geschenk = vergangeneGeschenke.value.find(
     eintrag => eintrag.id === bearbeitetesVergangenesGeschenkId.value
@@ -283,6 +298,7 @@ function vergangenesGeschenkBearbeitenAbbrechen() {
   bearbeitetesVergangenesGeschenkId.value = null
   bearbeiteterGeschenktitel.value = ''
   bearbeitetesSchenkdatum.value = ''
+  bearbeitetesSchenkdatumFehler.value = false
   bearbeiteterGeschenklink.value = ''
   bearbeiteteReaktion.value = null
 }
@@ -293,6 +309,7 @@ function vergangenesGeschenkBearbeiten(geschenk) {
   bearbeitetesVergangenesGeschenkId.value = geschenk.id
   bearbeiteterGeschenktitel.value = geschenk.titel
   bearbeitetesSchenkdatum.value = geschenk.geschenktAm || ''
+  bearbeitetesSchenkdatumFehler.value = false
   bearbeiteterGeschenklink.value = geschenk.link || ''
   bearbeiteteReaktion.value = geschenk.reaction ?? null
 }
@@ -566,32 +583,18 @@ function geburtstagIstGueltig() {
     ? Number(geburtsjahr.value)
     : 2000
 
-  const heute = new Date()
-
-  if (
-    geburtsjahr.value &&
-    (!Number.isInteger(jahr) ||
-      jahr < 1900 ||
-      jahr > heute.getFullYear())
-  ) {
+  if (!Number.isInteger(jahr) || jahr < 1 || jahr > 9999) {
     return false
   }
 
-  const datum = new Date(jahr, monat - 1, tag)
+  const datum = new Date(0)
+  datum.setFullYear(jahr, monat - 1, tag)
 
-  if (
-    datum.getFullYear() !== jahr ||
-    datum.getMonth() !== monat - 1 ||
-    datum.getDate() !== tag
-  ) {
-    return false
-  }
-
-  if (geburtsjahr.value && datum > heute) {
-    return false
-  }
-
-  return true
+  return (
+    datum.getFullYear() === jahr &&
+    datum.getMonth() === monat - 1 &&
+    datum.getDate() === tag
+  )
 }
 
 function alterBerechnen(person) {
@@ -648,9 +651,8 @@ async function personSpeichern() {
   }
 
   if (!geburtstagIstGueltig()) {
-    alert('Bitte gib einen gültigen Geburtstag im Format TT.MM ein. Ein Geburtsjahr kann nur zusammen mit Tag und Monat angegeben werden.')
     return
-  }
+    }
 
   apiLaedt.value = true
   apiFehler.value = ''
@@ -961,24 +963,37 @@ onMounted(personenSeiteLaden)
   <option value="Verwandte" />
 </datalist>
 <label for="geburtstag">Geburtstag (optional)</label>
+
 <input
   id="geburtstag"
   type="text"
   v-model="geburtstag"
   placeholder="TT.MM"
   maxlength="5"
+  :class="{ 'datum-ungueltig': !geburtstagIstGueltig() }"
 />
 
-<label for="geburtsjahr">Geburtsjahr (optional, nur mit Geburtstag)</label>
+<label for="geburtsjahr">
+  Geburtsjahr (optional, nur mit Geburtstag)
+</label>
 
 <input
   id="geburtsjahr"
   type="number"
   v-model="geburtsjahr"
   placeholder="Zum Beispiel 1998"
-  min="1900"
-  :max="new Date().getFullYear()"
+  min="1"
+  max="9999"
+  :class="{ 'datum-ungueltig': !geburtstagIstGueltig() }"
 />
+
+<p
+  v-if="!geburtstagIstGueltig()"
+  class="datum-fehler"
+  role="alert"
+>
+  Bitte gib ein gültiges Datum ein
+</p>
 
 
 
@@ -1051,7 +1066,7 @@ onMounted(personenSeiteLaden)
     type="button"
     class="formular-speichern"
     @click="personSpeichern"
-    :disabled="apiLaedt || !apiDatenGeladen"
+    :disabled="apiLaedt || !apiDatenGeladen || !geburtstagIstGueltig()"
   >
     ✓ {{ bearbeitetePersonId !== null
       ? 'Änderungen speichern'
@@ -1455,7 +1470,18 @@ class="personen-karte"
   v-model="bearbeitetesSchenkdatum"
   type="date"
   :max="new Date().toLocaleDateString('sv-SE')"
+  :class="{ 'datum-ungueltig': bearbeitetesSchenkdatumFehler }"
+  @input="bearbeitetesSchenkdatumFehler = schenkdatumHatFehler($event)"
+  @blur="bearbeitetesSchenkdatumFehler = schenkdatumHatFehler($event)"
 />
+
+<p
+  v-if="bearbeitetesSchenkdatumFehler"
+  class="datum-fehler"
+  role="alert"
+>
+  Bitte gib ein gültiges Datum ein
+</p>
 
 <label :for="'link-' + geschenk.id">
   Link zum Geschenk (optional)
@@ -1478,7 +1504,7 @@ class="personen-karte"
     <button
       type="button"
       @click="vergangenesGeschenkAenderungenSpeichern"
-    :disabled="apiLaedt"
+    :disabled="apiLaedt || bearbeitetesSchenkdatumFehler || !schenkdatumIstGueltig(bearbeitetesSchenkdatum)"
       >
       ✓ Änderungen speichern
     </button>
@@ -2039,5 +2065,22 @@ class="personen-karte"
 
 .formular-abbrechen:hover {
   background-color: #cbd5e1;
+}
+.datum-fehler {
+  color: #b91c1c;
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+
+input.datum-ungueltig {
+  border: 1px solid #b91c1c !important;
+}
+.formular-speichern:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.vergangenes-geschenk-formular-aktionen button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 </style>
