@@ -12,7 +12,7 @@ Drei Container auf einem Server mit Ubuntu 26.04 ([`deploy/compose.yaml`](../../
 
 | Dienst | Aufgabe | Erreichbar | Daten |
 |---|---|---|---|
-| `caddy` | Webserver mit dem gebauten Frontend, Zertifikat, Weiterleitung an das Backend | von außen, Ports 80 und 443 | – |
+| `caddy` | Webserver mit dem gebauten Frontend, Zertifikat, Weiterleitung an das Backend | von außen, Ports 80 und 443 | Volumes `geschenke_caddy-data`, `geschenke_caddy-config` (Zertifikat, nicht gesichert, Caddy holt es bei Verlust neu) |
 | `backend` | Anwendung (Spring Boot), Schnittstelle unter `/api/*` | nur im internen Netz, ohne Weg ins Internet | Volume `geschenke_geschenke-bilder` |
 | `db` | Datenbank PostgreSQL 18 | nur im internen Netz, ohne Weg ins Internet | Volume `geschenke_geschenke-db` |
 
@@ -20,22 +20,19 @@ Drei Container auf einem Server mit Ubuntu 26.04 ([`deploy/compose.yaml`](../../
 
 **Erstinstallation.** Der Server wird einmalig nach den Schritten 1 bis 10 eingerichtet, Schritt 11 ist die Kontrolle
 ([Einrichtung des Servers](../../deploy/README.md#einrichtung-des-servers-einmalig)). Vorher muss die Adresse der
-Anwendung im Domain Name System (DNS) auf den Server zeigen ([Erster Start](../../deploy/README.md#10-erster-start)).
+Anwendung im DNS auf den Server zeigen ([Erster Start](../../deploy/README.md#10-erster-start)). Den lokalen Start
+für die Entwicklung beschreibt [`backend/README.md`](../../backend/README.md#backend-lokal-starten-für-das-frontend).
 
 **Laufende Auslieferung.** Jeder Merge auf `main` wird nach erfolgreichen Tests automatisch ausgeliefert
 ([`deploy.yml`](../../.github/workflows/deploy.yml)). Am Server sichert [`deploy.sh`](../../deploy/deploy.sh) zuerst
 Datenbank und Bilder, startet den neuen Stand und kehrt zum letzten guten zurück, wenn die Prüfung fehlschlägt
-([Ablauf einer Auslieferung](../../deploy/README.md#ablauf-einer-auslieferung)).
-
-**Früheren Stand in Betrieb nehmen.** Über den Workflow mit einem Tag oder am Server mit `deploy.sh` und einem Tag
-oder `--rollback`. Migrationen der Datenbank dreht das nicht zurück, dafür gibt es die Sicherung (Abschnitt 4).
+([Ablauf einer Auslieferung](../../deploy/README.md#ablauf-einer-auslieferung), dort auch ein früherer Stand).
+Änderungen an `compose.yaml` und den Skripten holt der Betrieb von Hand an den Server
+([Checkout](../../deploy/README.md#5-checkout-des-repositorys-am-server)).
 
 **Neuaufsetzen.** Ist der ganze Server verloren, wird die tägliche Sicherung des Anbieters zurückgespielt (höchstens
 einen Tag alt, mit Datenbank und Bildern). Ohne diese Sicherung wird der Server nach den Schritten 1 bis 10 neu
 eingerichtet, die Daten sind dann verloren ([Wiederherstellen](../../deploy/README.md#wiederherstellen)).
-Änderungen an `compose.yaml` und den Skripten holt der Betrieb von Hand an den Server, die CI (Continuous
-Integration: automatischer Bau und Test bei jeder Änderung) ändert sie nicht
-([Checkout](../../deploy/README.md#5-checkout-des-repositorys-am-server)).
 
 ## 3. Konfiguration
 
@@ -45,7 +42,7 @@ Einstellungen und Geheimnisse liegen nur am Server oder in GitHub, nie im Reposi
 |---|---|---|
 | `GM_DOMAIN` | Adresse der Anwendung, für sie holt Caddy das Zertifikat | `.env` am Server (Vorlage [`.env.example`](../../deploy/.env.example)) |
 | `GM_BACKEND_TAG` | laufender Stand beider Images | `.env`, setzt `deploy.sh` |
-| `GM_HSTS_SEKUNDEN` | Dauer der HTTP Strict Transport Security (HSTS, Browser nutzt nur noch verschlüsselte Verbindungen), ohne Angabe ein Jahr | optional in `.env`, Vorgabe in `compose.yaml` |
+| `GM_HSTS_SEKUNDEN` | Dauer von HSTS, ohne Angabe ein Jahr | optional in `.env`, Vorgabe in `compose.yaml` |
 | `secrets/db_password` | Passwort der Datenbank | Datei am Server, nur für root und den Benutzer des Backends lesbar |
 | `secrets/konten.properties` | Konten der Anwendung (Abschnitt 6) | Datei am Server, ebenso geschützt |
 | Token der Registry | Server lädt die privaten Images, nur Leserecht | am Server bei Docker hinterlegt, nur root lesbar |
@@ -56,16 +53,12 @@ Die übrigen Einstellungen des Backends stehen fest in `compose.yaml` und
 [`application.properties`](../../backend/src/main/resources/application.properties). Anleitung: [Einstellungen, Geheimnisse und Seiten](../../deploy/README.md#6-einstellungen-geheimnisse-und-seiten-am-server)
 und [GitHub](../../deploy/README.md#9-github).
 
-**Caddy.** Caddy holt und erneuert das Zertifikat selbst, leitet von Hypertext Transfer Protocol (HTTP) auf die
-verschlüsselte Variante HTTPS um und setzt eine strenge Content Security Policy (CSP, Regeln, welche Quellen der Browser laden darf). Das
-[`Caddyfile`](../../deploy/Caddyfile) steckt mit dem Frontend im Image `web` und kommt mit jedem Deploy an den Server
-([Frontend](../../deploy/README.md#frontend)).
+**Caddy.** Zertifikat, Umleitung auf HTTPS und CSP regelt das [`Caddyfile`](../../deploy/Caddyfile), das mit dem
+Frontend im Image `web` steckt ([Frontend](../../deploy/README.md#frontend)).
 
-**Rechtsseiten.** Impressum, Datenschutzerklärung und Cookie-Hinweis liegen nicht im Repository, sondern nur am Server
-als `impressum.html`, `datenschutz.html` und `cookies.html` im Ordner `/opt/geschenke/deploy/seiten/`. `compose.yaml`
-bindet diesen Ordner nur lesbar als `/srv/seiten` in den Container `caddy` ein. Caddy liefert die Seiten ohne Anmeldung
-unter `/impressum`, `/datenschutz` und `/cookies` aus und hängt dafür `.html` an den Pfad. Änderungen an den Dateien
-gelten ohne Neustart.
+**Rechtsseiten.** Impressum, Datenschutzerklärung und Cookie-Hinweis liegen nur am Server als `impressum.html`,
+`datenschutz.html` und `cookies.html` in `/opt/geschenke/deploy/seiten/`. Sie erscheinen ohne Anmeldung unter
+`/impressum`, `/datenschutz` und `/cookies`.
 
 ## 4. Sicherung und Wiederherstellung
 
@@ -75,26 +68,23 @@ gelten ohne Neustart.
 | `backups/<zeit>_vor_<tag>.bilder.tar` | gleich danach | alle Bilddateien | die jüngsten 10 |
 | Sicherung des Anbieters | täglich | ganzer Server | 7 Tage |
 
-Datenbank und Bilder mit demselben Zeitstempel gehören zusammen. Weil die Bilder im laufenden Betrieb gesichert
-werden, kann ein gerade geändertes Bild abweichen.
-Außerhalb des Servers liegen die Daten nur in der Sicherung des Anbieters ([Sicherung](../../deploy/README.md#sicherung)).
-
-Zum Wiederherstellen werden Datenbank und Bilder-Volume bei gestopptem Backend geleert und aus der Sicherung befüllt,
-dann startet `deploy.sh` den passenden Stand ([Wiederherstellen](../../deploy/README.md#wiederherstellen)).
-
-Den Wiederherstellungstest (QZ-06) beschreibt das [Protokoll](../test/protokoll-qz-06-wiederherstellung.md).
+Einzelheiten stehen unter [Sicherung](../../deploy/README.md#sicherung) und
+[Wiederherstellen](../../deploy/README.md#wiederherstellen), den Wiederherstellungstest (QZ-06) beschreibt das
+[Protokoll](../test/protokoll-qz-06-wiederherstellung.md).
 
 ## 5. Admin-Account
 
 Der Admin-Account ist der **Betriebszugang zum Server**. In der Anwendung gibt es keine Admin-Rolle, alle Konten
-haben dieselben Rechte und sehen nur ihre eigenen Daten.
+haben dieselben Rechte und sehen nur ihre eigenen Daten. Der Tutor braucht keinen Admin-Zugang, sondern sein
+Testkonto (Abschnitt 6).
 
 | Zugang | Rechte |
 |---|---|
-| eigener Benutzer des Betriebs | Anmeldung nur mit SSH-Schlüssel (Secure Shell: verschlüsselter Zugang zur Kommandozeile), Befehle als root über `sudo` mit Passwort, nicht in der Gruppe `docker` |
+| eigener Benutzer des Betriebs | Anmeldung nur mit SSH-Schlüssel, Befehle als root über `sudo` mit Passwort, nicht in der Gruppe `docker` |
 | root | direkte Anmeldung gesperrt |
-| `deploy` | nur für die CI, darf genau ein Skript ausführen, keine Shell |
+| `deploy` | nur für die CI, keine Shell: darf nur `deploy-ssh.sh` ausführen, das `deploy.sh` startet |
 | Konsole des Anbieters | Firewall, Sicherungen des ganzen Servers |
+| Verwaltung des Repositorys in GitHub | Secrets des Environments `production`, Auslieferung von Hand über den Workflow [`deploy.yml`](../../.github/workflows/deploy.yml) |
 
 Anmeldungen mit Passwort sind abgeschaltet ([Eigener Benutzer](../../deploy/README.md#2-eigener-benutzer-root-und-passwörter-sperren-am-server-als-root)).
 Den Zugang hat nur die Rolle Backend, eine Vertretung gibt es nicht. Fällt sie aus, kann niemand sonst am Server
@@ -104,10 +94,9 @@ eingreifen. Die Auslieferung über die CI läuft weiter.
 
 Ohne Selbstregistrierung gibt es nach R.4 je Teammitglied ein Testkonto und eines für den Tutor. Alle
 Konten stehen in `secrets/konten.properties` mit Benutzername, Passwort (mindestens 15 Zeichen), Anzeigename und dem
-Kennzeichen `test-account`. Bei jedem Start gleicht das Backend die Datenbank damit ab: Fehlende Konten legt es an,
-bei vorhandenen übernimmt es Passwort, Anzeigename und Kennzeichen und schaltet sie frei. Konten, die nicht in der
-Datei stehen, sperrt es. Ist die Datei fehlerhaft, startet das Backend nicht. Die Zugangsdaten werden nicht im
-Repository abgelegt. Die Teammitglieder und der Tutor haben ihre Zugangsdaten einzeln von der Rolle Backend erhalten.
+Kennzeichen `test-account`, nummeriert lückenlos ab 0. Bei jedem Start gleicht das Backend die Datenbank damit ab:
+Fehlende Konten legt es an, bei vorhandenen übernimmt es Passwort, Anzeigename und Kennzeichen und schaltet sie frei.
+Konten, die nicht in der Datei stehen, sperrt es. Ist die Datei fehlerhaft, startet das Backend nicht.
 
 Jeder Neustart des Backends meldet alle Benutzer ab und setzt die Sperren nach Fehlversuchen zurück. Neu gestartet
 wird mit `sudo docker compose --project-directory /opt/geschenke/deploy restart backend`.
@@ -116,5 +105,5 @@ wird mit `sudo docker compose --project-directory /opt/geschenke/deploy restart 
 |---|---|
 | Testkonto in der Anwendung gelöscht | Backend neu starten. Steht das Konto weiter in der Datei, wird es leer wieder angelegt, nur mit den festen Anlässen Geburtstag und Weihnachten |
 | Konto ändern oder hinzufügen | Datei am Server ändern, dann Backend neu starten |
-| Konto dauerhaft entfernen | erst in der Anwendung löschen (Konto löschen), dann aus der Datei streichen und Backend neu starten. Ein nur gestrichenes Konto ist gesperrt, seine Daten bleiben erhalten |
-| Daten eines schon gesperrten Kontos löschen | Konto wieder in die Datei aufnehmen und Backend neu starten (das schaltet es frei), anmelden, Konto löschen, dann aus der Datei streichen und neu starten |
+
+Zugangsdaten, Vorlage und Entfernen von Konten: [Einstellungen, Geheimnisse und Seiten](../../deploy/README.md#6-einstellungen-geheimnisse-und-seiten-am-server).

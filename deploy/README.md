@@ -60,8 +60,9 @@ zurück; dafür gibt es die Sicherung vor jedem Deploy (Abschnitt „Wiederherst
 ## Frontend
 
 Das Vue-Frontend (`frontend/`) kommt mit Caddy in ein gemeinsames Image `web`
-([`web.Dockerfile`](web.Dockerfile)): Die erste Stufe baut es mit `npm ci` und `npm run build`, die zweite ist das
-bisherige Caddy-Image mit dem `Caddyfile` und dem Ordner `dist/` unter `/srv/app`. Das `Caddyfile` steckt damit im
+([`web.Dockerfile`](web.Dockerfile)): Die erste Stufe baut es mit `npm ci` und `npm run build`, die zweite baut
+Caddy selbst (Begründung in der Datei), die dritte ist das offizielle Caddy-Image mit diesem Programm, dem `Caddyfile`
+und dem Ordner `dist/` unter `/srv/app`. Das `Caddyfile` steckt damit im
 Image und kommt mit jedem Deploy an den Server. Frontend, `Caddyfile` und Backend eines Stands passen immer zusammen.
 
 | Pfad | Antwort |
@@ -224,6 +225,10 @@ geschenke.accounts[0].test-account=true
 
 Ein Konto, das hier steht, legt das Backend beim Start an. Die Zugangsdaten werden nicht im Repository abgelegt. Die
 Teammitglieder und der Tutor haben ihre Zugangsdaten einzeln von der Rolle Backend erhalten.
+
+Konten, die nicht mehr in der Datei stehen, sperrt das Backend beim Start, ihre Daten bleiben erhalten. Ein Konto
+dauerhaft entfernen: erst in der Anwendung löschen, dann aus der Datei streichen und das Backend neu starten. Ist es
+schon gesperrt: wieder eintragen, neu starten (das schaltet es frei), anmelden, löschen, streichen, neu starten.
 
 ### 7. Zugriff auf die Images (am Server)
 
