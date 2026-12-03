@@ -68,7 +68,8 @@ ORM (Object-Relational Mapping: Abbildung von Objekten auf Tabellen) gibt es nic
 **Vertrag.** [`openapi.yaml`](../api/openapi.yaml) (OpenAPI 3.1) beschreibt alle 40 Operationen. Er ändert sich nur
 per Pull Request mit Zustimmung von Frontend und Backend. Der Test `OpenApiContractTest` prüft in der CI (Continuous
 Integration: automatischer Bau und Test bei jeder Änderung), dass Methode und Pfad jedes Endpunkts im Backend mit dem
-Vertrag übereinstimmen.
+Vertrag übereinstimmen. Wie sich der Vertrag als übersichtliche Seite ansehen lässt (Swagger UI im Browser oder in
+VS Code), steht in [`docs/api/README.md`](../api/README.md#ansehen).
 
 **Konventionen** (Einzelheiten im Kopf von `openapi.yaml`, Zeitzone und gleichzeitiges Ändern in
 [`docs/api/README.md`](../api/README.md)):
@@ -79,7 +80,7 @@ Vertrag übereinstimmen.
 | Format | JSON (JavaScript Object Notation), Listen als `{ "items": [...] }`, leere Felder `null` |
 | Datum | `YYYY-MM-DD`, Zeitpunkte in UTC (Coordinated Universal Time), „heute“ nach Europe/Vienna |
 | Ändern | `PUT` ersetzt den ganzen Datensatz, bei gleichzeitigem Ändern gilt die zuletzt gespeicherte Fassung |
-| Größe | Body höchstens 64 KB, beim Bild-Upload 15 MB plus Formularrahmen (`RequestSizeFilter`) |
+| Größe | Body höchstens 64 KB, beim Bild-Upload 15 MB plus 64 KB für den Formularrahmen (`RequestSizeFilter`) |
 
 **Fehlerformat.** Jeder Fehler kommt als `Problem` nach RFC 9457 (Request for Comments, Internet-Standard für
 Fehlerantworten) mit einem festen `code`, nach dem sich das Frontend richtet. Bei Eingabefehlern (400
@@ -118,6 +119,7 @@ erDiagram
         uuid id PK
         varchar username UK
         text password_hash
+        varchar display_name
         boolean test_account
         boolean active
     }
@@ -125,9 +127,11 @@ erDiagram
         uuid id PK
         uuid account_id FK
         varchar name
+        varchar relation
         smallint birth_day
         smallint birth_month
         smallint birth_year
+        varchar note
     }
     occasion {
         uuid id PK
@@ -144,14 +148,19 @@ erDiagram
         uuid occasion_id FK
         varchar phase
         varchar title
+        varchar description
+        varchar url
+        varchar occasion_name
         date given_date
         smallint reaction
         uuid image_id
+        timestamptz created_at
     }
     task {
         uuid id PK
         uuid gift_id FK
         bigint seq
+        varchar text
         boolean done
     }
     notification {
@@ -167,6 +176,7 @@ erDiagram
         uuid id PK
         uuid account_id FK
         char token_hash UK
+        timestamptz created_at
     }
     share_person {
         uuid share_id PK, FK
@@ -177,12 +187,16 @@ erDiagram
         uuid share_id PK, FK
         uuid gift_id PK, FK
         uuid person_id FK
+        integer position
         varchar title
+        varchar url
+        varchar occasion_name
         uuid image_id
     }
     tag {
         uuid id PK
         varchar name UK
+        varchar tag_group
         integer position UK
     }
 ```
@@ -197,11 +211,11 @@ Service (dort mit Feldfehler).
 | Regel | Umsetzung |
 | --- | --- |
 | Geschenk immer mit Anlass (I3) | `gift_gift_has_occasion` |
-| Datum und Reaktion 1 bis 5 nur bei vergangenem Geschenk | `gift_given_date`, `gift_reaction_*`, „höchstens heute“ prüft der Service |
-| Geburtstag: Tag nur mit Monat, Jahr nur mit Tag, Jahr ab 1900 | `person_birthday_*`, `person_birth_*` |
+| Datum, Reaktion 1 bis 5 und gemerkter Name des Anlasses nur bei vergangenem Geschenk | `gift_given_date`, `gift_reaction_*`, `gift_occasion_name_only_given`, „höchstens heute“ prüft der Service |
+| Geburtstag: Tag und Monat nur zusammen, Jahr nur mit Tag, Jahr ab 1900 | `person_birthday_*`, `person_birth_*` |
 | Eigener Anlass mit Name, Datum, Wiederholung, feste ohne | `occasion_custom_fields` |
 | Feste Anlässe je Konto genau einmal | partieller Unique-Index `occasion_fixed_once_per_account` |
-| Benachrichtigung nie doppelt | partielle Unique-Indizes je Art, Einfügen mit `on conflict do nothing` |
+| Benachrichtigung nie doppelt | partielle Unique-Indizes `notification_birthday_once` und `notification_christmas_once`, Einfügen mit `on conflict do nothing` |
 
 **Löschregeln.** Alles hängt über `on delete cascade` am Konto, die Einträge samt Zubehör an der Person. Ohne
 Kaskade sind nur `gift.occasion_id` (der Service löst die Einträge vorher) und `tag_id` (Tags sind fest). Teilen-Links
@@ -223,7 +237,7 @@ Weil sich eine Migration nicht zurückdrehen lässt, sichert `deploy.sh` Datenba
 | Passwort | mindestens 15 Zeichen, sonst startet das Backend nicht. Argon2id-Hash mit Salz |
 | Sitzung | Cookie `GM_SESSION`, `HttpOnly`, `SameSite=Lax`, am Server `Secure`. Ablauf nach 30 Minuten ohne Anfrage. Neue Sitzungskennung bei jeder Anmeldung. Die Sitzungen liegen im Arbeitsspeicher des Backends, jeder Neustart oder Deploy meldet deshalb alle ab |
 | CSRF | Cookie `XSRF-TOKEN`, das die SPA im Header `X-XSRF-TOKEN` zurückschickt. Gilt für jede ändernde Anfrage, auch den Login |
-| Fehlversuche | je Benutzername 5, je IP-Adresse (Internet Protocol) 20 in 15 Minuten, danach 429. Zähler im Arbeitsspeicher (`LoginAttempts`) |
+| Fehlversuche | je Benutzername 5, je IP-Adresse (Internet Protocol) 20 Fehlversuche in 15 Minuten. Danach ist der Name bzw. die Adresse 15 Minuten gesperrt, Anmeldungen ergeben 429. IPv6-Adressen zählen je Netz (die ersten 64 Bit). Zähler im Arbeitsspeicher (`LoginAttempts`) |
 | Konto löschen | Nach `DELETE /account` endet jede andere Sitzung des Kontos bei ihrer nächsten Anfrage (`ActiveAccountFilter`) |
 
 **Datentrennung je Konto.** Die Haupttabellen `person`, `occasion`, `gift`, `notification` und `share` tragen
@@ -236,8 +250,9 @@ wie eine unbekannte.
 
 1. Prüfen: höchstens 15 MB (413), Format an den ersten Bytes JPEG (Joint Photographic Experts
    Group), PNG (Portable Network Graphics), WebP oder HEIC (High Efficiency Image Container), sonst 415.
-2. Umwandeln mit `vips` (libvips mit libheif) als eigenem Prozess mit 30 Sekunden Zeitgrenze, damit ein Absturz nur
-   diesen Aufruf trifft. Über 50 Megapixel ergibt 413. Ergebnis ist WebP mit höchstens 1600 Pixeln an der längsten
+2. Umwandeln mit `vips` (libvips mit libheif) als eigenem Prozess mit 30 Sekunden Zeitgrenze je Aufruf, damit ein
+   Absturz nur diesen Aufruf trifft. Höchstens zwei Umwandlungen laufen gleichzeitig, weitere warten bis zu 30 Sekunden
+   auf einen freien Platz, sonst 500. Über 50 Megapixel ergibt 413. Ergebnis ist WebP mit höchstens 1600 Pixeln an der längsten
    Seite, ohne Metadaten. `VIPS_BLOCK_UNTRUSTED=1` schaltet unsichere Leser ab.
 3. Ablegen als `<Bildverzeichnis>/<Konto>/<image_id>.webp` im Volume, in der Datenbank nur die Kennung.
 

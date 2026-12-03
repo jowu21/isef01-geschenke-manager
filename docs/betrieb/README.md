@@ -61,8 +61,11 @@ verschlüsselte Variante HTTPS um und setzt eine strenge Content Security Policy
 [`Caddyfile`](../../deploy/Caddyfile) steckt mit dem Frontend im Image `web` und kommt mit jedem Deploy an den Server
 ([Frontend](../../deploy/README.md#frontend)).
 
-**Rechtsseiten.** Impressum, Datenschutzerklärung und Cookie-Hinweis liegen nur am Server in `deploy/seiten/`, Caddy
-liefert sie unter `/impressum`, `/datenschutz` und `/cookies` aus, Änderungen gelten ohne Neustart.
+**Rechtsseiten.** Impressum, Datenschutzerklärung und Cookie-Hinweis liegen nicht im Repository, sondern nur am Server
+als `impressum.html`, `datenschutz.html` und `cookies.html` im Ordner `/opt/geschenke/deploy/seiten/`. `compose.yaml`
+bindet diesen Ordner nur lesbar als `/srv/seiten` in den Container `caddy` ein. Caddy liefert die Seiten ohne Anmeldung
+unter `/impressum`, `/datenschutz` und `/cookies` aus und hängt dafür `.html` an den Pfad. Änderungen an den Dateien
+gelten ohne Neustart.
 
 ## 4. Sicherung und Wiederherstellung
 
@@ -79,9 +82,7 @@ Außerhalb des Servers liegen die Daten nur in der Sicherung des Anbieters ([Sic
 Zum Wiederherstellen werden Datenbank und Bilder-Volume bei gestopptem Backend geleert und aus der Sicherung befüllt,
 dann startet `deploy.sh` den passenden Stand ([Wiederherstellen](../../deploy/README.md#wiederherstellen)).
 
-| Test | Stand |
-|---|---|
-| Wiederherstellungstest (QZ-06) | noch ausstehend, vor MS 4, Protokoll im Testabschlussbericht |
+Den Wiederherstellungstest (QZ-06) beschreibt das [Protokoll](../test/protokoll-qz-06-wiederherstellung.md).
 
 ## 5. Admin-Account
 
@@ -105,8 +106,8 @@ Ohne Selbstregistrierung gibt es nach R.4 je Teammitglied ein Testkonto und eine
 Konten stehen in `secrets/konten.properties` mit Benutzername, Passwort (mindestens 15 Zeichen), Anzeigename und dem
 Kennzeichen `test-account`. Bei jedem Start gleicht das Backend die Datenbank damit ab: Fehlende Konten legt es an,
 bei vorhandenen übernimmt es Passwort, Anzeigename und Kennzeichen und schaltet sie frei. Konten, die nicht in der
-Datei stehen, sperrt es. Ist die Datei fehlerhaft, startet das Backend nicht. Die Zugangsdaten stehen nur in dieser
-Datei und im Passwortmanager, der Tutor bekommt seine über Redmine (ENT-08).
+Datei stehen, sperrt es. Ist die Datei fehlerhaft, startet das Backend nicht. Die Zugangsdaten werden nicht im
+Repository abgelegt. Die Teammitglieder und der Tutor haben ihre Zugangsdaten einzeln von der Rolle Backend erhalten.
 
 Jeder Neustart des Backends meldet alle Benutzer ab und setzt die Sperren nach Fehlversuchen zurück. Neu gestartet
 wird mit `sudo docker compose --project-directory /opt/geschenke/deploy restart backend`.

@@ -2,7 +2,7 @@
 
 *KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
 
-Stand: Dezember 2026, main `b9df0bf`, Anforderungskatalog Version 1.2. **Erste Fassung.** Das Dokument wird nach Erscheinen von Katalog 1.3 abgeglichen.
+Stand: Dezember 2026, main `b9df0bf`, Anforderungskatalog Version 1.2. Abweichungen vom Katalog 1.2 stehen am Ende.
 
 Diese Dokumentation fasst die Fachlichkeit zusammen und verweist für den genauen Wortlaut auf den [Anforderungskatalog](../anforderungen/README.md). Kennungen (IDs) wie E9.1 stehen dort in [Teil A](../anforderungen/anforderungen.md). Qualitätsziele (QZ) stehen in [Teil B](../anforderungen/qualitaetsziele.md), Entwurfsentscheidungen (ENT) in [Teil C](../anforderungen/entwurfsentscheidungen.md). Die Schnittstelle (API, Application Programming Interface) beschreibt [`openapi.yaml`](../api/openapi.yaml). Die Prioritäten folgen MoSCoW (Must, Should, Could, Won't: muss, sollte, könnte, diesmal nicht).
 
@@ -73,7 +73,7 @@ An der Geschenkidee werden Aufgaben nur angelegt, abgehakt wird erst am Geschenk
 
 **Datum und Anlass**
 
-- Kein Anlass ohne Datum (ENT-01, Invariante I1). Für den Anlass Geburtstag braucht die Person ein Geburtsdatum. Ihr Geburtstag lässt sich nicht entfernen, solange ein Geschenk für ihn geplant ist.
+- Kein Anlass ohne Datum (ENT-01, Invariante I1). Für den Anlass Geburtstag braucht die Person ein Geburtsdatum. Ihr Geburtstag lässt sich nicht entfernen, solange ein Geschenk für ihn geplant ist. Wird er entfernt, verlieren ihre Ideen für den Geburtstag „geplant für“.
 - Geplante Einträge speichern kein eigenes Datum, es wird aus dem Anlass berechnet (I2).
 - Ein Geschenk hat immer einen Anlass (I3). Ein einmaliger Anlass in der Vergangenheit lässt sich nicht mehr für ein Geschenk wählen.
 - Zurück zur Idee löst den Anlass und setzt alle Aufgaben wieder auf offen. Ohne Aufgabe erhält die Idee „Besorgen“ (E9.2).
@@ -102,58 +102,15 @@ An der Geschenkidee werden Aufgaben nur angelegt, abgehakt wird erst am Geschenk
 
 ## 5 Umsetzungsstand
 
-Belegt durch automatisierte Tests des Backends unter [`backend/src/test/java/geschenkemanager/`](../../backend/src/test/java/geschenkemanager/). Testnamen und Anzeigenamen nennen meist die Anforderungs-ID, die Zuordnung steht in der Tabelle. „Umgesetzt“ heißt: Die API erfüllt die Anforderung, ein Test belegt es.
+Die vollständige Zuordnung Anforderung → Testklasse → Ergebnis steht in der [Testzuordnung](../test/testzuordnung.md). Sie ist aus den Anzeigenamen der Tests erzeugt. Die Tests liegen unter [`backend/src/test/java/geschenkemanager/`](../../backend/src/test/java/geschenkemanager/). Zusammengefasst:
 
-**MUST**
-
-| ID | Stand | Testklasse |
-| --- | --- | --- |
-| E1.1 | umgesetzt | CreatePersonTest, UpdatePersonTest |
-| E1.2 | umgesetzt | DeletePersonTest, PersonGiftRulesTest, ShareDeletionTest |
-| E2.1 | umgesetzt | CreateGiftTest |
-| E2.2 | umgesetzt | GiveGiftTest |
-| E3.1 | umgesetzt | FixedOccasionsTest |
-| E3.2 | umgesetzt | CreateOccasionTest, UpdateOccasionTest, DeleteOccasionTest |
-| E3.3 | umgesetzt | FixedOccasionsTest, OccasionPersonsTest |
-| E4.1 | umgesetzt | CreateGiftTest, UpdateGiftTest |
-| E4.2 | umgesetzt | TasksTest, ConvertGiftTest |
-| E5.1 | umgesetzt | ReadGiftsTest |
-| E6.1 | umgesetzt | NotificationListTest, NotificationSchedulerTest |
-| E6.2 | umgesetzt | BirthdayNotificationTest, NotificationSchedulerTest |
-| E7.1 | umgesetzt | ChristmasNotificationTest, NotificationSchedulerTest |
-| E8.1 | Backend umgesetzt | CreateGiftTest (Pflichtfelder). Schnelligkeit (QZ-02): Nachweis Frontend/Abnahme (Testabschlussbericht) |
-| E8.2 | umgesetzt | CreateGiftTest, GiftImageTest |
-| E9.1 | umgesetzt | ConvertGiftTest |
-| E10.1 | umgesetzt | CreateShareTest |
-| E10.2 | umgesetzt | PublicShareTest, ShareImageTest |
-| E11.1 | Backend umgesetzt | GiftListTest (Daten der Gesamtliste). Ansicht: Nachweis Frontend/Abnahme (Testabschlussbericht) |
-| E12.1 | umgesetzt | SuggestionsTest |
-| E12.2 | umgesetzt | AcceptSuggestionsTest |
-| R.4 | umgesetzt | LoginTest, SessionTest, PersonDataSeparationTest |
-| R.5 | umgesetzt | über QZ-06, QZ-08, QZ-09, QZ-11, z. B. DeleteAccountTest, PasswordEncoderTest, LoginLockoutTest |
-| R.7 | umgesetzt | DeleteAccountTest, DeleteAccountImagesTest |
-| R.1, R.2, R.6, R.11 | Nachweis Frontend/Abnahme (Testabschlussbericht) | – |
-
-**SHOULD**
-
-| ID | Stand | Testklasse |
-| --- | --- | --- |
-| E3.6 | umgesetzt (Abweichung siehe unten) | CreatePersonTest |
-| E6.5 | umgesetzt | ReadNotificationTest |
-| E6.6 | umgesetzt | NotificationEntriesTest |
-| E12.3 | umgesetzt (Personen und Einträge) | TagsTest |
-| E12.4 | umgesetzt | CreateGiftTest, GiveGiftTest, UpdateGiftTest |
-| E12.5 | umgesetzt | SuggestionsTest |
-| E12.8 | umgesetzt | SuggestionsTest |
-| E12.9 | umgesetzt | SuggestionsTest, AcceptSuggestionsTest, AcceptSuggestionsConcurrencyTest |
-| R.9 | Nachweis Frontend/Abnahme (Testabschlussbericht) | – |
-| R.10 | nicht umgesetzt, Streichung beantragt (Katalog 1.3) | – |
-
-**COULD und WON'T zusammengefasst**
-
-Von den 20 COULD-Anforderungen sind im Backend umgesetzt: E3.4 Personen eigenen Anlässen zuweisen (OccasionPersonsTest, UpdateOccasionTest) und E9.2 Rückweg zur Geschenkidee (RevertGiftTest). Teilweise umgesetzt ist E1.3: Das Alter wird berechnet (AgeTest), Altersgruppen gibt es nicht. E4.4 lehnt das Backend ausdrücklich ab (TasksTest). Die übrigen COULD sind nicht umgesetzt. Die zwölf WON'T-Anforderungen (W.1–W.12) sind bewusst nicht umgesetzt.
+- **MUST**: Alle Anforderungen aus Thema E sind im Backend umgesetzt und durch Tests belegt, ebenso R.4 und R.7. R.5 ist über die Qualitätsziele QZ-06, QZ-08, QZ-09 und QZ-11 belegt. R.1, R.2, R.6 und R.11 weist das Team außerhalb der Backend-Tests nach (Abnahme, Frontend, Rechtsseiten am Server, Checkliste der Liefergegenstände).
+- **SHOULD**: E3.6, E6.5, E6.6, E12.3, E12.4, E12.5, E12.8 und E12.9 sind umgesetzt und durch Tests belegt. R.9 wird außerhalb der Backend-Tests nachgewiesen. R.10 ist nicht umgesetzt (siehe Abweichungen).
+- **COULD**: Umgesetzt sind E3.4 Personen eigenen Anlässen zuweisen (OccasionPersonsTest, UpdateOccasionTest) und E9.2 Rückweg zur Geschenkidee (RevertGiftTest). Teilweise umgesetzt ist E1.3: Das Alter wird berechnet (AgeTest), Altersgruppen gibt es nicht. E4.4 lehnt das Backend ausdrücklich ab, Aufgaben an einer Idee lassen sich nicht abhaken (TasksTest). Die übrigen COULD sind nicht umgesetzt.
+- **WON'T**: Die zwölf WON'T-Anforderungen (W.1–W.12) sind bewusst nicht umgesetzt.
 
 ## Abweichungen und offene Punkte
 
-- **ENT-06**: Der Katalog 1.2 nennt eine maximale Breite von 1600 Pixeln. Der Code begrenzt die längste Seite auf 1600 Pixel (GiftImageTest). Die Angleichung ist für Katalog 1.3 beantragt.
-- **E3.6**: Der Katalog nennt als Vorbelegung neuer Personen Weihnachten und Geburtstag ohne Bedingung. Der Code weist den Geburtstag nur mit Geburtsdatum zu, weil kein Anlass ohne Datum bestehen darf (I1).
+- **ENT-06**: Der Katalog 1.2 nennt eine maximale Breite von 1600 Pixeln. Der Code begrenzt die längste Seite auf 1600 Pixel, auch im Hochformat (GiftImageTest). Abweichung vom Katalog 1.2, Änderung im Katalog 1.3 beantragt.
+- **E3.6**: Der Katalog 1.2 nennt als Vorbelegung neuer Personen Weihnachten und Geburtstag ohne Bedingung. Der Code weist den Geburtstag nur mit Geburtsdatum zu, weil kein Anlass ohne Datum bestehen darf (I1, CreatePersonTest). Abweichung vom Katalog 1.2, Änderung im Katalog 1.3 beantragt.
+- **R.10**: Der Katalog 1.2 verlangt Skripte zum Export und Import von Testdaten. Sie sind nicht umgesetzt. Abweichung vom Katalog 1.2, Streichung im Katalog 1.3 beantragt.
