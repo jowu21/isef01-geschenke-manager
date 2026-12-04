@@ -20,6 +20,8 @@ public abstract class PersonApiTestBase extends ApiTestBase {
 
     public static final String OCCASIONS = ApiClient.API + "/occasions";
 
+    public static final String TAGS = ApiClient.API + "/tags";
+
     /** Angemeldet als {@link TestAccounts#ANNA}; derselbe Client wie {@link #api}. */
     protected ApiClient anna;
 
@@ -158,6 +160,26 @@ public abstract class PersonApiTestBase extends ApiTestBase {
     /** ID des Anlasses Weihnachten dieses Kontos. */
     protected static String christmasId(ApiClient client) {
         return occasion(client, "CHRISTMAS").path("id").asString();
+    }
+
+    // ---------------------------------------------------------------- Tags (E12.3)
+
+    /** {@code GET /tags} als Liste der {@code items}. */
+    protected static List<JsonNode> listTags(ApiClient client) {
+        ApiResponse response = client.get(TAGS);
+        assertThat(response.status()).as("Tags lesen: %s", response).isEqualTo(200);
+        List<JsonNode> items = new ArrayList<>();
+        response.json().path("items").forEach(items::add);
+        return items;
+    }
+
+    /** ID des Tags mit diesem Namen (z. B. „Kochen“) aus {@code GET /tags}. */
+    protected static String tagId(ApiClient client, String name) {
+        return listTags(client).stream()
+                .filter(t -> t.path("name").asString().equals(name))
+                .map(t -> t.path("id").asString())
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("kein Tag " + name));
     }
 
     /** Werte eines JSON-Arrays als Texte. */

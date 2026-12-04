@@ -1,6 +1,7 @@
 // KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 package geschenkemanager.gift;
 
+import geschenkemanager.common.WebConfiguration;
 import geschenkemanager.occasion.Occasion;
 import geschenkemanager.occasion.OccasionKind;
 import geschenkemanager.person.Birthday;
@@ -19,13 +20,13 @@ import java.util.UUID;
  * @param title Titel
  * @param description Beschreibung oder {@code null}
  * @param url Link oder {@code null}
- * @param imageUrl Adresse des Bildes; solange es keine Bilder gibt, immer {@code null}
+ * @param imageUrl Adresse des Bildes ({@code /api/v1/gifts/{id}/image?v={imageId}}) oder {@code null} ohne Bild
  * @param occasionId Anlass („geplant für“ bei Ideen) oder {@code null}
  * @param occasionName Name des Anlasses; bei vergangenen Geschenken auch nach dem Löschen des Anlasses
  * @param plannedDate nächster Termin des Anlasses für diese Person; wird bei jedem Abruf berechnet, nie gespeichert
  * @param givenDate Tag des Verschenkens oder {@code null}
  * @param reaction Reaktion 1 bis 5 oder {@code null}
- * @param tagIds Tags; solange es keine Tags gibt, immer leer
+ * @param tagIds Tags des Eintrags (E12.3) in der Reihenfolge von {@code GET /tags}
  * @param tasks Aufgaben in der Reihenfolge des Anlegens
  * @param createdAt Zeitpunkt des Anlegens (UTC)
  */
@@ -52,8 +53,8 @@ public record Gift(
         tasks = List.copyOf(tasks);
     }
 
-    /** Baut die Antwort aus einer Zeile und den Aufgaben; Status und nächster Termin hängen von heute ab. */
-    static Gift of(GiftRepository.Row row, List<Task> tasks, LocalDate today) {
+    /** Baut die Antwort aus einer Zeile, den Aufgaben und den Tags; Status und nächster Termin hängen von heute ab. */
+    static Gift of(GiftRepository.Row row, List<Task> tasks, List<UUID> tagIds, LocalDate today) {
         Occasion occasion = row.occasion();
         return new Gift(
                 row.id(),
@@ -62,15 +63,24 @@ public record Gift(
                 row.title(),
                 row.description(),
                 row.url(),
-                null,
+                imageUrl(row.id(), row.imageId()),
                 occasion == null ? null : occasion.id(),
                 occasion == null ? row.keptOccasionName() : occasion.name(),
                 row.phase() == Phase.GIVEN ? null : plannedDate(occasion, row.personBirthday(), today),
                 row.givenDate(),
                 row.reaction(),
-                List.of(),
+                tagIds,
                 tasks,
                 row.createdAt());
+    }
+
+    /**
+     * Adresse des Bildes, direkt im Browser nutzbar (z. B. in {@code <img src>}). Hinter {@code ?v=} steht die Kennung
+     * des Bildes: Ein neues Bild hat damit eine neue Adresse, und der Browser zeigt kein altes aus seinem
+     * Zwischenspeicher.
+     */
+    static String imageUrl(UUID giftId, UUID imageId) {
+        return imageId == null ? null : WebConfiguration.API_PREFIX + "/gifts/" + giftId + "/image?v=" + imageId;
     }
 
     /** Ein Geschenk ist fertig, wenn es mindestens eine Aufgabe hat und alle erledigt sind (ENT-01). */

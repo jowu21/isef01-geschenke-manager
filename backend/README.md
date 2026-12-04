@@ -81,8 +81,8 @@ docker compose down
 docker compose down -v
 ```
 
-- `-v`: löscht zusätzlich den Datenspeicher (Volume) der Datenbank. Beim nächsten Start ist die Datenbank leer; die
-  Konten aus `.env` werden neu angelegt.
+- `-v`: löscht zusätzlich die Datenspeicher (Volumes) der Datenbank und der hochgeladenen Bilder. Beim nächsten Start
+  ist die Datenbank leer; die Konten aus `.env` werden neu angelegt.
 
 Das ist auch nötig, wenn das Backend nach einem `git pull` mit einer Meldung zu „Flyway“ oder „Migration“ nicht
 startet.
@@ -107,8 +107,9 @@ Mit Java 25 lässt sich das Backend auch direkt starten; dann läuft nur die Dat
 
 - `mvnw.cmd`: der Maven Wrapper (macOS/Linux: `./mvnw`); er lädt Maven selbst.
 - `verify`: übersetzt, führt alle Tests aus (Docker muss laufen) und prüft Formatierung und Code.
-- Ein Test (`HeicConversionTest`, Umwandlung eines HEIC-Bildes nach WebP) braucht das Programm `vips` (libvips mit
-  libheif). Ohne `vips` am eigenen Rechner wird er übersprungen. In der CI und im Docker-Image ist es installiert.
+- Die Tests, die ein Bild hochladen und umwandeln, brauchen das Programm `vips` (libvips mit libheif). Ohne `vips` am
+  eigenen Rechner (unter Windows der Normalfall) werden sie übersprungen, alle anderen laufen. In der CI und im
+  Docker-Image ist `vips` installiert; dort laufen alle.
 
 ```powershell
 .\mvnw.cmd spring-boot:run
@@ -132,3 +133,31 @@ $env:GESCHENKE_ACCOUNTS_0_TESTACCOUNT = "true"
   `export NAME="Wert"`).
 - `GESCHENKE_ACCOUNTS_0_…`: die Einstellung `geschenke.accounts[0].…` der Anwendung; ein zweites Konto heißt
   `…_1_…`.
+
+### Bilder
+
+Ein hochgeladenes Bild (`PUT /gifts/{id}/image`: JPEG, PNG, WebP oder HEIC bis 15 MB) wandelt das Backend mit `vips`
+in WebP um (längste Seite höchstens 1600 Pixel, ohne Metadaten) und legt es als Datei ab:
+`<Bildverzeichnis>/<Konto>/<Kennung des Bildes>.webp`. In der Datenbank steht nur die Kennung.
+
+- Das Bildverzeichnis ist die Einstellung `geschenke.images.dir`: beim Start aus dem Quelltext der Ordner
+  `backend/bilder` (Git übernimmt ihn nicht), im Container `/app/bilder` mit einem Docker-Volume.
+- Mit `spring-boot:run` unter Windows lässt sich kein Bild hochladen, weil `vips` fehlt (Antwort 500). Dafür das
+  Backend mit `docker compose up --build` starten.
+- Höchstens zwei Bilder werden gleichzeitig umgewandelt, weitere Uploads warten bis zu 30 Sekunden auf einen Platz.
+  Während einer Umwandlung liegt im Bildverzeichnis (Ordner `tmp`) für Sekunden eine unkomprimierte Zwischendatei:
+  bei einem Foto mit 12 Megapixeln 36 MB, im äußersten Fall etwa 400 MB.
+- Die Umwandlung steht in
+  [`ImageConverter.java`](src/main/java/geschenkemanager/image/ImageConverter.java), die Ablage und das Löschen der
+  Dateien in [`ImageStore.java`](src/main/java/geschenkemanager/image/ImageStore.java).
+
+### Vorschläge: Katalog und Punkte
+
+Die Vorschläge (`GET /persons/{id}/suggestions`) entstehen nach festen Regeln, ohne KI. Zwei Dateien bestimmen das
+Ergebnis:
+
+- [`SuggestionCatalog.java`](src/main/java/geschenkemanager/suggestion/SuggestionCatalog.java): die Themen mit ihren
+  Stichwörtern und Ideen. Neue Ideen oder Stichwörter kommen hier dazu; die Regeln dafür stehen im Kopf der Datei.
+- [`SuggestionScores.java`](src/main/java/geschenkemanager/suggestion/SuggestionScores.java): die Punktetabelle, also
+  wie stark ein vergangenes Geschenk je Reaktion, eine Geschenkidee und ein Interessen-Tag der Person zählen. **Das
+  ist die eine Stelle, an der die Gewichtung angepasst wird.**

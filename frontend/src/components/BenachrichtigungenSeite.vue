@@ -78,7 +78,9 @@ async function benachrichtigungenLaden() {
       throw new Error('Ungültiges Antwortformat')
     }
 
-    benachrichtigungen.value = daten.items
+    benachrichtigungen.value = [...daten.items].sort(
+  (a, b) => a.occasionDate.localeCompare(b.occasionDate)
+)
     apiDatenGeladen.value = true
   } catch (fehler) {
     benachrichtigungen.value = []
@@ -157,7 +159,11 @@ function datumFormatieren(datum) {
 
 function benachrichtigungsTitel(benachrichtigung) {
   if (benachrichtigung.type === 'BIRTHDAY') {
-    return '🎂 Bevorstehender Geburtstag'
+    const name = benachrichtigung.entries[0]?.personName
+
+    return name
+      ? `🎂 Geburtstag: ${name}`
+      : '🎂 Bevorstehender Geburtstag'
   }
 
   if (benachrichtigung.type === 'CHRISTMAS_WEEKLY') {
@@ -165,6 +171,20 @@ function benachrichtigungsTitel(benachrichtigung) {
   }
 
   return benachrichtigung.occasionName
+}
+
+function verbleibendeTage(datum) {
+  const heute = new Date().toLocaleDateString('sv-SE')
+
+  const tage = Math.round(
+    (Date.parse(datum) - Date.parse(heute)) / 86400000
+  )
+
+  if (tage === 0) return 'heute'
+  if (tage === 1) return 'morgen'
+  if (tage < 0) return `vor ${Math.abs(tage)} Tagen`
+
+  return `in ${tage} Tagen`
 }
 
 function statusBezeichnung(status) {
@@ -266,69 +286,83 @@ onMounted(benachrichtigungenLaden)
           class="benachrichtigung"
           :class="{ ungelesen: benachrichtigung.read === false }"
         >
-          <div class="benachrichtigung-kopf">
-            <h3>
-              {{ benachrichtigungsTitel(benachrichtigung) }}
-            </h3>
+          <details :open="benachrichtigungen.length < 3">
+  <summary class="benachrichtigung-zusammenfassung">
+    <div class="benachrichtigung-kopf">
+      <h3>
+        {{ benachrichtigungsTitel(benachrichtigung) }}
+      </h3>
 
-            <span
-              v-if="benachrichtigung.read === false"
-              class="neu-kennzeichnung"
-            >
-              Neu
-            </span>
-          </div>
+      <span
+        v-if="benachrichtigung.read === false"
+        class="neu-kennzeichnung"
+      >
+        Neu
+      </span>
+    </div>
 
-          <p class="termin">
-            Termin:
-            {{ datumFormatieren(benachrichtigung.occasionDate) }}
-          </p>
+    <div class="termin">
+      am {{ datumFormatieren(benachrichtigung.occasionDate) }}
+      · {{ verbleibendeTage(benachrichtigung.occasionDate) }}
 
-          <div
-            v-for="person in benachrichtigung.entries"
-            :key="person.personId"
-            class="person-eintrag"
+      <span
+        v-if="benachrichtigung.entries.length === 1"
+        class="status"
+        :class="'status-' + benachrichtigung.entries[0].bestState"
+      >
+        {{ statusBezeichnung(
+          benachrichtigung.entries[0].bestState
+        ) }}
+      </span>
+    </div>
+  </summary>
+
+  <div
+    v-for="person in benachrichtigung.entries"
+    :key="person.personId"
+    class="person-eintrag"
+  >
+    <div class="person-kopf">
+      <strong>{{ person.personName }}</strong>
+
+      <span
+        class="status"
+        :class="'status-' + person.bestState"
+      >
+        {{ statusBezeichnung(person.bestState) }}
+      </span>
+    </div>
+
+    <p
+      v-if="person.gifts.length === 0"
+      class="keine-eintraege"
+    >
+      Keine Einträge vorhanden.
+    </p>
+
+    <ul v-else class="geschenk-liste">
+      <li
+        v-for="geschenk in person.gifts"
+        :key="geschenk.id"
+      >
+        <div class="geschenk-eintrag">
+          <span>{{ geschenk.title }}</span>
+
+          <span
+            class="status"
+            :class="'status-' + geschenk.status"
           >
-            <div class="person-kopf">
-              <strong>{{ person.personName }}</strong>
+            {{ statusBezeichnung(geschenk.status) }}
+          </span>
+        </div>
 
-              <span
-                class="status"
-                :class="'status-' + person.bestState"
-              >
-                {{ statusBezeichnung(person.bestState) }}
-              </span>
-            </div>
-
-            <p
-              v-if="person.gifts.length === 0"
-              class="keine-eintraege"
-            >
-              Keine Einträge vorhanden.
-            </p>
-
-            <ul v-else class="geschenk-liste">
-              <li
-                v-for="geschenk in person.gifts"
-                :key="geschenk.id"
-              >
-                <div class="geschenk-eintrag">
-                  <span>{{ geschenk.title }}</span>
-
-                  <span
-                    class="status"
-                    :class="'status-' + geschenk.status"
-                  >
-                    {{ statusBezeichnung(geschenk.status) }}
-                  </span>
-                </div>
-
-                <small v-if="geschenk.occasionName">
-                  Anlass: {{ geschenk.occasionName }}
-                </small>
-              </li>
-            </ul>
-          </div>
+        <small v-if="geschenk.occasionName">
+          Anlass: {{ geschenk.occasionName }}
+        </small>
+      </li>
+    </ul>
+  </div>
+</details>
 
           <button
             v-if="benachrichtigung.read === false"
@@ -580,5 +614,31 @@ onMounted(benachrichtigungenLaden)
   margin: 12px 0 0;
   color: #64748b;
   font-size: 12px;
+}
+.benachrichtigung-zusammenfassung {
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.benachrichtigung-zusammenfassung::marker {
+  color: #64748b;
+}
+
+.benachrichtigung-zusammenfassung h3 {
+  overflow-wrap: anywhere;
+}
+
+.benachrichtigung-zusammenfassung .termin {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.benachrichtigung-zusammenfassung:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 4px;
+  border-radius: 4px;
 }
 </style>

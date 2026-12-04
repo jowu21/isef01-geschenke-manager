@@ -4,8 +4,9 @@
 # Gestartet und aktualisiert wird mit deploy.sh; Einrichtung des Servers: README.md in diesem Ordner.
 #
 # - Neben dieser Datei liegen am Server (nicht im Repository): .env (Vorlage .env.example), secrets/ und seiten/.
-# - Das Image des Backends baut die CI (.github/workflows/deploy.yml); welcher Stand läuft, steht als
-#   GM_BACKEND_TAG in .env und wird von deploy.sh gesetzt.
+# - Die Images des Backends und von Caddy samt Frontend ("web") baut die CI (.github/workflows/deploy.yml), beide mit
+#   demselben Tag sha-<commit>. Welcher Stand läuft, steht als GM_BACKEND_TAG in .env und wird von deploy.sh gesetzt.
+#   Der Name stammt aus der Zeit, als es nur das Image des Backends gab. Er gilt für beide Images.
 # - Backend und Datenbank hängen nur am Netz "intern": Sie sind von außen nicht erreichbar und kommen selbst nicht
 #   ins Internet. Nur Caddy hängt zusätzlich am Netz "web".
 name: geschenke
@@ -19,8 +20,8 @@ x-logging: &logging
 
 services:
   caddy:
-    # fester Stand über den Prüfwert, wie die Basis-Images im Dockerfile
-    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # Caddy mit Caddyfile und gebautem Frontend (web.Dockerfile), derselbe Stand wie das Backend
+    image: ghcr.io/jowu21/isef01-geschenke-manager-web:${GM_BACKEND_TAG:?GM_BACKEND_TAG fehlt in .env}
     restart: unless-stopped
     depends_on:
       backend:
@@ -34,7 +35,6 @@ services:
       # HTTP/3
       - "443:443/udp"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Impressum, Datenschutz, Cookies als fertige HTML-Dateien
       - ./seiten:/srv/seiten:ro
       # Zertifikate und ihr Schlüssel; müssen einen Neustart überleben
@@ -69,6 +69,10 @@ services:
         target: /run/geheim/db/spring.datasource.password
       - source: konten
         target: /run/geheim/konten.properties
+    volumes:
+      # Bilddateien (ENT-06): je Konto ein Ordner mit WebP-Dateien. Sie müssen einen neuen Stand des Backends
+      # überleben und werden von deploy.sh mitgesichert.
+      - geschenke-bilder:/app/bilder
     networks: [intern]
     logging: *logging
 
@@ -106,5 +110,7 @@ networks:
 
 volumes:
   geschenke-db:
+  # Docker nennt es geschenke_geschenke-bilder (Name des Projekts davor); unter diesem Namen sichert es deploy.sh
+  geschenke-bilder:
   caddy-data:
   caddy-config:

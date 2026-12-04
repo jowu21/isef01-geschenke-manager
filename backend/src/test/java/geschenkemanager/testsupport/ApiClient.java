@@ -13,6 +13,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -122,6 +123,52 @@ public final class ApiClient {
         }
         BodyPublisher publisher = body == null ? BodyPublishers.noBody() : BodyPublishers.ofString(body);
         return send(builder.method(method, publisher));
+    }
+
+    // ---------------------------------------------------------------- Dateien (Bilder)
+
+    /**
+     * {@code PUT} mit {@code multipart/form-data} und genau einem Teil {@code file}, wie ein Formular im Browser
+     * ({@code putGiftImage}). Der Body hat eine feste Länge ({@code Content-Length}), wie beim Browser.
+     */
+    public ApiResponse putFile(String path, String filename, String contentType, byte[] content) {
+        return putMultipart(path, "file", filename, contentType, content);
+    }
+
+    /** Wie {@link #putFile}, aber mit frei wählbarem Namen des Teils (z. B. ein falscher Name statt {@code file}). */
+    public ApiResponse putMultipart(String path, String partName, String filename, String contentType, byte[] content) {
+        String boundary = "----GeschenkeTest" + Long.toHexString(System.nanoTime());
+        byte[] head = ("--" + boundary + "\r\n"
+                        + "Content-Disposition: form-data; name=\"" + partName + "\"; filename=\"" + filename + "\"\r\n"
+                        + "Content-Type: " + contentType + "\r\n\r\n")
+                .getBytes(StandardCharsets.UTF_8);
+        byte[] tail = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] body = new byte[head.length + content.length + tail.length];
+        System.arraycopy(head, 0, body, 0, head.length);
+        System.arraycopy(content, 0, body, head.length, content.length);
+        System.arraycopy(tail, 0, body, head.length + content.length, tail.length);
+        HttpRequest.Builder builder =
+                withCsrf(request(path)).header("Content-Type", "multipart/form-data; boundary=" + boundary);
+        return send(builder.method("PUT", BodyPublishers.ofByteArray(body)));
+    }
+
+    /**
+     * {@code GET} eines Bildes wie ein {@code <img>} im Browser ({@code Accept} wie bei Chrome: {@code image/webp},
+     * andere Bildformate und zuletzt jeder Typ); der Body bleibt als Bytes erhalten.
+     */
+    public BinaryResponse getImage(String path) {
+        HttpRequest.Builder builder = request(path)
+                .setHeader("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+                .GET();
+        try {
+            var response = http.send(builder.build(), BodyHandlers.ofByteArray());
+            return new BinaryResponse(response.statusCode(), response.headers(), response.body());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     // ---------------------------------------------------------------- Anmeldung wie die SPA

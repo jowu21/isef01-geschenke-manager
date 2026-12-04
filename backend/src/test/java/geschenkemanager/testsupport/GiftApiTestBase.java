@@ -349,7 +349,8 @@ public abstract class GiftApiTestBase extends PersonApiTestBase {
 
     /**
      * Prüft die Form eines Eintrags nach Schema {@code Gift}: alle Pflichtfelder vorhanden, mit passendem Typ;
-     * {@code imageUrl} ist bis zu den Bildern immer {@code null}, {@code tagIds} bis zu den Tags immer {@code []}.
+     * {@code imageUrl} ist {@code null} oder die Adresse des Bildes dieses Eintrags mit {@code ?v={imageId}} (Regel
+     * Backend), {@code tagIds} eine Liste von UUIDs ohne Doppelte.
      */
     protected static void assertGiftSchema(JsonNode gift) {
         for (String key : List.of(
@@ -377,7 +378,12 @@ public abstract class GiftApiTestBase extends PersonApiTestBase {
         assertTextOrNull(gift, "description");
         assertTextOrNull(gift, "url");
         assertTextOrNull(gift, "occasionName");
-        assertNullField(gift, "imageUrl");
+        assertThat(gift.path("imageUrl").isNull()
+                        || gift.path("imageUrl")
+                                .asString()
+                                .matches("/api/v1/gifts/" + gift.path("id").asString() + "/image\\?v=[0-9a-f-]{36}"))
+                .as("imageUrl null oder /api/v1/gifts/{id}/image?v={imageId} in %s", gift)
+                .isTrue();
         assertThat(gift.path("occasionId").isNull()
                         || UUID.fromString(gift.path("occasionId").asString()) != null)
                 .isTrue();
@@ -386,7 +392,10 @@ public abstract class GiftApiTestBase extends PersonApiTestBase {
         assertThat(gift.path("reaction").isNull() || gift.path("reaction").isIntegralNumber())
                 .as("reaction Ganzzahl oder null in %s", gift)
                 .isTrue();
-        assertEmptyList(gift.path("tagIds"));
+        assertThat(gift.path("tagIds").isArray()).as("tagIds Liste in %s", gift).isTrue();
+        List<String> tagIds = strings(gift.path("tagIds"));
+        tagIds.forEach(t -> assertThat(UUID.fromString(t)).isNotNull());
+        assertThat(tagIds).as("tagIds ohne Doppelte in %s", gift).doesNotHaveDuplicates();
         assertThat(gift.path("tasks").isArray()).as("tasks Liste in %s", gift).isTrue();
         for (JsonNode task : gift.path("tasks")) {
             assertThat(UUID.fromString(task.path("id").asString())).isNotNull();

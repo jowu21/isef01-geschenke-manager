@@ -44,6 +44,11 @@ async function loginDurchfuehren() {
   <div class="login-seite">
     <div class="login-karte">
       <h1>Geschenke-Manager</h1>
+      <p class="testkonto-hinweis">
+  Die Anwendung ist ein Studienprojekt.
+  Die Anmeldung erfolgt über bereitgestellte Testkonten.
+  Eine eigenständige Registrierung ist nicht möglich.
+</p>
       <p>Melde dich an, um deine Geschenke zu verwalten.</p>
 
       <form @submit.prevent="loginDurchfuehren">
@@ -149,5 +154,13 @@ async function loginDurchfuehren() {
 .login-fehler {
   color: #b91c1c;
   font-size: 14px;
+}
+.testkonto-hinweis {
+  padding: 12px;
+  background: #f1f5f9;
+  border-radius: 6px;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.5;
 }
 </style>

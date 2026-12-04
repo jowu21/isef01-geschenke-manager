@@ -212,6 +212,42 @@ public final class JsonInput {
     }
 
     /**
+     * Liste von Schlüsseln (Texten), geprüft wie {@link #uuids}: Jeder Eintrag muss ein Text sein ({@code MALFORMED}
+     * an {@code key[n]}), darf nur einmal vorkommen ({@code DUPLICATE} an der Wiederholung) und muss bekannt sein
+     * ({@code UNKNOWN_REFERENCE}); was bekannt ist, entscheidet {@code known}. Die Texte gelten genau so, wie sie
+     * dastehen, ohne Trimmen und mit Groß- und Kleinschreibung. Gibt die gültigen Einträge zurück; {@code null}, wenn
+     * die Liste fehlt, {@code null} ist oder keine Liste ist.
+     */
+    public List<String> strings(String key, Predicate<String> known) {
+        JsonNode node = body.path(key);
+        if (node.isNull() || node.isMissingNode()) {
+            return null;
+        }
+        if (!node.isArray()) {
+            errors.add(key, FieldErrorCode.MALFORMED);
+            return null;
+        }
+        List<String> result = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < node.size(); i++) {
+            String field = key + "[" + i + "]";
+            if (!node.get(i).isString()) {
+                errors.add(field, FieldErrorCode.MALFORMED);
+                continue;
+            }
+            String value = node.get(i).asString();
+            if (!seen.add(value)) {
+                errors.add(field, FieldErrorCode.DUPLICATE);
+            } else if (!known.test(value)) {
+                errors.add(field, FieldErrorCode.UNKNOWN_REFERENCE);
+            } else {
+                result.add(value);
+            }
+        }
+        return result;
+    }
+
+    /**
      * Prüft einen Text und gibt ihn ohne Leerzeichen am Rand zurück. Ein leerer Text ist {@code null} und bei
      * Pflichtfeldern der Fehler {@code REQUIRED}. Steuerzeichen (z. B. das Nullzeichen) sind nie erlaubt, in
      * mehrzeiligen Texten ausgenommen Zeilenumbruch und Tabulator; die Länge zählt in Zeichen, ein Emoji also einmal.

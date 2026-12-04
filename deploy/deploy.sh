@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
 #
-# Bringt einen Stand des Backends, den die CI gebaut hat, am Server in Betrieb:
+# Bringt einen Stand, den die CI gebaut hat (Images backend und web mit demselben Tag), am Server in Betrieb:
 #   sudo /opt/geschenke/deploy/deploy.sh <tag>          z. B. sha-3b31f3e
 #   sudo /opt/geschenke/deploy/deploy.sh --rollback     zurück zum letzten guten Stand vor dem jetzigen
 # Gestartet von Hand oder vom Workflow deploy.yml über SSH (Benutzer deploy, deploy-ssh.sh). Anleitung: README.md.
 #
-# 1. Sicherung der Datenbank in backups/ (eine Migration der Datenbank lässt sich nicht zurückdrehen)
+# 1. Sicherung der Datenbank und der Bilder in backups/ (eine Migration der Datenbank lässt sich nicht zurückdrehen)
 # 2. GM_BACKEND_TAG=<tag> in .env (compose.yaml nimmt den Tag von dort)
-# 3. Image holen, Dienste starten und warten, bis alle laufen und gesund sind
-# 4. Probe über Caddy mit dem echten Zertifikat: GET /api/v1/auth/csrf muss 204 liefern
+# 3. Images holen, Dienste starten und warten, bis alle laufen und gesund sind
+# 4. Probe über Caddy mit dem echten Zertifikat: GET /api/v1/auth/csrf muss 204 liefern, GET / (Frontend) 200
 # 5. Schlägt etwas fehl: letzter guter Stand wieder in Betrieb (Rollback), das Skript endet mit Fehler
 # Jeder Lauf steht in verlauf.log (Zeit, Ergebnis, Tag, Tag davor), seine ganze Ausgabe in deploy.log.
 set -euo pipefail
@@ -38,6 +38,8 @@ VERLAUF=$DIR/verlauf.log
 WARTEN=${WARTEN:-300}
 # so viele Sicherungen bleiben liegen
 SICHERUNGEN=${SICHERUNGEN:-10}
+# Docker-Volume mit den Bilddateien: Name des Projekts aus compose.yaml (geschenke), dann der Name des Volumes
+BILDER_VOLUME=geschenke_geschenke-bilder
 
 log() { echo "deploy: $*"; }
 compose() { docker compose --project-directory "$DIR" "$@"; }
@@ -123,9 +125,46 @@ sichern() {
     fi
     mv "$datei.teil" "$datei"
     log "Sicherung: $datei ($(du -h "$datei" | cut -f1))"
+    bilder_sichern "${datei%.dump}.bilder.tar"
     # nur die jüngsten behalten; von Hand abgelegte Dateien mit anderem Namen bleiben liegen
-    find "$BACKUP_DIR" -name '*_vor_*.dump' -printf '%T@ %p\n' | sort -rn | tail -n +$((SICHERUNGEN + 1)) | cut -d' ' -f2- \
-        | xargs -r rm -f
+    local muster
+    for muster in '*_vor_*.dump' '*_vor_*.bilder.tar'; do
+        find "$BACKUP_DIR" -name "$muster" -printf '%T@ %p\n' | sort -rn | tail -n +$((SICHERUNGEN + 1)) | cut -d' ' -f2- \
+            | xargs -r rm -f
+    done
+}
+
+# Sicherung der Bilder nach $1: der ganze Inhalt des Volumes als tar-Datei, gleich nach der Sicherung der Datenbank
+# und mit demselben Zeitstempel im Namen. Die Datenbank nennt nur die Kennungen der Bilder; ohne die Dateien dazu
+# wäre eine eingespielte Sicherung der Datenbank ohne Bilder.
+bilder_sichern() {
+    local datei=$1 image
+    # Das Volume entsteht beim ersten Start eines Backends, das Bilder kennt. Vorher gibt es nichts zu sichern.
+    if ! docker volume inspect "$BILDER_VOLUME" >/dev/null 2>&1; then
+        log "keine Sicherung der Bilder: das Volume $BILDER_VOLUME gibt es noch nicht"
+        return 0
+    fi
+    # Gelesen wird das Volume von einem kurzlebigen Container, der es nur lesend einhängt und kein Netz hat. So geht
+    # die Sicherung auch, wenn das Backend gerade nicht läuft. Als Image dient das der Datenbank: Es liegt schon am
+    # Server und enthält tar. Der Ordner tmp (Zwischendateien einer laufenden Umwandlung) bleibt draußen. Der Besitzer
+    # der Dateien wird als Nummer vermerkt (10001, der Benutzer des Backends), nicht als Name.
+    # (Lässt sich das Image nicht ermitteln, scheitert der Aufruf danach und wird dort gemeldet.)
+    image=$(docker inspect --format '{{.Config.Image}}' "$(compose ps -q db </dev/null)") || true
+    # Die Anwendung läuft währenddessen weiter. Löscht jemand genau jetzt ein Bild, ist die Datei weg, bevor tar sie
+    # liest. Das soll den Deploy nicht aufhalten: tar überspringt sie (--ignore-failed-read) und endet dann mit 1
+    # ("etwas hat sich beim Lesen geändert"). Erst ab 2 ist die Sicherung wirklich gescheitert.
+    local ergebnis=0
+    docker run --rm --network none -v "$BILDER_VOLUME:/bilder:ro" --entrypoint tar "$image" \
+        -C /bilder --exclude=./tmp --numeric-owner --ignore-failed-read --warning=no-file-changed -cf - . \
+        >"$datei.teil" </dev/null || ergebnis=$?
+    if ((ergebnis >= 2)); then
+        rm -f "$datei.teil"
+        log "Sicherung der Bilder FEHLGESCHLAGEN (tar: $ergebnis); es wurde nichts geändert, es läuft weiter $vorher"
+        verlauf sicherung-fehlgeschlagen "$tag" "$vorher"
+        exit 1
+    fi
+    mv "$datei.teil" "$datei"
+    log "Sicherung der Bilder: $datei ($(du -h "$datei" | cut -f1))"
 }
 
 # Statuscode von https://<domain><pfad>, gefragt beim Caddy auf diesem Server (ohne DNS, mit dem echten Zertifikat)
@@ -142,12 +181,16 @@ probe() {
         sleep 5
     done
     log "Probe: https://$domain/api/v1/auth/csrf -> $code"
-    [[ $code == 204 ]]
+    [[ $code == 204 ]] || return 1
+    # das Frontend aus dem Image web
+    code=$(status /)
+    log "Probe: https://$domain/ -> $code"
+    [[ $code == 200 ]]
 }
 # $1 = ja: Image vorher aus der Registry holen
 starten() {
     if [[ $1 == ja ]]; then
-        compose pull --quiet backend </dev/null || return 1
+        compose pull --quiet backend caddy </dev/null || return 1
     fi
     compose up -d --wait --wait-timeout "$WARTEN" </dev/null && probe
 }
@@ -165,7 +208,7 @@ fi
 
 log "$tag ist FEHLGESCHLAGEN"
 compose ps </dev/null || true
-compose logs --tail 40 backend </dev/null || true
+compose logs --tail 40 backend caddy </dev/null || true
 verlauf fehlgeschlagen "$tag" "$vorher"
 if [[ -z $zurueck || $zurueck == "$tag" ]]; then
     log "kein anderer Stand, auf den es zurückgehen könnte; Fehler beheben und neu ausliefern"

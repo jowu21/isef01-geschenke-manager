@@ -56,7 +56,7 @@ Verbindlicher Entwurf für das Frontend; keine Anforderungen im Sinne von Teil A
 | BK-2 | Bearbeiten über das Zahnrad im Eintrag, im selben Formular wie beim Anlegen; „Person löschen“ im Formular. Beziehung als Pflichtfeld (Freitext mit Vorschlagsliste); Zuweisung zu eigenen Anlässen per Häkchen im Formular oder auf der Seite Anlässe. |
 | BK-3 | Löschen einer Person nur nach Rückfrage (E1.2); dabei keine Vorauswahl der mitzulöschenden Geschenke, dazu „Alle löschen“ (E1.4). |
 | BK-4 | Teilen-Symbol neben dem Zahnrad im Personeneintrag; der Teilen-Dialog startet mit dieser Person und bietet „Weitere Personen hinzufügen“ (E10.1); dazu Kategorien und „Alle auswählen/abwählen“ (Einzelauswahl E10.5). Verwaltung der Links auf einer Seite „Links“ (E10.4). |
-| BK-5 | Aufgaben sind im Personeneintrag direkt ergänzbar, bei Geschenken auch abhakbar (E4.2). |
+| BK-5 | Aufgaben sind auf den Seiten „Geschenkideen“ und „Geschenke“ ergänzbar, bei Geschenken auch abhakbar (E4.2). Ein Klick auf ein Geschenk im Personeneintrag führt zur entsprechenden Geschenkansicht. |
 | BK-6 | Geschenkidee über einen von jeder Seite erreichbaren Einstieg erfassen; „Für wen?“ als Auswahl mit Suche, auch mehrere Personen (E8.4). „Als Vorlage speichern“ am Geschenk (E8.3). |
 | BK-7 | Tag-Auswahl als Kacheln; das Kosten-Kennzeichen steht immer an erster Stelle, „+ Tag“ zuletzt. |
 | BK-8 | Benachrichtigungen als Liste mit Zähler der ungelesenen (E6.5); je Termin eine Benachrichtigung, chronologisch, nächster Termin zuerst; zweizeiliger Kopf „Geburtstag: Name“ / „am TT.MM. · in n Tagen · Zustand“ (bester Stand), aufgeklappt Ideen und Geschenke (E6.6), ab drei Einträgen zugeklappt. Standard-Vorlaufzeit im Profil, je Anlass änderbar (E6.3). |

@@ -1,0 +1,9 @@
+# KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)
+#
+# Kontext für web.Dockerfile (Wurzelordner des Repositorys): nur das Frontend und das Caddyfile, ohne node_modules und
+# ohne lokal gebautes dist/. Das Bauen wird so schneller, und nichts vom eigenen PC landet im Image.
+*
+!frontend/
+frontend/node_modules/
+frontend/dist/
+!deploy/Caddyfile

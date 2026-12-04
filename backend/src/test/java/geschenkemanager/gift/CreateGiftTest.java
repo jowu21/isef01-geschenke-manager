@@ -48,10 +48,18 @@ class CreateGiftTest extends GiftApiTestBase {
         assertThat(gift.path("personId").asString()).isEqualTo(person);
         assertThat(gift.path("status").asString()).isEqualTo("IDEA");
         assertThat(gift.path("title").asString()).isEqualTo("Kochbuch");
-        for (String field :
-                List.of("description", "url", "occasionId", "occasionName", "plannedDate", "givenDate", "reaction")) {
+        for (String field : List.of(
+                "description",
+                "url",
+                "imageUrl",
+                "occasionId",
+                "occasionName",
+                "plannedDate",
+                "givenDate",
+                "reaction")) {
             assertNullField(gift, field);
         }
+        assertEmptyList(gift.path("tagIds"));
         assertThat(taskTexts(gift)).containsExactly(DEFAULT_TASK);
         assertThat(taskDone(gift)).containsExactly(false);
         OffsetDateTime createdAt = OffsetDateTime.parse(gift.path("createdAt").asString());
@@ -342,7 +350,7 @@ class CreateGiftTest extends GiftApiTestBase {
     }
 
     @Test
-    @DisplayName("Regel Backend (Tags noch nicht umgesetzt): jede Tag-ID → 400 UNKNOWN_REFERENCE an tagIds[0]")
+    @DisplayName("Vertrag Problem UNKNOWN_REFERENCE: Tag-ID, die es nicht gibt → 400 an tagIds[0], kein Eintrag")
     void unknownTagId() {
         String person = personWithoutBirthday(anna, "Max");
 

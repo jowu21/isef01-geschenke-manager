@@ -6,6 +6,7 @@
 import { ref, onMounted, computed, nextTick } from 'vue'
 import { API_BASIS_URL, apiSchreiben } from '../api.js'
 import TagAuswahl from './TagAuswahl.vue'
+import ReaktionsAuswahl from './ReaktionsAuswahl.vue'
 
 const props = defineProps({
   ausgewaehlterEintragId: {
@@ -78,6 +79,8 @@ const vergangenePersonId = ref('')
 const vergangenesSchenkdatum = ref('')
 const vergangenerGeschenklink = ref('')
 const vergangeneTagIds = ref([])
+const vergangeneReaktion = ref(null)
+const schenkreaktion = ref(null)
 
 const bearbeitetesGeschenkId = ref(null)
 const formularSichtbar = ref(false)
@@ -418,19 +421,16 @@ async function geschenkSpeichern() {
   }
 }
 
-function personGewechselt() {
-  ausgewaehlterAnlass.value = ''
-}
-
-
 function geschenkAlsVerschenktMarkieren(geschenk) {
   zuVerschenkendesGeschenkId.value = geschenk.id
   schenkdatum.value = heutigesDatum
+  schenkreaktion.value = null
 }
 
 function verschenkenAbbrechen() {
   zuVerschenkendesGeschenkId.value = null
   schenkdatum.value = ''
+  schenkreaktion.value = null
 }
 
 function schenkdatumFuerApi() {
@@ -440,7 +440,8 @@ function schenkdatumFuerApi() {
 function verschenkenFuerApi(geschenk) {
   return {
     givenDate: schenkdatumFuerApi(),
-    occasionId: anlassIdFuerApi(geschenk.anlassId)
+    occasionId: anlassIdFuerApi(geschenk.anlassId),
+    reaction: schenkreaktion.value
   }
 }
 
@@ -491,7 +492,7 @@ function vergangenesGeschenkFuerApi() {
     givenDate: vergangenesSchenkdatum.value,
     occasionId: null,
     tagIds: [...vergangeneTagIds.value],
-    reaction: null
+    reaction: vergangeneReaktion.value
   }
 }
 
@@ -544,6 +545,7 @@ async function vergangenesGeschenkSpeichern() {
     vergangenesSchenkdatum.value = ''
     vergangenerGeschenklink.value = ''
     vergangeneTagIds.value = []
+    vergangeneReaktion.value = null
     vergangenesGeschenkFormularSichtbar.value = false
 
     await geschenkeSeiteLaden()
@@ -666,19 +668,6 @@ bildDatei.value = null
   }
 }
 
-function aufgabenFuerApi() {
-  return aufgaben.value.map(aufgabe => ({
-    text: aufgabe.text.trim(),
-    done: aufgabe.erledigt
-  }))
-}
-
-function neueAufgabeFuerApi() {
-  return {
-    text: neueAufgabe.value.trim()
-  }
-}
-
 function aufgabeAktualisierenFuerApi(aufgabe) {
   return {
     text: aufgabe.text.trim(),
@@ -786,20 +775,6 @@ function anlassNameErmitteln(anlassId) {
   if (anlass.kind === 'BIRTHDAY') return '🎂 Geburtstag'
 
   return anlass.name
-}
-
-function geschenkStatusFuerApi(geschenk) {
-  const aufgaben = geschenk.aufgaben || []
-
-  if (aufgaben.length === 0) {
-    return 'IN_PROGRESS'
-  }
-
-  const alleErledigt = aufgaben.every(
-    aufgabe => aufgabe.erledigt
-  )
-
-  return alleErledigt ? 'READY' : 'IN_PROGRESS'
 }
 
 function geschenkStatusAusApi(status) {
@@ -918,6 +893,10 @@ function aufgabenStatusErmitteln(geschenk) {
 
 <TagAuswahl
   v-model="vergangeneTagIds"
+  :deaktiviert="apiLaedt"
+/>
+<ReaktionsAuswahl
+  v-model="vergangeneReaktion"
   :deaktiviert="apiLaedt"
 />
   <div class="vergangenes-geschenk-aktionen">
@@ -1250,7 +1229,10 @@ function aufgabenStatusErmitteln(geschenk) {
     type="date"
     :max="heutigesDatum"
   />
-
+<ReaktionsAuswahl
+  v-model="schenkreaktion"
+  :deaktiviert="apiLaedt"
+/>
   <div class="schenkdatum-aktionen">
     <button
       type="button"
