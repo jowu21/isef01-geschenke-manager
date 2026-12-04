@@ -44,7 +44,7 @@ Zu einer Geschenkidee werden der geplante Anlass und die Aufgaben hinterlegt; er
 
 | ID | Prio | Anforderung |
 | --- | --- | --- |
-| E4.1 | MUST | Zu einer Geschenkidee lässt sich optional der geplante Anlass („geplant für“) hinterlegen. |
+| E4.1 | MUST | Zu einer Geschenkidee lässt sich optional ein geplanter Anlass hinterlegen. Wird kein Anlass ausgewählt, wird „Kein Anlass gewählt“ angezeigt und kann später geändert werden. |
 | E4.2 | MUST | Zu Geschenkideen lassen sich Aufgaben anlegen; am Geschenk werden sie abgehakt; daraus folgt „in Arbeit“ bzw. „fertig“ (mindestens eine Aufgabe, alle erledigt). Beim Umwandeln (E9.1) gehen die Aufgaben mit (Umsetzung ENT-01). |
 | E4.3 | COULD | Planungsboard je Anlass nach Zustand („Keine Idee“ für Personen ohne Geschenk, Geschenkidee, in Arbeit, fertig, verschenkt), filterbar. Wechsel nach „fertig“ hakt offene Aufgaben ab, zurück nach „in Arbeit“ öffnet „Besorgen“ wieder. |
 | E4.4 | COULD | Aufgaben schon an der Geschenkidee abhaken (vor dem Umwandeln besorgen). |
