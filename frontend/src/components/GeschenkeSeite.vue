@@ -98,6 +98,17 @@ function schenkdatumIstGueltig(datum) {
     datum <= heute
   )
 }
+const vergangenesDatumFehler = ref(false)
+const schenkdatumFehler = ref(false)
+
+function datumHatFehler(event) {
+  const feld = event.target
+
+  return (
+    feld.validity.badInput ||
+    (feld.value !== '' && !schenkdatumIstGueltig(feld.value))
+  )
+}
 const titel = ref('')
 
 const beschreibung = ref('')
@@ -424,12 +435,14 @@ async function geschenkSpeichern() {
 function geschenkAlsVerschenktMarkieren(geschenk) {
   zuVerschenkendesGeschenkId.value = geschenk.id
   schenkdatum.value = heutigesDatum
+  schenkdatumFehler.value = false
   schenkreaktion.value = null
 }
 
 function verschenkenAbbrechen() {
   zuVerschenkendesGeschenkId.value = null
   schenkdatum.value = ''
+  schenkdatumFehler.value = false
   schenkreaktion.value = null
 }
 
@@ -543,6 +556,7 @@ async function vergangenesGeschenkSpeichern() {
     vergangenerTitel.value = ''
     vergangenePersonId.value = ''
     vergangenesSchenkdatum.value = ''
+    vergangenesDatumFehler.value = false
     vergangenerGeschenklink.value = ''
     vergangeneTagIds.value = []
     vergangeneReaktion.value = null
@@ -871,13 +885,27 @@ function aufgabenStatusErmitteln(geschenk) {
     </option>
   </select>
 
-  <label for="vergangenes-datum">Tatsächliches Schenkdatum</label>
-  <input
-    id="vergangenes-datum"
-    v-model="vergangenesSchenkdatum"
-    type="date"
-    :max="heutigesDatum"
-  />
+  <label for="vergangenes-datum">
+  Tatsächliches Schenkdatum
+</label>
+
+<input
+  id="vergangenes-datum"
+  v-model="vergangenesSchenkdatum"
+  type="date"
+  :max="heutigesDatum"
+  :class="{ 'datum-ungueltig': vergangenesDatumFehler }"
+  @input="vergangenesDatumFehler = datumHatFehler($event)"
+  @blur="vergangenesDatumFehler = datumHatFehler($event)"
+/>
+
+<p
+  v-if="vergangenesDatumFehler"
+  class="datum-fehler"
+  role="alert"
+>
+  Bitte gib ein gültiges Datum ein
+</p>
 
 <label for="vergangener-geschenklink">
   Link zum Geschenk (optional)
@@ -904,7 +932,7 @@ function aufgabenStatusErmitteln(geschenk) {
       type="button"
       class="btn-bestaetigen"
       @click="vergangenesGeschenkSpeichern"
-      :disabled="apiLaedt || !apiDatenGeladen"
+:disabled="apiLaedt || !apiDatenGeladen || !schenkdatumIstGueltig(vergangenesSchenkdatum)"
     >
       ✓ Geschenk speichern
     </button>
@@ -1220,15 +1248,26 @@ function aufgabenStatusErmitteln(geschenk) {
   class="schenkdatum-formular"
 >
   <label :for="'schenkdatum-' + geschenk.id">
-    Tatsächliches Schenkdatum
-  </label>
+  Tatsächliches Schenkdatum
+</label>
 
-  <input
-    :id="'schenkdatum-' + geschenk.id"
-    v-model="schenkdatum"
-    type="date"
-    :max="heutigesDatum"
-  />
+<input
+  :id="'schenkdatum-' + geschenk.id"
+  v-model="schenkdatum"
+  type="date"
+  :max="heutigesDatum"
+  :class="{ 'datum-ungueltig': schenkdatumFehler }"
+  @input="schenkdatumFehler = datumHatFehler($event)"
+  @blur="schenkdatumFehler = datumHatFehler($event)"
+/>
+
+<p
+  v-if="schenkdatumFehler"
+  class="datum-fehler"
+  role="alert"
+>
+  Bitte gib ein gültiges Datum ein
+</p>
 <ReaktionsAuswahl
   v-model="schenkreaktion"
   :deaktiviert="apiLaedt"
@@ -1238,7 +1277,7 @@ function aufgabenStatusErmitteln(geschenk) {
       type="button"
       class="btn-bestaetigen"
       @click="verschenkenBestaetigen(geschenk)"
-      :disabled="apiLaedt || !geschenkApiVerfuegbar"
+:disabled="apiLaedt || !geschenkApiVerfuegbar || !schenkdatumIstGueltig(schenkdatum)"
     >
       ✓ Verschenken bestätigen
     </button>
@@ -1478,5 +1517,14 @@ fieldset.geschenk-formular {
   border: none;
   padding: 0;
   min-width: 0;
+}
+.datum-fehler {
+  color: #b91c1c;
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+
+input.datum-ungueltig {
+  border: 1px solid #b91c1c !important;
 }
 </style>

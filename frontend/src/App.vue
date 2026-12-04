@@ -272,6 +272,13 @@ const seiten = [
       </template>
     </main>
   </div>
+<footer class="rechtliche-links">
+  <a href="/impressum">Impressum</a>
+  <span>·</span>
+  <a href="/datenschutz">Datenschutz</a>
+  <span>·</span>
+  <a href="/cookies">Cookies</a>
+</footer>
 </template>
 
 <style scoped>
@@ -473,5 +480,26 @@ const seiten = [
 
 .sidebar nav .schnellerfassung-button:hover {
   background: #166534;
+}
+.rechtliche-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px;
+  border-top: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.rechtliche-links a {
+  color: #64748b;
+  text-decoration: none;
+}
+
+.rechtliche-links a:hover {
+  text-decoration: underline;
 }
 </style>

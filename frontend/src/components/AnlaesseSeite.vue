@@ -12,6 +12,34 @@ const formularSichtbar = ref(false)
 
 const name = ref('')
 const datum = ref('')
+const datumFehler = ref(false)
+
+function datumIstGueltig(datum) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) {
+    return false
+  }
+
+  const [jahr, monat, tag] = datum.split('-').map(Number)
+
+  const pruefDatum = new Date(0)
+  pruefDatum.setFullYear(jahr, monat - 1, tag)
+
+  return (
+    jahr > 0 &&
+    pruefDatum.getFullYear() === jahr &&
+    pruefDatum.getMonth() === monat - 1 &&
+    pruefDatum.getDate() === tag
+  )
+}
+
+function datumHatFehler(event) {
+  const feld = event.target
+
+  return (
+    feld.validity.badInput ||
+    (feld.value !== '' && !datumIstGueltig(feld.value))
+  )
+}
 const wiederholung = ref('jaehrlich')
 
 const bearbeiteterAnlassId = ref(null)
@@ -325,6 +353,10 @@ async function anlassSpeichern() {
     alert('Bitte gib einen Namen und ein Datum ein.')
     return
   }
+  if (datumFehler.value || !datumIstGueltig(datum.value)) {
+  datumFehler.value = true
+  return
+}
 
   if (name.value.trim().length > 200) {
     alert('Der Name darf maximal 200 Zeichen enthalten.')
@@ -386,6 +418,7 @@ async function anlassBearbeiten(anlass) {
 
   name.value = anlass.name
   datum.value = anlass.datum
+  datumFehler.value = false
   wiederholung.value = anlass.wiederholung
 
   formularSichtbar.value = true
@@ -467,6 +500,7 @@ function formularSchliessen(zurueckScrollen = true) {
 
   name.value = ''
   datum.value = ''
+  datumFehler.value = false
   wiederholung.value = 'jaehrlich'
 
   if (zurueckScrollen !== false) {
@@ -616,11 +650,23 @@ function formularOeffnen() {
   />
 
   <label for="anlass-datum">Datum (Pflichtfeld)</label>
-  <input
-    id="anlass-datum"
-    type="date"
-    v-model="datum"
-  />
+
+<input
+  id="anlass-datum"
+  type="date"
+  v-model="datum"
+  :class="{ 'datum-ungueltig': datumFehler }"
+  @input="datumFehler = datumHatFehler($event)"
+  @blur="datumFehler = datumHatFehler($event)"
+/>
+
+<p
+  v-if="datumFehler"
+  class="datum-fehler"
+  role="alert"
+>
+  Bitte gib ein gültiges Datum ein
+</p>
 
   <label for="wiederholung">Wiederholung</label>
   <select id="wiederholung" v-model="wiederholung">
@@ -634,7 +680,7 @@ function formularOeffnen() {
     type="button"
     class="formular-speichern"
     @click="anlassSpeichern"
-    :disabled="apiLaedt || !apiDatenGeladen"
+:disabled="apiLaedt || !apiDatenGeladen || datumFehler || !datumIstGueltig(datum)"
   >
     ✓ {{ bearbeiteterAnlassId !== null
       ? 'Änderungen speichern'
@@ -896,5 +942,14 @@ input:disabled {
 
 .formular-abbrechen:hover {
   background-color: #cbd5e1;
+}
+.datum-fehler {
+  color: #b91c1c;
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+
+input.datum-ungueltig {
+  border: 1px solid #b91c1c !important;
 }
 </style>
