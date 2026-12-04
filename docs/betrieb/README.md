@@ -97,6 +97,7 @@ Konten stehen in `secrets/konten.properties` mit Benutzername, Passwort (mindest
 Kennzeichen `test-account`, nummeriert lückenlos ab 0. Bei jedem Start gleicht das Backend die Datenbank damit ab:
 Fehlende Konten legt es an, bei vorhandenen übernimmt es Passwort, Anzeigename und Kennzeichen und schaltet sie frei.
 Konten, die nicht in der Datei stehen, sperrt es. Ist die Datei fehlerhaft, startet das Backend nicht.
+Der Tutor bekommt seine Zugangsdaten über Redmine (ENT-08), die Teammitglieder einzeln.
 
 Jeder Neustart des Backends meldet alle Benutzer ab und setzt die Sperren nach Fehlversuchen zurück. Neu gestartet
 wird mit `sudo docker compose --project-directory /opt/geschenke/deploy restart backend`.

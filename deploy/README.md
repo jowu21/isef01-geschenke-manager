@@ -224,7 +224,7 @@ geschenke.accounts[0].test-account=true
 ```
 
 Ein Konto, das hier steht, legt das Backend beim Start an. Die Zugangsdaten werden nicht im Repository abgelegt. Die
-Teammitglieder und der Tutor haben ihre Zugangsdaten einzeln von der Rolle Backend erhalten.
+Teammitglieder erhalten sie einzeln von der Rolle Backend, der Tutor über Redmine (ENT-08).
 
 Konten, die nicht mehr in der Datei stehen, sperrt das Backend beim Start, ihre Daten bleiben erhalten. Ein Konto
 dauerhaft entfernen: erst in der Anwendung löschen, dann aus der Datei streichen und das Backend neu starten. Ist es
