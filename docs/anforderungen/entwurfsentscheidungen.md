@@ -36,7 +36,7 @@ Betrieb auf eigenem Hetzner-Server CX23 mit Docker Compose: Caddy (HTTPS), Sprin
 
 ### ENT-08
 
-Zugang nur per Login mit vorbereiteten Testkonten; keine Selbstregistrierung (W.12). Passwörter mindestens 15 Zeichen, keine Komplexitätsregeln, Speicherung als gesalzener Hash, Begrenzung der Anmeldeversuche (Nachweis QZ-09). Ohne Anmeldung erreichbar: Teilen-Links (`/geteilt/*`), Impressum, Datenschutzerklärung und Cookies-Seite. Die Zugangsdaten der Testkonten bekommt jede Person einzeln von der Rolle Backend, sie stehen nicht im Repository.
+Zugang nur per Login mit vorbereiteten Testkonten; keine Selbstregistrierung (W.12). Passwörter mindestens 15 Zeichen, keine Komplexitätsregeln, Speicherung als gesalzener Hash, Begrenzung der Anmeldeversuche (Nachweis QZ-09). Ohne Anmeldung erreichbar: Teilen-Links (`/geteilt/*`), Impressum, Datenschutzerklärung und Cookies-Seite. Die Zugangsdaten der Testkonten bekommt der Tutor über Redmine.
 
 ### ENT-09
 

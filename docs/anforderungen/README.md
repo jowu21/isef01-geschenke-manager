@@ -32,5 +32,4 @@ COULD und WON'T sind keine Wertung, sondern heißen nur: nicht verlangt.
 | 27.11.2026 | Antrag Backend: E12.5 Reaktion 1 liefert bei Vorschlägen keinen Beitrag (vorher „1–2 schwächt ab ohne Ausschluss“). ENT-05: Punkte in einer einzigen Tabelle im Code. R.10: Testdaten per Skript statt „Testdaten zurücksetzen“ in der Anwendung, BK-11 angepasst. Version 1.2. |
 | 27.11.2026 | Antrag Backend: ENT-06 längste Seite höchstens 1600 px statt „maximale Breite vorläufig 1600 px“, kleinere Bilder werden nicht vergrößert. Version 1.3. |
 | 30.11.2026 | Beschluss Teammeeting: Qualitätsziele mit Spalte „Zuständig“ (Rolle, die den Nachweis führt): Projektleitung QZ-01 bis QZ-05, Frontend QZ-07 und QZ-17, Backend die übrigen. Version 1.3. |
-| 03.12.2026 | Antrag Backend: ENT-08 Zugangsdaten der Testkonten bekommt jede Person einzeln, nicht über Redmine. Version 1.3. |
 | 03.12.2026 | Antrag Backend: R.10 gestrichen (keine Skripte für Testdaten, Testkonten werden beim Neuaufsetzen angelegt). E3.6: Geburtstag nur vorbelegt, wenn ein Geburtsdatum angegeben ist (kein Anlass ohne Datum, I1). Version 1.3. |
