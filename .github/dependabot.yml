@@ -2,8 +2,9 @@
 #
 # Dependabot schlägt einmal pro Woche neue Versionen als Pull Request vor: für die Bibliotheken und Plugins des
 # Backends (Maven), für die Actions der CI, für die Basis-Images in den Dockerfiles und für die Images in den
-# compose-Dateien. Kleine Sprünge (Minor, Patch) bei Maven und den Actions kommen gesammelt in einem Pull Request,
-# große (Major) einzeln.
+# compose-Dateien. Kleine Sprünge (Minor, Patch) kommen je Bereich gesammelt in einem Pull Request, große (Major)
+# einzeln. Große Sprünge bei PostgreSQL und Node schlägt Dependabot nicht vor: PostgreSQL braucht dafür eine
+# Übernahme der Daten (Dump und Einspielen), Node nur Versionen mit Langzeit-Support. Beides wird von Hand angehoben.
 version: 2
 updates:
   - package-ecosystem: maven
@@ -36,6 +37,13 @@ updates:
       caddy:
         patterns:
           - "caddy"
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
   # Images der Dienste in den compose-Dateien (lokal und am Server)
   - package-ecosystem: docker-compose
     directories:
@@ -43,3 +51,11 @@ updates:
       - /deploy
     schedule:
       interval: weekly
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
