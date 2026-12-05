@@ -2,7 +2,7 @@
 
 *KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
 
-Stand: 03.12.2026, Commit 9c3cdfc
+Stand: 03.12.2026, Commit 9c3cdfc; Rechtsseiten nachgeprüft am 06.12.2026
 Prüfer: Rolle Backend
 
 ## Gegenstand
@@ -38,7 +38,7 @@ curl -sS -o /dev/null -w "%{http_code}\n" https://$H/impressum
 | `https://…/api/v1/auth/csrf` | 204, Cookie `XSRF-TOKEN` mit `Path=/` und `Secure`, ohne `HttpOnly` (gewollt). Dazu `X-Frame-Options: DENY` und `Cache-Control: no-cache, no-store, max-age=0, must-revalidate` |
 | `https://…/api/v1/public/shares/<erfunden>` | 404 `NOT_FOUND` im Fehlerformat, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` |
 | `https://…/geteilt/<erfunden>` | 200 (Seite der SPA (Single-Page Application)), `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow` |
-| `https://…/impressum`, `/datenschutz`, `/cookies` | je **404** |
+| `https://…/impressum`, `/datenschutz`, `/cookies` | am 03.12. je **404**, am 06.12.2026 (00:07 Uhr Wiener Zeit) je 200 mit `Content-Security-Policy` |
 
 Nebenbefund: Die Umleitung auf Port 80 nennt `Server: Caddy`. Über HTTPS (Hypertext Transfer Protocol Secure) fehlt
 der Header wie vorgesehen. Das ist ohne Folgen für die Sicherheit, aber uneinheitlich.
@@ -55,8 +55,8 @@ der Header wie vorgesehen. Das ist ohne Folgen für die Sicherheit, aber uneinhe
 | Nur HTTPS: Cookies mit `Secure` | erfüllt | `server.forward-headers-strategy=native` in [application.properties](../../backend/src/main/resources/application.properties): Hinter Caddy erkennt das Backend HTTPS und setzt `Secure`. | `ProxyCookieTest` „QZ-09: Login über HTTPS hinter dem Proxy → GM_SESSION und neues XSRF-TOKEN mit Secure“. Prüfung von außen: `XSRF-TOKEN` mit `Secure`. `GM_SESSION` ist von außen nicht geprüft (dafür wäre eine Anmeldung nötig). |
 | CSRF-Schutz (Cross-Site Request Forgery) | erfüllt | [SecurityConfiguration](../../backend/src/main/java/geschenkemanager/account/SecurityConfiguration.java): Token im Cookie `XSRF-TOKEN`, Rückgabe im Header `X-XSRF-TOKEN`, Prüfung vor der Anmeldung. Auch der Login braucht das Token. Sitzungs-Cookie mit `SameSite=Lax`. | `CsrfTest`, z. B. „Vertrag login, QZ-09 (Login-CSRF): Login ohne X-XSRF-TOKEN → 403 CSRF_INVALID“, „Vertrag Problem CSRF_INVALID: angemeldet, aber ändernde Anfrage ohne Token → 403“, „QZ-09: ohne Anmeldung und ohne Token → 403 CSRF_INVALID (CSRF zuerst)“. `SessionTest` „Vertrag securitySchemes, QZ-09: Login setzt GM_SESSION mit HttpOnly und SameSite=Lax“ |
 | Seiten ohne Anmeldung geprüft: Teilen-Links | erfüllt | Freigabe nur für `/api/v1/auth/csrf`, `/api/v1/auth/login` und `/api/v1/public/**` ([SecurityConfiguration](../../backend/src/main/java/geschenkemanager/account/SecurityConfiguration.java)). Review der Teilen-Ansicht in [qz-10-review-teilen-ansicht.md](qz-10-review-teilen-ansicht.md). | `PublicShareTest`, `ShareImageTest`, `PublicShareRateLimitTest`, `PublicShareEncodedPathTest`. Prüfung von außen: falsches Token → 404 mit den drei Datenschutz-Headern |
-| Seiten ohne Anmeldung geprüft: Rechtsseiten (Impressum, Datenschutz, Cookies) | **offen** | Der [Caddyfile](../../deploy/Caddyfile) liefert `/impressum`, `/datenschutz` und `/cookies` aus dem Ordner `seiten/` am Server aus. Die Seiten liegen dort noch nicht. Behebung bis 05.12.2026 angekündigt. | Prüfung von außen: alle drei Adressen 404 |
-| Checkliste abgearbeitet | teilweise | Diese Datei | Zwei Kategorien teilweise (A06, A09), Rechtsseiten offen (siehe unten) |
+| Seiten ohne Anmeldung geprüft: Rechtsseiten (Impressum, Datenschutz, Cookies) | erfüllt | Der [Caddyfile](../../deploy/Caddyfile) liefert `/impressum`, `/datenschutz` und `/cookies` aus dem Ordner `seiten/` am Server aus. Statische Seiten ohne Skripte und ohne Inhalte von fremden Adressen. | Prüfung von außen am 06.12.2026: alle drei Adressen 200 (am 03.12. noch 404) |
+| Checkliste abgearbeitet | teilweise | Diese Datei | Zwei Kategorien teilweise (A06, A09, siehe unten) |
 
 ## Checkliste OWASP Top 10 (2021)
 
@@ -75,12 +75,11 @@ der Header wie vorgesehen. Das ist ohne Folgen für die Sicherheit, aber uneinhe
 
 ## Ergebnis
 
-QZ-09 ist für Passwörter, Hash, Begrenzung der Anmeldeversuche, HTTPS, CSRF-Schutz und Teilen-Links erfüllt und
-belegt. Offen bzw. teilweise sind:
+QZ-09 ist für Passwörter, Hash, Begrenzung der Anmeldeversuche, HTTPS, CSRF-Schutz, Teilen-Links und Rechtsseiten
+erfüllt und belegt. Die Rechtsseiten lieferten am 03.12.2026 noch 404 und sind seit 06.12.2026 online. Teilweise
+erfüllt bzw. nicht eigens getestet sind:
 
-1. **Rechtsseiten offen:** `/impressum`, `/datenschutz` und `/cookies` liefern am 03.12.2026 404. Behebung bis 05.12.2026
-   angekündigt. Danach erneut von außen prüfen.
-2. **A06 teilweise:** npm-Pakete des Frontends ohne Dependabot und ohne `npm audit`.
-3. **A09 teilweise:** keine Protokollierung von Fehlversuchen und Sperren, kein Zugriffsprotokoll.
-4. Nicht eigens getestet: das Salz des Hashes (Voreinstellung der Bibliothek) und der Ablauf der Sitzung nach 30 Minuten.
+1. **A06 teilweise:** npm-Pakete des Frontends ohne Dependabot und ohne `npm audit`.
+2. **A09 teilweise:** keine Protokollierung von Fehlversuchen und Sperren, kein Zugriffsprotokoll.
+3. Nicht eigens getestet: das Salz des Hashes (Voreinstellung der Bibliothek) und der Ablauf der Sitzung nach 30 Minuten.
    `GM_SESSION` mit `Secure` ist nur im Test belegt, nicht von außen.

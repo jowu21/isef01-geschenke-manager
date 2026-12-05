@@ -33,7 +33,7 @@ Inhalt laut Aufgabenstellung:
 | Prüfpunkt | Ergebnis |
 | --- | --- |
 | Anwendung von außen erreichbar, Anmeldung mit Testkonto möglich | ☐ |
-| Impressum, Datenschutz, Cookies ohne Anmeldung erreichbar (R.6, QZ-11) | ☐ |
+| Impressum, Datenschutz, Cookies ohne Anmeldung erreichbar (R.6, QZ-11) | ☑ 06.12.2026, je 200 |
 | CI auf `main` grün (Backend, Frontend, Auslieferung) | ☐ |
 | gitleaks über die ganze Historie ohne Funde | ☐ |
 | README mit Schnellstart und Link zum System | ☐ |

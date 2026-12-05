@@ -2,7 +2,7 @@
 
 *KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
 
-Stand: 03.12.2026, Commit 9c3cdfc
+Stand: 03.12.2026, Commit 9c3cdfc; Rechtsseiten nachgeprüft am 06.12.2026
 Prüfer: Rolle Backend
 
 ## Gegenstand
@@ -122,7 +122,7 @@ Der Inhalt einer Meldung wird nicht gespeichert, sondern bei jedem Abruf neu ber
 |---|---|---|
 | Bildverzeichnis (Docker-Volume), je Konto ein Ordner | Bilder als WebP, ohne EXIF- und XMP-Metadaten | E8.2, ENT-06. Nachweis: `GiftImageTest` „ENT-06 (ohne Metadaten): JPEG mit EXIF-Drehung, GPS, Kamera und XMP → WebP ohne EXIF- und XMP-Abschnitt, ohne Reste davon; Drehung übernommen (64 × 32 gespeichert, 32 × 64 angezeigt)“ |
 | Arbeitsspeicher des Backends | IP-Adressen (Internet Protocol) für die Sperre der Anmeldung (15 Minuten) und die Begrenzung der Teilen-Links (1 Minute) | QZ-09, QZ-10. Nach Ablauf vergessen, nach einem Neustart leer ([LoginAttempts](../../backend/src/main/java/geschenkemanager/account/LoginAttempts.java), [PublicRateLimit](../../backend/src/main/java/geschenkemanager/share/PublicRateLimit.java)) |
-| Sicherungen am Server und beim Anbieter | Datenbank und Bilder | Vor jedem Deploy, je die jüngsten 10, dazu die tägliche Sicherung des Servers (7 Tage), siehe [deploy/README.md](../../deploy/README.md). Gelöschte Konten bleiben dort bis zum Ablauf enthalten. Die Datenschutzerklärung nennt das (Abschnitt „Löschen und Sicherungen“). |
+| Sicherungen am Server und beim Anbieter | Datenbank und Bilder | Vor jedem Deploy, je die jüngsten 10, dazu die tägliche Sicherung des Servers (7 Tage), siehe [deploy/README.md](../../deploy/README.md). Die jüngsten 10 sind eine Anzahl, keine Frist: Gelöschte Konten bleiben dort, bis zehn weitere Deploys gelaufen sind, längstens bis zur Abschaltung Ende Februar 2027. Die Datenschutzerklärung nennt das (Abschnitt „Speicherdauer, Löschen und Sicherungen“). |
 
 Ergebnis Felder: Jedes Feld hat einen erkennbaren Zweck. Zwei Felder sind zum Prüfen markiert (`account.test_account`,
 `share.created_at`). Beide enthalten keine personenbezogenen Angaben über die Beschenkten.
@@ -142,15 +142,15 @@ des Kontos (auch die Kopien in Teilen-Links) löscht `ImageStore` nach dem Absch
 | Sitzungen enden | erfüllt | `DeleteAccountTest` „R.7, Vertrag deleteAccount: beendet alle Sitzungen – die löschende und eine zweite Sitzung (anderer Browser) → 401 NOT_AUTHENTICATED“ |
 | Andere Konten unberührt | erfüllt | `DeleteAccountTest` „QZ-08, QZ-11: andere Konten bleiben unberührt (Personen, Einträge, Meldungen, Teilen-Link, Sitzung)“ |
 | Testkonto nach Neustart | Hinweis | `DeleteAccountTest` „Regel Backend: nach einem Neustart legt der Kontenabgleich das gelöschte Testkonto leer wieder an (nur Geburtstag und Weihnachten, keine Personen, keine Meldungen)“. Die gelöschten Daten kommen nicht zurück. |
-| Sicherungen | erfüllt | Nicht Teil der Löschung (siehe oben). Die Datenschutzerklärung nennt die Fristen. |
+| Sicherungen | erfüllt | Nicht Teil der Löschung (siehe oben). Die Datenschutzerklärung nennt, wie lange gelöschte Daten dort bleiben. |
 
 ## Rechtsseiten
 
 | Seite | Ergebnis | Fundstelle |
 |---|---|---|
-| `/impressum` | **offen**, 404 | Der [Caddyfile](../../deploy/Caddyfile) liefert die Seiten aus dem Ordner `seiten/` am Server aus ([compose.yaml](../../deploy/compose.yaml), Volume `./seiten:/srv/seiten:ro`). Die Dateien liegen dort noch nicht. |
-| `/datenschutz` | **offen**, 404 | wie oben |
-| `/cookies` | **offen**, 404 | wie oben |
+| `/impressum` | online, 200 | Der [Caddyfile](../../deploy/Caddyfile) liefert die Seiten aus dem Ordner `seiten/` am Server aus ([compose.yaml](../../deploy/compose.yaml), Volume `./seiten:/srv/seiten:ro`). Betreiber und Kontakt nach § 25 Mediengesetz. |
+| `/datenschutz` | online, 200 | wie oben. Verantwortlicher, Hosting (Hetzner, Falkenstein), gespeicherte Daten, Teilen-Links, Löschen und Sicherungen, Rechtsgrundlagen, Rechte |
+| `/cookies` | online, 200 | wie oben. Die zwei Cookies aus dem Abschnitt „Cookies“, keine Einwilligung nötig, kein Banner |
 
 Gemessen am 03.12.2026, 15:05 UTC (16:05 Uhr Wiener Zeit), nur lesend:
 
@@ -162,8 +162,8 @@ do
 done
 ```
 
-Ergebnis: dreimal 404. Der Zielwert „Seiten vor MS 4 online“ ist damit nicht erreicht. Die Behebung ist bis 05.12.2026
-angekündigt. Danach erneut prüfen.
+Ergebnis: dreimal 404. Erneut gemessen am 06.12.2026, 00:07 Uhr Wiener Zeit, mit denselben Befehlen: dreimal 200.
+Der Zielwert „Seiten vor MS 4 online“ ist damit vor der Abgabe von MS 4 (06.12.2026) erreicht.
 
 ## Cookies
 
@@ -176,12 +176,12 @@ kein Cookie und nutzt weder `localStorage` noch `sessionStorage`.
 | `XSRF-TOKEN` | Schutz vor CSRF (Cross-Site Request Forgery): Die Seite schickt den Wert im Header `X-XSRF-TOKEN` zurück | Sitzungs-Cookie ohne Ablaufdatum, neu bei Anmeldung und Abmeldung | `Path=/`, `Secure` über HTTPS, absichtlich ohne `HttpOnly` (die Seite muss den Wert lesen), ohne `SameSite` ([SecurityConfiguration](../../backend/src/main/java/geschenkemanager/account/SecurityConfiguration.java)) | `CsrfTest` „Vertrag getCsrf: 204 ohne Body, setzt XSRF-TOKEN (nicht HttpOnly, Pfad /)“. Von außen am 03.12.2026 gemessen: `curl -sS -D - -o /dev/null https://geschenke-manager.2-31-31-144.sslip.io/api/v1/auth/csrf` → 204, `XSRF-TOKEN` mit `Path=/` und `Secure`, ohne `HttpOnly` |
 
 Beide Cookies dienen nur der Anmeldung und dem Schutz der Sitzung. Es gibt keine Cookies für Statistik oder Werbung und
-keine Inhalte von fremden Adressen. Die rechtliche Einordnung gehört auf die Seite `/cookies` (offen, siehe oben).
+keine Inhalte von fremden Adressen. Die rechtliche Einordnung steht auf der Seite `/cookies`.
 
 ## Ergebnis
 
 | Zielwert | Ergebnis |
 |---|---|
 | Kein Feld ohne Zweck | erfüllt, zwei Felder zum Prüfen markiert (`account.test_account`, `share.created_at`) |
-| Rechtsseiten vor MS 4 online | **offen**: `/impressum`, `/datenschutz`, `/cookies` liefern 404, Behebung bis 05.12.2026 angekündigt |
-| Nach Löschung 0 Datensätze und 0 Links des Kontos | erfüllt, belegt durch `DeleteAccountTest` und `DeleteAccountImagesTest`. Sicherungen enthalten gelöschte Daten bis zu ihrem Ablauf (in der Datenschutzerklärung genannt). |
+| Rechtsseiten vor MS 4 online | erfüllt am 06.12.2026: `/impressum`, `/datenschutz`, `/cookies` liefern 200 (am 03.12. noch 404) |
+| Nach Löschung 0 Datensätze und 0 Links des Kontos | erfüllt, belegt durch `DeleteAccountTest` und `DeleteAccountImagesTest`. Sicherungen enthalten gelöschte Daten, bis zehn weitere Deploys gelaufen sind, längstens bis Ende Februar 2027 (in der Datenschutzerklärung genannt). |
