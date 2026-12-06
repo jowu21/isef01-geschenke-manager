@@ -2,7 +2,7 @@
 
 *KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
 
-Stand: 03.12.2026, Commit 9c3cdfc; Rechtsseiten nachgeprüft am 06.12.2026
+Stand: 03.12.2026, main `b9df0bf`; Rechtsseiten nachgeprüft am 06.12.2026
 Prüfer: Rolle Backend
 
 ## Gegenstand
@@ -14,7 +14,7 @@ des Kontos. Bezug: R.5, R.6, R.7 in [anforderungen.md](../anforderungen/anforder
 Grundlage sind die Flyway-Migrationen V1 bis V5 unter
 [backend/src/main/resources/db/migration](../../backend/src/main/resources/db/migration), der Code unter
 `backend/src/main/java`, die Tests unter `backend/src/test/java` und eine Prüfung von außen. Tests sind mit Testklasse
-und Anzeigename (`@DisplayName`) genannt. Sie laufen bei jedem Push in der CI (Continuous Integration), Workflow
+und Anzeigename (`@DisplayName`) genannt. Sie laufen bei jedem Pull Request und nach jedem Merge auf `main` in der CI (Continuous Integration), Workflow
 [backend.yml](../../.github/workflows/backend.yml).
 
 ## Gespeicherte Felder
@@ -154,7 +154,7 @@ des Kontos (auch die Kopien in Teilen-Links) löscht `ImageStore` nach dem Absch
 
 | Seite | Ergebnis | Fundstelle |
 |---|---|---|
-| `/impressum` | online, 200 | Der [Caddyfile](../../deploy/Caddyfile) liefert die Seiten aus dem Ordner `seiten/` am Server aus ([compose.yaml](../../deploy/compose.yaml), Volume `./seiten:/srv/seiten:ro`). Betreiber und Kontakt nach § 25 Mediengesetz. |
+| `/impressum` | online, 200 | Das [Caddyfile](../../deploy/Caddyfile) liefert die Seiten aus dem Ordner `seiten/` am Server aus ([compose.yaml](../../deploy/compose.yaml), Volume `./seiten:/srv/seiten:ro`). Betreiber und Kontakt nach § 25 Mediengesetz. |
 | `/datenschutz` | online, 200 | wie oben. Verantwortlicher, Hosting (Hetzner, Falkenstein), gespeicherte Daten, Teilen-Links, Löschen und Sicherungen, Rechtsgrundlagen, Rechte |
 | `/cookies` | online, 200 | wie oben. Die zwei Cookies aus dem Abschnitt „Cookies“, keine Einwilligung nötig, kein Banner |
 

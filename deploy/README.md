@@ -1,6 +1,6 @@
 # Betrieb am Server
 
-*KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)*
+*KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
 
 Der Geschenke-Manager läuft auf einem Server mit Ubuntu 26.04 in drei Containern: Caddy (HTTPS, einziger Dienst mit
 offenen Ports), Backend und Datenbank ([`compose.yaml`](compose.yaml)). Die Daten liegen in zwei Docker-Volumes: die
@@ -21,10 +21,10 @@ Nur am Server, nie im Repository (`.gitignore` in diesem Ordner): `.env`, `secre
 
 ## Ablauf einer Auslieferung
 
-1. Merge auf `main` → Workflow „Backend“ (Tests, gitleaks) läuft.
+1. Merge auf `main` → Workflow „Backend“ der CI (Continuous Integration) (Tests, gitleaks) läuft.
 2. War er erfolgreich, startet „Auslieferung“: Image bauen, mit Trivy auf bekannte Sicherheitslücken prüfen, in die
    Registry von GitHub legen (Tag `sha-<commit>`).
-3. Die CI meldet sich per SSH als Benutzer `deploy` an. Dieser Benutzer kann nur `deploy-ssh.sh` ausführen.
+3. Die CI meldet sich per SSH (Secure Shell) als Benutzer `deploy` an. Dieser Benutzer kann nur `deploy-ssh.sh` ausführen.
 4. `deploy.sh` am Server: Datenbank und Bilder sichern → Image holen → Dienste starten und warten, bis sie gesund sind →
    `GET /api/v1/auth/csrf` über Caddy muss 204 liefern. Schlägt etwas fehl, läuft wieder der vorherige Stand.
 5. Die CI ruft dieselbe Adresse noch einmal von außen auf.
@@ -391,7 +391,7 @@ den Bildern.
 
 Die ganze Ausgabe jedes Laufs von `deploy.sh` steht in `deploy.log`, auch wenn die Verbindung der CI abgebrochen ist.
 
-Ist der ganze Server verloren: Sicherung des Anbieters zurückspielen (höchstens ein Tag alt, mit Datenbank und
+Ist der ganze Server verloren: Sicherung des Anbieters zurückspielen (höchstens einen Tag alt, mit Datenbank und
 Bildern). Ohne diese: Abschnitte 1 bis 10 erneut, die Daten sind dann verloren.
 
 ## Aufräumen

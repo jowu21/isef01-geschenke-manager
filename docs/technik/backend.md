@@ -10,7 +10,7 @@ beschreibt [frontend.md](frontend.md).
 ## 1 Systemkontext und Bausteine
 
 Das Backend ist eine REST-API mit Spring Boot 4.2 und Java 25. Es speichert alle Daten in PostgreSQL 18 und die
-Bilder als Dateien. Einziger Client ist die SPA des Frontends.
+Bilder als Dateien. Einziger Client ist die SPA (Single-Page-Anwendung) des Frontends.
 
 Am Server laufen drei Container ([`deploy/compose.yaml`](../../deploy/compose.yaml)). Nur Caddy ist von außen
 erreichbar. Er beendet HTTPS, liefert das gebaute Frontend aus und
@@ -44,11 +44,11 @@ Sicherung und Auslieferung beschreibt die [Betriebsdokumentation](../betrieb/REA
 ## 2 Komponenten des Backends
 
 Jeder Fachbereich ist ein Paket unter `geschenkemanager`, in der Regel mit Controller (Adressen), Service (Regeln,
-Transaktion) und Repository (SQL über `JdbcClient` von Spring). Ein ORM gibt es nicht.
+Transaktion) und Repository (SQL über `JdbcClient` von Spring). Ein ORM (Object-Relational Mapping) gibt es nicht.
 
 | Paket | Aufgabe | Adressen (unter `/api/v1`) |
 | --- | --- | --- |
-| `account` | Anmeldung, Abmeldung, Sitzung, Schutz vor CSRF, Sperre bei Fehlversuchen, Konten aus den Einstellungen, Konto löschen | `/auth/*`, `/account` |
+| `account` | Anmeldung, Abmeldung, Sitzung, Schutz vor CSRF (Cross-Site Request Forgery), Sperre bei Fehlversuchen, Konten aus den Einstellungen, Konto löschen | `/auth/*`, `/account` |
 | `person` | Personen mit Geburtstag, Zuweisung zu Anlässen, Interessen-Tags | `/persons` |
 | `occasion` | feste Anlässe (Geburtstag, Weihnachten) und eigene Anlässe, nächster Termin | `/occasions` |
 | `gift` | Einträge in allen drei Phasen, Übergänge, Aufgaben, Bild, Geschenkeliste | `/gifts`, `/gift-list` |
@@ -62,7 +62,7 @@ Transaktion) und Repository (SQL über `JdbcClient` von Spring). Ein ORM gibt es
 ## 3 Schnittstellen
 
 **Vertrag.** [`openapi.yaml`](../api/openapi.yaml) (OpenAPI 3.1) beschreibt alle 40 Operationen. Er ändert sich nur
-per Pull Request mit Zustimmung von Frontend und Backend. Der Test `OpenApiContractTest` prüft in der CI, dass Methode und Pfad
+per Pull Request mit Zustimmung von Frontend und Backend. Der Test `OpenApiContractTest` prüft in der CI (Continuous Integration), dass Methode und Pfad
 jedes Endpunkts im Backend mit dem Vertrag übereinstimmen. Ansehen: [`docs/api/README.md`](../api/README.md#ansehen).
 
 **Konventionen** (Einzelheiten im Kopf von `openapi.yaml`, Zeitzone und gleichzeitiges Ändern in
@@ -70,11 +70,11 @@ jedes Endpunkts im Backend mit dem Vertrag übereinstimmen. Ansehen: [`docs/api/
 
 | Thema | Regel |
 | --- | --- |
-| Adressen | alle unter `/api/v1`, Kennungen als UUID |
+| Adressen | alle unter `/api/v1`, Kennungen als UUID (Universally Unique Identifier) |
 | Format | JSON, Listen als `{ "items": [...] }`, leere Felder `null` |
 | Datum | `YYYY-MM-DD`, Zeitpunkte in UTC, „heute“ nach Europe/Vienna |
 | Ändern | `PUT` ersetzt den ganzen Datensatz, bei gleichzeitigem Ändern gilt die zuletzt gespeicherte Fassung |
-| Größe | Body höchstens 64 KB, beim Bild-Upload 15 MB plus 64 KB für den Formularrahmen (`RequestSizeFilter`) |
+| Größe | Body höchstens 64 KiB, beim Bild-Upload 15 MiB plus 64 KiB für den Formularrahmen (`RequestSizeFilter`) |
 
 **Fehlerformat.** Jeder Fehler kommt als `Problem` nach RFC 9457 mit einem festen `code`, nach dem sich das Frontend richtet. Bei Eingabefehlern (400
 `VALIDATION_FAILED`) nennt `errors[]` jedes Feld mit eigenem Code. Alle Codes stehen im Schema `Problem` und in
@@ -82,7 +82,7 @@ jedes Endpunkts im Backend mit dem Vertrag übereinstimmen. Ansehen: [`docs/api/
 
 ## 4 Datenbank
 
-**Schema.** Das ER-Diagramm zeigt alle 13 Tabellen nach den Migrationen V1 bis V5 mit den wichtigsten Spalten.
+**Schema.** Das ER-Diagramm (Entity-Relationship-Diagramm) zeigt alle 13 Tabellen nach den Migrationen V1 bis V5 mit den wichtigsten Spalten.
 Reine Zuordnungstabellen stehen ohne Spalten da.
 
 ```mermaid
@@ -232,7 +232,7 @@ wie eine unbekannte.
 **Bilder** (E8.2, ENT-06, [`ImageService`](../../backend/src/main/java/geschenkemanager/image/ImageService.java),
 [`ImageConverter`](../../backend/src/main/java/geschenkemanager/image/ImageConverter.java)):
 
-1. Prüfen: höchstens 15 MB und 50 Megapixel (413), Format an den ersten Bytes JPEG, PNG, WebP oder HEIC, sonst 415.
+1. Prüfen: höchstens 15 MiB und 50 Megapixel (413), Format an den ersten Bytes JPEG, PNG, WebP oder HEIC, sonst 415.
 2. Umwandeln mit `vips` als eigenem Prozess, damit ein Absturz nur diesen Aufruf trifft. Ergebnis ist WebP mit
    höchstens 1600 Pixeln an der längsten Seite, ohne Metadaten.
 3. Ablegen als `<Bildverzeichnis>/<Konto>/<image_id>.webp` im Volume, in der Datenbank nur die Kennung.

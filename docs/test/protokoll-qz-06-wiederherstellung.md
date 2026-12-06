@@ -39,7 +39,7 @@ q="select 'account', count(*) from account union all select 'person', count(*) f
 sudo docker compose exec -T db psql -U geschenke -d geschenke -At -c "$q"
 sudo docker exec qz06 psql -U geschenke -d geschenke -At -c "$q"
 
-# 5. Bilder: Zahl der Dateien im Volume und in der Sicherung, Sicherung in ein leeres Verzeichnis entpacken
+# 5. Bilder: Zahl der Dateien im Volume und in der Sicherung
 sudo docker run --rm --network none -v geschenke_geschenke-bilder:/bilder:ro --entrypoint sh "$image" \
   -c 'find /bilder -name "*.webp" | wc -l'
 sudo tar -tf "backups/${zeit}_test-qz06.bilder.tar" | grep -c '\.webp$'

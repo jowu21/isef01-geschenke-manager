@@ -100,9 +100,9 @@ An der Geschenkidee werden Aufgaben nur angelegt, abgehakt wird erst am Geschenk
 
 ## 5 Umsetzungsstand
 
-Die [Testzuordnung](../test/testzuordnung.md) ordnet jede Anforderung ihren Tests zu. Alle MUST sind belegt, Ausnahmen stehen unter Abweichungen.
+Die [Testzuordnung](../test/testzuordnung.md) ordnet jede Anforderung ihren Tests zu. Alle MUST sind belegt, fünf davon mit Nachweis außerhalb der Backend-Tests (siehe Testzuordnung). Abweichungen vom Katalog stehen unten.
 
-## Abweichungen und offene Punkte
+## 6 Abweichungen vom Katalog
 
 Jeweils Abweichung vom Katalog 1.2, Änderung im Katalog 1.3 beantragt:
 

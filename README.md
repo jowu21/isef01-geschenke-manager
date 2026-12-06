@@ -1,6 +1,6 @@
 # Geschenke-Manager
 
-*KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)*
+*KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
 
 Webanwendung zum Planen von Geschenken: Personen mit Geburtstagen und Anlässen verwalten, Geschenkideen sammeln, vom
 Einfall über die Besorgung bis zur Übergabe verfolgen, an anstehende Anlässe erinnert werden und Ideen als Liste mit
@@ -65,6 +65,7 @@ Der Entwicklungsserver reicht `/api` an die Adresse weiter, die in
 
 ## Arbeitsweise
 
-Änderungen kommen über Pull Requests auf `main`; gemergt wird nur mit grüner CI (Tests, statische Analyse, Suche nach
-Geheimnissen, Prüfung der Images). Die Commits nennen eingesetzte KI-Werkzeuge im Trailer `Co-Authored-By`, die
-Dokumente in einer Zeile „KI-Hinweis“.
+Änderungen kommen über Pull Requests auf `main`; gemergt wird nur mit grüner CI (Continuous Integration: Tests,
+statische Analyse, Suche nach Geheimnissen). Vor der Auslieferung prüft Trivy die Images auf bekannte
+Sicherheitslücken. Die Commits nennen eingesetzte KI-Werkzeuge im Trailer `Co-Authored-By`, die Dokumente in einer
+Zeile „KI-Hinweis“.

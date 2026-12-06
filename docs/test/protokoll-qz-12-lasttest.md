@@ -27,9 +27,9 @@ eines Fehlers im Skript ungültig (die Sitzung ging nach jeder Runde verloren, 4
 
 ## Ergebnis
 
-Durchgeführt am: 06.12.2026, ca. 15:45 Uhr
+Durchgeführt am: 06.12.2026, ca. 15:30 Uhr (vor der Auslieferung von `8bb4f39` um 15:45 Uhr)
 
-Last über die API (k6, 10 Nutzer, 3 Minuten, 3 546 Runden, 21 296 Anfragen, rund 118 Anfragen je Sekunde):
+Last über die API (k6, 10 Nutzer, 3 Minuten, 3 546 Runden, 21 296 Anfragen (davon 20 für die Anmeldung der 10 Nutzer), rund 118 Anfragen je Sekunde):
 
 | Aktion | Anfragen | Median | 95. Perzentil | Maximum | Fehlerquote | Ziel erreicht |
 | --- | --- | --- | --- | --- | --- | --- |

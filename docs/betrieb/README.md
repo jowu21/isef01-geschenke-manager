@@ -6,7 +6,7 @@ Stand: Dezember 2026, main `8bb4f39`
 
 Befehle und Einzelschritte stehen in der Anleitung [`deploy/README.md`](../../deploy/README.md).
 
-## 1. Überblick
+## 1 Überblick
 
 Drei Container auf einem Server mit Ubuntu 26.04 ([`deploy/compose.yaml`](../../deploy/compose.yaml)):
 
@@ -16,7 +16,7 @@ Drei Container auf einem Server mit Ubuntu 26.04 ([`deploy/compose.yaml`](../../
 | `backend` | Anwendung (Spring Boot), Schnittstelle unter `/api/*` | nur im internen Netz, ohne Weg ins Internet | Volume `geschenke_geschenke-bilder` |
 | `db` | Datenbank PostgreSQL 18 | nur im internen Netz, ohne Weg ins Internet | Volume `geschenke_geschenke-db` |
 
-## 2. Installation und Neuaufsetzen
+## 2 Installation und Neuaufsetzen
 
 **Erstinstallation.** Der Server wird einmalig nach den Schritten 1 bis 10 eingerichtet, Schritt 11 ist die Kontrolle
 ([Einrichtung des Servers](../../deploy/README.md#einrichtung-des-servers-einmalig)). Vorher muss die Adresse der
@@ -34,7 +34,7 @@ Datenbank und Bilder, startet den neuen Stand und kehrt zum letzten guten zurüc
 einen Tag alt, mit Datenbank und Bildern). Ohne diese Sicherung wird der Server nach den Schritten 1 bis 10 neu
 eingerichtet, die Daten sind dann verloren ([Wiederherstellen](../../deploy/README.md#wiederherstellen)).
 
-## 3. Konfiguration
+## 3 Konfiguration
 
 Einstellungen und Geheimnisse liegen nur am Server oder in GitHub, nie im Repository. Werte stehen hier bewusst nicht.
 
@@ -60,7 +60,7 @@ Frontend im Image `web` steckt ([Frontend](../../deploy/README.md#frontend)).
 `datenschutz.html` und `cookies.html` in `/opt/geschenke/deploy/seiten/`, dazu ihr Stil `rechtsseiten.css`. Sie
 erscheinen ohne Anmeldung unter `/impressum`, `/datenschutz` und `/cookies`.
 
-## 4. Sicherung und Wiederherstellung
+## 4 Sicherung und Wiederherstellung
 
 | Sicherung | Wann | Inhalt | Aufbewahrung |
 |---|---|---|---|
@@ -72,7 +72,7 @@ Einzelheiten stehen unter [Sicherung](../../deploy/README.md#sicherung) und
 [Wiederherstellen](../../deploy/README.md#wiederherstellen), den Wiederherstellungstest (QZ-06) beschreibt das
 [Protokoll](../test/protokoll-qz-06-wiederherstellung.md).
 
-## 5. Admin-Account
+## 5 Admin-Account
 
 Der Admin-Account ist der **Betriebszugang zum Server** ([ENT-09](../anforderungen/entwurfsentscheidungen.md#ent-09)).
 In der Anwendung gibt es keine Admin-Rolle, alle Konten haben dieselben Rechte und sehen nur ihre eigenen Daten
@@ -90,7 +90,7 @@ Anmeldungen mit Passwort sind abgeschaltet ([Eigener Benutzer](../../deploy/READ
 Den Zugang hat nur die Rolle Backend, eine Vertretung gibt es nicht. Fällt sie aus, kann niemand sonst am Server
 eingreifen. Die Auslieferung über die CI läuft weiter.
 
-## 6. Testkonten
+## 6 Testkonten
 
 Ohne Selbstregistrierung gibt es nach R.4 je Teammitglied ein Testkonto und eines für den Tutor. Alle
 Konten stehen in `secrets/konten.properties` mit Benutzername, Passwort (mindestens 15 Zeichen), Anzeigename und dem

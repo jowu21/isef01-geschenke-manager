@@ -2,7 +2,7 @@
 
 *KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
 
-Stand: 03.12.2026, Commit 9c3cdfc
+Stand: 03.12.2026, main `b9df0bf`
 Prüfer: Rolle Backend
 
 ## Gegenstand
@@ -30,7 +30,7 @@ Geprüft wurden:
 - Auslieferung der Seite `/geteilt/…` im [Caddyfile](../../deploy/Caddyfile)
 
 Tests sind mit Testklasse und Anzeigename (`@DisplayName`) aus `backend/src/test/java/geschenkemanager/share` genannt.
-Sie laufen bei jedem Push in der CI (Continuous Integration), Workflow [backend.yml](../../.github/workflows/backend.yml).
+Sie laufen bei jedem Pull Request und nach jedem Merge auf `main` in der CI (Continuous Integration), Workflow [backend.yml](../../.github/workflows/backend.yml).
 
 ## Ablauf im Backend
 
@@ -53,7 +53,7 @@ Sie laufen bei jedem Push in der CI (Continuous Integration), Workflow [backend.
 | Antwort enthält je Idee nur Titel, Link, Bild und Anlass | erfüllt | Record `PublicShare.Item(title, url, imageUrl, occasionName)` in [PublicShare](../../backend/src/main/java/geschenkemanager/share/PublicShare.java). Eigenes DTO (Data Transfer Object), nicht die Typen der angemeldeten API. Schema `PublicShare` in [openapi.yaml](../api/openapi.yaml) mit genau diesen vier Feldern. | `CreateShareTest` „E10.1, QZ-10: 201 mit path und createdAt; Ansicht nur mit Ideen (nicht Geschenke, nicht vergangene), Personen in gesendeter Reihenfolge, Ideen wie GET /gifts sortiert, genau die Felder title, url, imageUrl, occasionName; keine Namen, Beschreibungen, Notizen, Aufgaben, Kontonamen, Daten“ |
 | Personen nur als „Person 1“, „Person 2“ …, keine Namen | erfüllt | `ShareService.find` bildet das Label aus der Reihenfolge. `share_person` hat keine Spalte für den Namen. | `CreateShareTest` „Regel Backend: Person ohne Ideen fällt weg, Labels lückenlos („Person 1“ ist die zweite gewählte)“. `ShareDeletionTest` „Vertrag deleteGift, Regel Backend: Eintrag verschwindet aus allen Links; Person ohne verbliebene Idee fällt weg, Labels lückenlos; leer gewordener Link → 404“ |
 | Keine Notizen, Beschreibungen, Aufgaben, Reaktionen, Kontonamen, Daten | erfüllt | `share_item` hat nur `title`, `url`, `occasion_name`, `image_id` (V4). Beschreibung, Aufgaben, Reaktion, Datum und Notiz der Person werden nicht kopiert. | `CreateShareTest` „E10.1, QZ-10: …“ (siehe oben) |
-| Nur Ideen, keine Geschenke und vergangenen Geschenke | erfüllt | `ShareService.create` nimmt nur Einträge mit Status `IDEA` | `CreateShareTest` „E10.1, QZ-10: …“ und „Vertrag createShare NOTHING_TO_SHARE: keine einzige Idee bei den Personen (nur Geschenk, vergangenes Geschenk, nichts) → 409, kein Link gespeichert“ |
+| Nur Ideen, keine Geschenke und vergangenen Geschenke | erfüllt | `ShareService.create` nimmt nur Einträge mit Phase `IDEA` | `CreateShareTest` „E10.1, QZ-10: …“ und „Vertrag createShare NOTHING_TO_SHARE: keine einzige Idee bei den Personen (nur Geschenk, vergangenes Geschenk, nichts) → 409, kein Link gespeichert“ |
 | Keine Kennungen anderer Daten | erfüllt | Die Antwort enthält keine ID von Person, Eintrag, Anlass oder Konto. `imageUrl` enthält nur das Token und die Kennung der Bildkopie. Die Kopie hat eine eigene Kennung, nicht die des Bildes am Eintrag. | `ShareImageTest` „E10.2, Regel Backend: Snapshot mit eigener Kopie – imageUrl /api/v1/public/shares/{token}/images/{imageId} mit anderer imageId als am Eintrag, eigene Datei; ohne Anmeldung 200 image/webp mit den Datenschutz-Headern und denselben Bytes; Idee ohne Bild → imageUrl null“ |
 | Snapshot: spätere Änderungen erscheinen nicht | erfüllt | Kopie in `share_item`, Bildkopie als eigene Datei (`ShareService.copyImage`) | `CreateShareTest` „ENT-10: Snapshot – spätere Änderungen (Titel, Link, Anlass umbenannt, neue Idee, Idee umgewandelt) erscheinen im Link nicht“. `ShareImageTest` „Regel Backend: Bild am Eintrag ersetzen und dann entfernen → Kopie im Link bleibt (200, gleiche Bytes, Datei vorhanden), die Dateien am Eintrag sind weg“ |
 | Löschen wirkt nach | erfüllt | Fremdschlüssel mit `on delete cascade` (V4), [ShareReferences](../../backend/src/main/java/geschenkemanager/share/ShareReferences.java) | `ShareDeletionTest` „Vertrag deletePerson: jeder Link mit der Person ganz gelöscht (→ 404), auch mit anderen Personen; Links ohne sie bleiben unverändert“. `ShareImageTest` „Regel Backend: Eintrag löschen → aus dem Link entfernt, Kopie weg (Datei und 404); Person löschen → Link weg, Kopien in jedem Link mit ihr weg“ |
