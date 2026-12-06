@@ -3,7 +3,7 @@
 *KI-Hinweis: Inhalt von Projektleitung; aus Word in Markdown übertragen mit Unterstützung von Claude Code (Anthropic).*
 
 Prüfverantwortung: Iskender Dumlu (Projektleitung)  
-Durchgeführt am: TT.MM.2026 (Datum der Prüfung eintragen)  
+Durchgeführt am: 04.12.2026
 Testumgebung: Projektserver, Demo-Konto, iPad und Samsung-Smartphone
 
 ## Anforderungsbezug
