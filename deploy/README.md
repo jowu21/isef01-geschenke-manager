@@ -12,7 +12,7 @@ Datenbank in `geschenke_geschenke-db`, die hochgeladenen Bilder in `geschenke_ge
 | `compose.yaml` | die drei Dienste, ihre Netze, Geheimnisse und Volumes |
 | `Caddyfile` | Zertifikat, Weiterleitung `/api/*` an das Backend, feste Seiten, Kopfzeilen |
 | `deploy.sh` | bringt einen Stand in Betrieb: Sicherung, Start, Probe, bei Fehler zurück zum alten Stand |
-| `deploy-ssh.sh` | einziger Befehl, den die CI am Server ausführen darf; ruft `deploy.sh` |
+| `deploy-ssh.sh` | einziger Befehl, den die CI (Continuous Integration) am Server ausführen darf; ruft `deploy.sh` |
 | `.env.example` | Vorlage für `.env` (Adresse und laufender Stand, keine Geheimnisse) |
 | `web.Dockerfile` | Image `web` für den Dienst `caddy`: Caddy mit diesem `Caddyfile` und dem gebauten Frontend |
 
@@ -21,7 +21,7 @@ Nur am Server, nie im Repository (`.gitignore` in diesem Ordner): `.env`, `secre
 
 ## Ablauf einer Auslieferung
 
-1. Merge auf `main` → Workflow „Backend“ der CI (Continuous Integration) (Tests, gitleaks) läuft.
+1. Merge auf `main` → Workflow „Backend“ der CI (Tests, gitleaks) läuft.
 2. War er erfolgreich, startet „Auslieferung“: Image bauen, mit Trivy auf bekannte Sicherheitslücken prüfen, in die
    Registry von GitHub legen (Tag `sha-<commit>`).
 3. Die CI meldet sich per SSH (Secure Shell) als Benutzer `deploy` an. Dieser Benutzer kann nur `deploy-ssh.sh` ausführen.
@@ -100,7 +100,7 @@ Jeder Block nennt, wo er läuft (am PC oder am Server).
 ### 1. Server und Firewall (Konsole des Anbieters)
 
 - Ubuntu 26.04, Anmeldung mit SSH-Schlüssel (kein Passwort für root).
-- Firewall des Anbieters, eingehend nur: TCP 22 (SSH), TCP 80 und 443 (Web), UDP 443 (HTTP/3). Docker öffnet Ports
+- Firewall des Anbieters, eingehend nur: TCP (Transmission Control Protocol) 22 (SSH), TCP 80 und 443 (Web), UDP (User Datagram Protocol) 443 (HTTP/3). Docker öffnet Ports
   an der Firewall des Betriebssystems vorbei; deshalb die Firewall des Anbieters und keine `ufw`.
 - Tägliche Sicherung des ganzen Servers einschalten (bei Hetzner „Backups“, 7 Tage).
 

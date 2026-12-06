@@ -4,7 +4,7 @@
 
 Stand: Dezember 2026, main `b9df0bf`, Anforderungskatalog Version 1.3. Die Abweichungen vom Katalog 1.2 sind mit Version 1.3 übernommen (Abschnitt 6).
 
-Den genauen Wortlaut enthält der [Anforderungskatalog](../anforderungen/README.md): IDs wie E9.1 in [Teil A](../anforderungen/anforderungen.md), QZ in [Teil B](../anforderungen/qualitaetsziele.md), ENT in [Teil C](../anforderungen/entwurfsentscheidungen.md), die Auslegung der Aufgabenstellung in [Teil D](../anforderungen/auslegung.md). Die API beschreibt [`openapi.yaml`](../api/openapi.yaml).
+Den genauen Wortlaut enthält der [Anforderungskatalog](../anforderungen/README.md): IDs wie E9.1 in [Teil A](../anforderungen/anforderungen.md), QZ in [Teil B](../anforderungen/qualitaetsziele.md), ENT in [Teil C](../anforderungen/entwurfsentscheidungen.md), die Auslegung der Aufgabenstellung in [Teil D](../anforderungen/auslegung.md). Die API (Programmierschnittstelle) beschreibt [`openapi.yaml`](../api/openapi.yaml).
 
 ## 1 Fachliche Begriffe
 

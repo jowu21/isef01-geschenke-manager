@@ -39,7 +39,7 @@ Die Abschnitte 3 bis 5 beschreiben die automatisierten Tests des Backends.
 
 ## 3 Automatisierte Tests: Vorgehen
 
-- **Automatisierte Tests** mit JUnit 6 und Spring Boot Test gegen die echte API über HTTP. Die Datenbank ist PostgreSQL
+- **Automatisierte Tests** mit JUnit 6 und Spring Boot Test gegen die echte API (Programmierschnittstelle) über HTTP (Hypertext Transfer Protocol). Die Datenbank ist PostgreSQL
   18 in einem Container (Testcontainers), die Bilder wandelt das echte Programm `vips` um. Eine stellbare Uhr ersetzt
   die Systemuhr, damit Termine (Monats- und Jahreswechsel, 29.02., Beginn der Weihnachtsmeldungen) prüfbar sind.
 - **Schwerpunkt Randfälle:** Grenzwerte, leere, fehlende und `null`-Werte, Datumsgrenzen, fremde Konten, Sperrfristen.

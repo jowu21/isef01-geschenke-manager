@@ -9,13 +9,13 @@ beschreibt [frontend.md](frontend.md).
 
 ## 1 Systemkontext und Bausteine
 
-Das Backend ist eine REST-API mit Spring Boot 4.2 und Java 25. Es speichert alle Daten in PostgreSQL 18 und die
+Das Backend ist eine REST-API (Representational State Transfer: Schnittstelle über Adressen und die Standardmethoden des Webs) mit Spring Boot 4.2 und Java 25. Es speichert alle Daten in PostgreSQL 18 und die
 Bilder als Dateien. Einziger Client ist die SPA (Single-Page-Anwendung) des Frontends.
 
 Am Server laufen drei Container ([`deploy/compose.yaml`](../../deploy/compose.yaml)). Nur Caddy ist von außen
-erreichbar. Er beendet HTTPS, liefert das gebaute Frontend aus und
+erreichbar. Er beendet HTTPS (verschlüsseltes Hypertext Transfer Protocol), liefert das gebaute Frontend aus und
 reicht `/api/*` an das Backend weiter ([`deploy/Caddyfile`](../../deploy/Caddyfile)). Backend und Datenbank hängen an
-einem internen Netz ohne Weg nach außen. Auf die Datenbank greift das Backend mit handgeschriebenem SQL zu.
+einem internen Netz ohne Weg nach außen. Auf die Datenbank greift das Backend mit handgeschriebenem SQL (Structured Query Language) zu.
 
 ```mermaid
 flowchart LR
@@ -71,12 +71,12 @@ jedes Endpunkts im Backend mit dem Vertrag übereinstimmen. Ansehen: [`docs/api/
 | Thema | Regel |
 | --- | --- |
 | Adressen | alle unter `/api/v1`, Kennungen als UUID (Universally Unique Identifier) |
-| Format | JSON, Listen als `{ "items": [...] }`, leere Felder `null` |
-| Datum | `YYYY-MM-DD`, Zeitpunkte in UTC, „heute“ nach Europe/Vienna |
+| Format | JSON (JavaScript Object Notation), Listen als `{ "items": [...] }`, leere Felder `null` |
+| Datum | `YYYY-MM-DD`, Zeitpunkte in UTC (koordinierte Weltzeit), „heute“ nach Europe/Vienna |
 | Ändern | `PUT` ersetzt den ganzen Datensatz, bei gleichzeitigem Ändern gilt die zuletzt gespeicherte Fassung |
-| Größe | Body höchstens 64 KiB, beim Bild-Upload 15 MiB plus 64 KiB für den Formularrahmen (`RequestSizeFilter`) |
+| Größe | Body höchstens 64 KiB (Kibibyte, 1 024 Byte), beim Bild-Upload 15 MiB (Mebibyte, 1 024 × 1 024 Byte; im Katalog „15 MB“) plus 64 KiB für den Formularrahmen (`RequestSizeFilter`) |
 
-**Fehlerformat.** Jeder Fehler kommt als `Problem` nach RFC 9457 mit einem festen `code`, nach dem sich das Frontend richtet. Bei Eingabefehlern (400
+**Fehlerformat.** Jeder Fehler kommt als `Problem` nach RFC 9457 (Request for Comments, Internet-Standard) mit einem festen `code`, nach dem sich das Frontend richtet. Bei Eingabefehlern (400
 `VALIDATION_FAILED`) nennt `errors[]` jedes Feld mit eigenem Code. Alle Codes stehen im Schema `Problem` und in
 [`ProblemCode.java`](../../backend/src/main/java/geschenkemanager/common/ProblemCode.java).
 
@@ -221,7 +221,7 @@ Weil sich eine Migration nicht zurückdrehen lässt, sichert `deploy.sh` Datenba
 | Passwort | mindestens 15 Zeichen, sonst startet das Backend nicht. Argon2id-Hash mit Salz |
 | Sitzung | Cookie `GM_SESSION`, `HttpOnly`, `SameSite=Lax`, am Server `Secure`. Ablauf nach 30 Minuten ohne Anfrage. Neue Sitzungskennung bei jeder Anmeldung. Die Sitzungen liegen im Arbeitsspeicher des Backends, jeder Neustart oder Deploy meldet deshalb alle ab |
 | CSRF | Cookie `XSRF-TOKEN`, das die SPA im Header `X-XSRF-TOKEN` zurückschickt. Gilt für jede ändernde Anfrage, auch den Login |
-| Fehlversuche | je Benutzername 5, je IP-Adresse 20 Fehlversuche in 15 Minuten. Danach ist der Name bzw. die Adresse 15 Minuten gesperrt, Anmeldungen ergeben 429 (`LoginAttempts`) |
+| Fehlversuche | je Benutzername 5, je IP-Adresse (Internet Protocol) 20 Fehlversuche in 15 Minuten. Danach ist der Name bzw. die Adresse 15 Minuten gesperrt, Anmeldungen ergeben 429 (`LoginAttempts`) |
 | Konto löschen | Nach `DELETE /account` endet jede andere Sitzung des Kontos bei ihrer nächsten Anfrage (`ActiveAccountFilter`) |
 
 **Datentrennung je Konto.** Die Haupttabellen `person`, `occasion`, `gift`, `notification` und `share` tragen
@@ -232,7 +232,7 @@ wie eine unbekannte.
 **Bilder** (E8.2, ENT-06, [`ImageService`](../../backend/src/main/java/geschenkemanager/image/ImageService.java),
 [`ImageConverter`](../../backend/src/main/java/geschenkemanager/image/ImageConverter.java)):
 
-1. Prüfen: höchstens 15 MiB und 50 Megapixel (413), Format an den ersten Bytes JPEG, PNG, WebP oder HEIC, sonst 415.
+1. Prüfen: höchstens 15 MiB und 50 Megapixel (413), Format an den ersten Bytes JPEG, PNG, WebP oder HEIC (Bildformate, HEIC vom iPhone), sonst 415.
 2. Umwandeln mit `vips` als eigenem Prozess, damit ein Absturz nur diesen Aufruf trifft. Ergebnis ist WebP mit
    höchstens 1600 Pixeln an der längsten Seite, ohne Metadaten.
 3. Ablegen als `<Bildverzeichnis>/<Konto>/<image_id>.webp` im Volume, in der Datenbank nur die Kennung.

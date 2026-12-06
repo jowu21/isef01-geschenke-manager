@@ -57,7 +57,7 @@ Spalten: **Tests** = Anzahl Testmethoden, die die ID nennen. **Ergebnis** = alle
 | E12.8 | SHOULD | 1 | SuggestionsTest | bestanden |  |
 | E12.9 | SHOULD | 3 | AcceptSuggestionsConcurrencyTest, AcceptSuggestionsTest, SuggestionsTest | bestanden |  |
 | R.9 | SHOULD | – | – | – | QZ-05 (Projektleitung) |
-| R.10 | SHOULD | – | – | – | im Katalog 1.3 gestrichen |
+| R.10 | – | – | – | – | im Katalog 1.3 gestrichen |
 
 ## COULD (nur mit Test)
 

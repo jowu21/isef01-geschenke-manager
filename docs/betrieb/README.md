@@ -20,7 +20,7 @@ Drei Container auf einem Server mit Ubuntu 26.04 ([`deploy/compose.yaml`](../../
 
 **Erstinstallation.** Der Server wird einmalig nach den Schritten 1 bis 10 eingerichtet, Schritt 11 ist die Kontrolle
 ([Einrichtung des Servers](../../deploy/README.md#einrichtung-des-servers-einmalig)). Vorher muss die Adresse der
-Anwendung im DNS auf den Server zeigen ([Erster Start](../../deploy/README.md#10-erster-start)). Den lokalen Start
+Anwendung im DNS (Domain Name System) auf den Server zeigen ([Erster Start](../../deploy/README.md#10-erster-start)). Den lokalen Start
 für die Entwicklung beschreibt [`backend/README.md`](../../backend/README.md#backend-lokal-starten-für-das-frontend).
 
 **Laufende Auslieferung.** Jeder Merge auf `main` wird nach erfolgreichen Tests automatisch ausgeliefert
@@ -42,18 +42,18 @@ Einstellungen und Geheimnisse liegen nur am Server oder in GitHub, nie im Reposi
 |---|---|---|
 | `GM_DOMAIN` | Adresse der Anwendung, für sie holt Caddy das Zertifikat | `.env` am Server (Vorlage [`.env.example`](../../deploy/.env.example)) |
 | `GM_BACKEND_TAG` | laufender Stand beider Images | `.env`, setzt `deploy.sh` |
-| `GM_HSTS_SEKUNDEN` | Dauer von HSTS, ohne Angabe ein Jahr | optional in `.env`, Vorgabe in `compose.yaml` |
+| `GM_HSTS_SEKUNDEN` | Dauer von HSTS (HTTP Strict Transport Security: der Browser verbindet sich nur noch verschlüsselt), ohne Angabe ein Jahr | optional in `.env`, Vorgabe in `compose.yaml` |
 | `secrets/db_password` | Passwort der Datenbank | Datei am Server, nur für root und den Benutzer des Backends lesbar |
 | `secrets/konten.properties` | Konten der Anwendung (Abschnitt 6) | Datei am Server, ebenso geschützt |
 | Token der Registry | Server lädt die privaten Images, nur Leserecht | am Server bei Docker hinterlegt, nur root lesbar |
-| `DEPLOY_SSH_KEY`, `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` | Schlüssel und Ziel der Anmeldung der CI am Server | Secrets des Environments `production` in GitHub |
+| `DEPLOY_SSH_KEY`, `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` | Schlüssel und Ziel der Anmeldung der CI (Continuous Integration) am Server | Secrets des Environments `production` in GitHub |
 | `DEPLOY_DOMAIN` | Adresse für die Prüfung von außen | Variable in GitHub |
 
 Die übrigen Einstellungen des Backends stehen fest in `compose.yaml` und
 [`application.properties`](../../backend/src/main/resources/application.properties). Anleitung: [Einstellungen, Geheimnisse und Seiten](../../deploy/README.md#6-einstellungen-geheimnisse-und-seiten-am-server)
 und [GitHub](../../deploy/README.md#9-github).
 
-**Caddy.** Zertifikat, Umleitung auf HTTPS und CSP regelt das [`Caddyfile`](../../deploy/Caddyfile), das mit dem
+**Caddy.** Zertifikat, Umleitung auf HTTPS (verschlüsseltes Hypertext Transfer Protocol) und CSP (Content Security Policy: welche Quellen die Seite laden darf) regelt das [`Caddyfile`](../../deploy/Caddyfile), das mit dem
 Frontend im Image `web` steckt ([Frontend](../../deploy/README.md#frontend)).
 
 **Rechtsseiten.** Impressum, Datenschutzerklärung und Cookie-Hinweis liegen nur am Server als `impressum.html`,
@@ -80,7 +80,7 @@ In der Anwendung gibt es keine Admin-Rolle, alle Konten haben dieselben Rechte u
 
 | Zugang | Rechte |
 |---|---|
-| eigener Benutzer des Betriebs | Anmeldung nur mit SSH-Schlüssel, Befehle als root über `sudo` mit Passwort, nicht in der Gruppe `docker` |
+| eigener Benutzer des Betriebs | Anmeldung nur mit SSH-Schlüssel (Secure Shell), Befehle als root über `sudo` mit Passwort, nicht in der Gruppe `docker` |
 | root | direkte Anmeldung gesperrt |
 | `deploy` | nur für die CI, keine Shell: darf nur `deploy-ssh.sh` ausführen, das `deploy.sh` startet |
 | Konsole des Anbieters | Firewall, Sicherungen des ganzen Servers |
