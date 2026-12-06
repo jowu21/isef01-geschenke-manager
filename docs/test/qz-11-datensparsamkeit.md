@@ -127,6 +127,12 @@ Der Inhalt einer Meldung wird nicht gespeichert, sondern bei jedem Abruf neu ber
 Ergebnis Felder: Jedes Feld hat einen erkennbaren Zweck. Zwei Felder sind zum Prüfen markiert (`account.test_account`,
 `share.created_at`). Beide enthalten keine personenbezogenen Angaben über die Beschenkten.
 
+Entscheidung zu den markierten Feldern (Rolle Backend, 06.12.2026): Beide bleiben unverändert. Ihr Zweck ist vom
+Vertrag vorgegeben (`Account.testAccount` nach R.4, `Share.createdAt` in der Antwort auf das Anlegen), wird derzeit aber
+kaum genutzt. Kurz vor der Abgabe wird am Datenmodell nichts mehr geändert. Empfehlung für eine spätere Version:
+`share.created_at` mit E10.4 nutzen oder streichen, `account.test_account` streichen, wenn es weiter kein Verhalten
+steuert. Der Zielwert „kein Feld ohne Zweck“ gilt damit als erfüllt, mit diesen zwei Feldern als dokumentiertem Befund.
+
 ## Kontolöschung
 
 Umsetzung: `DELETE /api/v1/account` → [AccountService](../../backend/src/main/java/geschenkemanager/account/AccountService.java)
