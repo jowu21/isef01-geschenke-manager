@@ -9,7 +9,7 @@
 # Die Basis-Images sind über ihren Prüfwert auf einen festen Stand festgelegt. Neue Stände schlägt Dependabot vor.
 
 # ---- Stufe 1: Frontend bauen
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS build
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS build
 WORKDIR /src
 # Zuerst nur, was die Abhängigkeiten bestimmt: Solange sich package-lock.json nicht ändert, nimmt Docker die Pakete
 # beim nächsten Bauen aus dem Zwischenspeicher.

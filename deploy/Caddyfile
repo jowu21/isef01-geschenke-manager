@@ -46,6 +46,13 @@
 		file_server
 	}
 
+	# Stil dieser Seiten als eigene Datei aus demselben Ordner (die CSP erlaubt nur Stile von dieser Adresse,
+	# keine Stile in der Seite selbst)
+	handle /rechtsseiten.css {
+		root * /srv/seiten
+		file_server
+	}
+
 	# Geteilte Geschenkelisten: Der Link selbst ist der Zugang. Er darf deshalb weder an andere Seiten
 	# weitergegeben werden (Referrer) noch in Suchmaschinen landen. Die Seite ist das Frontend selbst. App.vue
 	# erkennt /geteilt/<token> und lädt die Liste über /api/v1/public/shares/<token>.
