@@ -10,23 +10,23 @@ Testfälle (Backend) und manuelle System- und Frontendtests. Die Qualitätsziele
 
 | QZ | Ziel | Zuständig | Nachweis | Ergebnis |
 | --- | --- | --- | --- | --- |
-| QZ-01 | Alle MUST umgesetzt und nachgewiesen | Projektleitung | [Protokoll](protokoll-qz-01-funktionale-vollstaendigkeit.md), [Testzuordnung](testzuordnung.md#must) | akzeptiert (manuelle Prüfung der MUST) |
-| QZ-02 | Ideen schnell erfassen | Projektleitung | [Protokoll](protokoll-qz-02-schnelle-ideenerfassung.md) | akzeptiert: 20 s gemessen (Zielwert ≤ 30 s), Klicks nicht gezählt |
-| QZ-03 | ohne Anleitung verständlich | Projektleitung | [Protokoll](protokoll-qz-03-verstaendliche-bedienung.md) | akzeptiert als Eigenbewertung; Test mit Personen außerhalb des Teams nicht durchgeführt |
-| QZ-04 | barrierearm bedienbar | Projektleitung | [Protokoll](protokoll-qz-04-barrierefreiheit.md) | Tastaturbedienung bestanden; Lighthouse nicht gemessen |
-| QZ-05 | gängige Browser, auch mobil | Projektleitung | [Protokoll](protokoll-qz-05-responsives-layout.md) | Sichtprüfung bestanden (PC: Chrome, Firefox, Edge; iPad Safari; Android); Breite 360 px nicht belegt |
-| QZ-06 | keine Datenverluste | Backend | Tests der Invarianten und Löschregeln ([Testzuordnung](testzuordnung.md)), [Wiederherstellung](protokoll-qz-06-wiederherstellung.md) | Tests bestanden, Wiederherstellung erfüllt (06.12.2026, in eigene Datenbank) |
-| QZ-07 | für den Tutor erreichbar | Frontend | [Protokoll](protokoll-qz-07-erreichbarkeit.md) | bestanden zum Prüfzeitpunkt (03.12.2026) |
+| QZ-01 | Alle MUST umgesetzt und nachgewiesen | Projektleitung | [Protokoll](qz-01-protokoll-funktionale-vollstaendigkeit.md), [Testzuordnung](testzuordnung.md#must) | akzeptiert (manuelle Prüfung der MUST) |
+| QZ-02 | Ideen schnell erfassen | Projektleitung | [Protokoll](qz-02-protokoll-schnelle-ideenerfassung.md) | akzeptiert: 20 s gemessen (Zielwert ≤ 30 s), Klicks nicht gezählt |
+| QZ-03 | ohne Anleitung verständlich | Projektleitung | [Protokoll](qz-03-protokoll-verstaendliche-bedienung.md) | akzeptiert als Eigenbewertung; Test mit Personen außerhalb des Teams nicht durchgeführt |
+| QZ-04 | barrierearm bedienbar | Projektleitung | [Protokoll](qz-04-protokoll-barrierefreiheit.md) | Tastaturbedienung bestanden; Lighthouse nicht gemessen |
+| QZ-05 | gängige Browser, auch mobil | Projektleitung | [Protokoll](qz-05-protokoll-responsives-layout.md) | Sichtprüfung bestanden (PC: Chrome, Firefox, Edge; iPad Safari; Android); Breite 360 px nicht belegt |
+| QZ-06 | keine Datenverluste | Backend | Tests der Invarianten und Löschregeln ([Testzuordnung](testzuordnung.md)), [Wiederherstellung](qz-06-protokoll-wiederherstellung.md) | Tests bestanden, Wiederherstellung erfüllt (06.12.2026, in eigene Datenbank) |
+| QZ-07 | für den Tutor erreichbar | Frontend | [Protokoll](qz-07-protokoll-erreichbarkeit.md) | bestanden zum Prüfzeitpunkt (03.12.2026) |
 | QZ-08 | Datentrennung | Backend | Tests mit fremdem Konto je Endpunkt ([Testzuordnung](testzuordnung.md)) | bestanden |
-| QZ-09 | Zugangsschutz | Backend | Tests ([Testzuordnung](testzuordnung.md)), [OWASP-Checkliste](qz-09-owasp-checkliste.md) | erfüllt, zwei Kategorien teilweise (A06, A09) |
+| QZ-09 | Zugangsschutz | Backend | Tests ([Testzuordnung](testzuordnung.md)), [OWASP-Checkliste](qz-09-checkliste-owasp.md) | erfüllt, zwei Kategorien teilweise (A06, A09) |
 | QZ-10 | Teilen-Links | Backend | Tests, [Review](qz-10-review-teilen-ansicht.md) | erfüllt |
 | QZ-11 | Datensparsamkeit | Backend | Löschtests, [Felder und Rechtsseiten](qz-11-datensparsamkeit.md) | erfüllt, zwei Felder als Befund dokumentiert |
-| QZ-12 | Antwortzeit | Backend | [Lasttest](protokoll-qz-12-lasttest.md) | erfüllt (95. Perzentil API höchstens 250 ms, Browser 0,64 s) |
-| QZ-13 | Bild-Upload | Backend | [Upload am Server](protokoll-qz-13-bild-upload.md) | erfüllt für JPEG, PNG, WebP; HEIC beobachtet, Umwandlung per Test |
+| QZ-12 | Antwortzeit | Backend | [Lasttest](qz-12-protokoll-lasttest.md) | erfüllt (95. Perzentil API höchstens 250 ms, Browser 0,64 s) |
+| QZ-13 | Bild-Upload | Backend | [Upload am Server](qz-13-protokoll-bild-upload.md) | erfüllt für JPEG, PNG, WebP; HEIC beobachtet, Umwandlung per Test |
 | QZ-14 | Wartbarkeit | Backend | JaCoCo, SpotBugs ([Abschnitt 4](#4-testabdeckung-und-statische-analyse-qz-14)) | erfüllt |
 | QZ-15 | reproduzierbar | Backend | CI, Einrichtung nach Anleitung ([Abschnitt 5](#5-reproduzierbarkeit-qz-15)) | erfüllt mit Abweichung |
 | QZ-16 | Liefergegenstände geprüft | Projektleitung (Katalog: Backend) | [Dokumentenreview](qz-16-dokumentenreview-projektleitung.md) | MS 1–3 akzeptiert, MS 4 zur Abgabe bereit |
-| QZ-17 | Benachrichtigungen termingerecht | Frontend (Anzeige), Backend (Termine per Test) | [Protokoll](protokoll-qz-17-benachrichtigungen.md), Tests ([Testzuordnung](testzuordnung.md)) | bestanden |
+| QZ-17 | Benachrichtigungen termingerecht | Frontend (Anzeige), Backend (Termine per Test) | [Protokoll](qz-17-protokoll-benachrichtigungen.md), Tests ([Testzuordnung](testzuordnung.md)) | bestanden |
 
 ## 2 Testfälle
 

@@ -70,7 +70,7 @@ erscheinen ohne Anmeldung unter `/impressum`, `/datenschutz` und `/cookies`.
 
 Einzelheiten stehen unter [Sicherung](../../deploy/README.md#sicherung) und
 [Wiederherstellen](../../deploy/README.md#wiederherstellen), den Wiederherstellungstest (QZ-06) beschreibt das
-[Protokoll](../test/protokoll-qz-06-wiederherstellung.md).
+[Protokoll](../test/qz-06-protokoll-wiederherstellung.md).
 
 ## 5 Admin-Account
 

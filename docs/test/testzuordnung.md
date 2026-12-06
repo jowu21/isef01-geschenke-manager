@@ -75,14 +75,14 @@ Spalten: **Tests** = Anzahl Testmethoden, die die ID nennen. **Ergebnis** = alle
 | QZ-03 | QZ | – | – | – | Projektleitung |
 | QZ-04 | QZ | – | – | – | Projektleitung |
 | QZ-05 | QZ | – | – | – | Projektleitung |
-| QZ-06 | QZ | 6 | CreatePersonTest, DeleteGiftTest, DeleteOccasionTest, DeletePersonTest, PersonGiftRulesTest, TagsTest | bestanden | dazu [Wiederherstellungstest](protokoll-qz-06-wiederherstellung.md) |
+| QZ-06 | QZ | 6 | CreatePersonTest, DeleteGiftTest, DeleteOccasionTest, DeletePersonTest, PersonGiftRulesTest, TagsTest | bestanden | dazu [Wiederherstellungstest](qz-06-protokoll-wiederherstellung.md) |
 | QZ-07 | QZ | – | – | – | Frontend |
 | QZ-08 | QZ | 33 | AcceptSuggestionsTest, ConvertGiftTest, CreateGiftTest, CreateOccasionTest, CreateShareTest, DeleteAccountTest, DeleteGiftTest, DeleteOccasionTest, FixedOccasionsTest, GiftImageTest, GiftListTest, GiveGiftTest, OccasionPersonsTest, PersonDataSeparationTest, ReadGiftsTest, ReadNotificationTest, RevertGiftTest, SessionTest, SuggestionsTest, TasksTest, UpdateGiftTest | bestanden |  |
-| QZ-09 | QZ | 56 | AccountSeedTest, CreatePersonTest, CsrfTest, LoginAddressLockoutTest, LoginLockoutTest, LoginTest, NotFoundAndMethodTest, PasswordEncoderTest, ProxyCookieTest, SessionTest, UntrustedConnectionTest | bestanden | dazu [OWASP-Checkliste](qz-09-owasp-checkliste.md) |
+| QZ-09 | QZ | 56 | AccountSeedTest, CreatePersonTest, CsrfTest, LoginAddressLockoutTest, LoginLockoutTest, LoginTest, NotFoundAndMethodTest, PasswordEncoderTest, ProxyCookieTest, SessionTest, UntrustedConnectionTest | bestanden | dazu [OWASP-Checkliste](qz-09-checkliste-owasp.md) |
 | QZ-10 | QZ | 2 | CreateShareTest, PublicShareEncodedPathTest | bestanden | dazu [Review der Teilen-Ansicht](qz-10-review-teilen-ansicht.md) |
 | QZ-11 | QZ | 3 | DeleteAccountImagesTest, DeleteAccountTest | bestanden | dazu [Datensparsamkeit](qz-11-datensparsamkeit.md) |
-| QZ-12 | QZ | – | – | – | [Lasttest](protokoll-qz-12-lasttest.md) |
-| QZ-13 | QZ | – | – | – | [Bild-Upload am Server](protokoll-qz-13-bild-upload.md) |
+| QZ-12 | QZ | – | – | – | [Lasttest](qz-12-protokoll-lasttest.md) |
+| QZ-13 | QZ | – | – | – | [Bild-Upload am Server](qz-13-protokoll-bild-upload.md) |
 | QZ-14 | QZ | – | – | – | [Testabschlussbericht](README.md#4-testabdeckung-und-statische-analyse-qz-14) |
 | QZ-15 | QZ | – | – | – | [Testabschlussbericht](README.md#5-reproduzierbarkeit-qz-15) |
 | QZ-16 | QZ | – | – | – | [Dokumentenreview](qz-16-dokumentenreview-projektleitung.md) |

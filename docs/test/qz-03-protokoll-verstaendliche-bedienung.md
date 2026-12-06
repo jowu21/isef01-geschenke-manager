@@ -20,4 +20,4 @@ Testumgebung: Projektserver, Demo-Konto, iPad und Samsung-Smartphone
 
 ## Status
 
-- Akzeptiert, Abbildungen 1-7, zeigen die Bedienoberfläche (siehe [Protokoll QZ-05](protokoll-qz-05-responsives-layout.md#abbildungen))
+- Akzeptiert, Abbildungen 1-7, zeigen die Bedienoberfläche (siehe [Protokoll QZ-05](qz-05-protokoll-responsives-layout.md#abbildungen))
