@@ -2,7 +2,7 @@
 
 *KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
 
-Stand: Dezember 2026, main `b9df0bf`
+Stand: Dezember 2026, main `8bb4f39`
 
 Befehle und Einzelschritte stehen in der Anleitung [`deploy/README.md`](../../deploy/README.md).
 
