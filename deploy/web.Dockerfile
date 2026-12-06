@@ -2,14 +2,14 @@
 #
 # Image "web" für den Dienst caddy am Server: Caddy samt Caddyfile und dem gebauten Vue-Frontend. Die erste Stufe
 # baut das Frontend (npm ci, npm run build), die zweite baut Caddy selbst (Begründung dort), die dritte enthält nur
-# Caddy und die fertigen Dateien aus dist/.
+# Caddy und die fertigen Dateien aus dist/, die Alpine-Pakete aktualisiert.
 # Gebaut wird mit dem Wurzelordner des Repositorys als Kontext:
 #   docker build -f deploy/web.Dockerfile -t geschenke-web .
 # Was in den Kontext kommt, regelt web.Dockerfile.dockerignore daneben (nur frontend/ und das Caddyfile).
 # Die Basis-Images sind über ihren Prüfwert auf einen festen Stand festgelegt. Neue Stände schlägt Dependabot vor.
 
 # ---- Stufe 1: Frontend bauen
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS build
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS build
 WORKDIR /src
 # Zuerst nur, was die Abhängigkeiten bestimmt: Solange sich package-lock.json nicht ändert, nimmt Docker die Pakete
 # beim nächsten Bauen aus dem Zwischenspeicher.
@@ -31,6 +31,10 @@ RUN CGO_ENABLED=0 xcaddy build v2.11.9 --output /usr/bin/caddy \
 # ---- Stufe 3: ausliefern
 # das offizielle Image als Grundlage (Benutzer, Ordner, Einstellungen), nur das Programm caddy aus Stufe 2
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+# Alpine-Pakete des Basis-Images auf den neuesten Stand bringen. Trivy findet sonst Lücken (z. B. busybox, OpenSSL),
+# die Alpine schon behoben hat, bevor das offizielle Image neu gebaut ist. Das Image hängt dadurch zusätzlich vom
+# Stand der Alpine-Pakete am Tag des Bauens ab.
+RUN apk upgrade --no-cache
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /src/dist/ /srv/app/

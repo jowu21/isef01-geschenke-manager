@@ -69,6 +69,7 @@ Image und kommt mit jedem Deploy an den Server. Frontend, `Caddyfile` und Backen
 |---|---|
 | `/api/*` | Backend |
 | `/impressum`, `/datenschutz`, `/cookies` | Dateien aus `seiten/` am Server |
+| `/rechtsseiten.css` | Stil dieser Seiten, ebenfalls aus `seiten/` |
 | `/geteilt`, `/geteilt/*` | `index.html` mit `Referrer-Policy: no-referrer` und `X-Robots-Tag: noindex, nofollow`. Das Frontend erkennt den Link selbst |
 | `/assets/*` | Dateien des Builds, ein Jahr im Browser (der Name enthält einen Prüfwert). Fehlt eine, 404 |
 | alles andere | die Datei aus `dist/`, wenn es sie gibt, sonst `index.html` |
@@ -210,7 +211,7 @@ sudo nano secrets/konten.properties                   # Konten, Vorlage unten
 # Die Dateien gehören dem Benutzer des Backends im Container (Nummer 10001); nur er und root können sie lesen
 sudo chown 10001:root secrets/db_password secrets/konten.properties
 sudo chmod 400 secrets/db_password secrets/konten.properties
-sudo mkdir -p seiten                                  # impressum.html, datenschutz.html, cookies.html hineinlegen
+sudo mkdir -p seiten                                  # impressum.html, datenschutz.html, cookies.html, rechtsseiten.css hineinlegen
 ```
 
 Vorlage für `secrets/konten.properties` (je Konto vier Zeilen, Nummern ab 0 ohne Lücke; Passwörter mindestens 15
