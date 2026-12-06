@@ -69,7 +69,7 @@ Durchgeführt am: 06.12.2026, 14:53 Uhr von: Rolle Backend, Stand am Server: mai
 | Migrationen (Flyway) | 5 | 5 | ja |
 | Bilddateien | 3 | 3 | ja |
 | `pg_restore` ohne Fehler | – | Exit 0, keine Meldung | ja |
-| Sicherung des Anbieters aktiv, jüngste vom | {offen} | – | |
+| Sicherung des Anbieters aktiv, jüngste vom | täglich, 7 Tage | aktiv, 7 Sicherungen 30.11.–06.12., jüngste 06.12.2026 07:54 (Wien), je ca. 6,3 GB, Status „Verfügbar“ (Hetzner Console) | ja |
 
 Größe der Sicherung: Datenbank 42 687 Byte, Bilder 92 160 Byte. Testcontainer und Testsicherung wurden danach
 entfernt.
