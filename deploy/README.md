@@ -17,7 +17,7 @@ Datenbank in `geschenke_geschenke-db`, die hochgeladenen Bilder in `geschenke_ge
 | `web.Dockerfile` | Image `web` für den Dienst `caddy`: Caddy mit diesem `Caddyfile` und dem gebauten Frontend |
 
 Nur am Server, nie im Repository (`.gitignore` in diesem Ordner): `.env`, `secrets/`, `seiten/`, `backups/`,
-`verlauf.log`.
+`verlauf.log`, `deploy.log`.
 
 ## Ablauf einer Auslieferung
 
