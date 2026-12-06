@@ -25,7 +25,7 @@ Testfälle (Backend) und manuelle System- und Frontendtests. Die Qualitätsziele
 | QZ-13 | Bild-Upload | Backend | [Upload am Server](protokoll-qz-13-bild-upload.md) | erfüllt für JPEG, PNG, WebP; HEIC beobachtet, Umwandlung per Test |
 | QZ-14 | Wartbarkeit | Backend | JaCoCo, SpotBugs ([Abschnitt 4](#4-testabdeckung-und-statische-analyse-qz-14)) | erfüllt |
 | QZ-15 | reproduzierbar | Backend | CI, Einrichtung nach Anleitung ([Abschnitt 5](#5-reproduzierbarkeit-qz-15)) | erfüllt mit Abweichung |
-| QZ-16 | Liefergegenstände geprüft | Projektleitung (Katalog: Backend) | [Dokumentenreview](qz-16-dokumentenreview-projektleitung.md) | MS 1–3 akzeptiert, MS 4–6 offen |
+| QZ-16 | Liefergegenstände geprüft | Projektleitung (Katalog: Backend) | [Dokumentenreview](qz-16-dokumentenreview-projektleitung.md) | MS 1–3 akzeptiert, MS 4 zur Abgabe bereit |
 | QZ-17 | Benachrichtigungen termingerecht | Frontend (Anzeige), Backend (Termine per Test) | [Protokoll](protokoll-qz-17-benachrichtigungen.md), Tests ([Testzuordnung](testzuordnung.md)) | bestanden |
 
 ## 2 Testfälle
