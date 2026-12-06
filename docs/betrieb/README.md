@@ -74,9 +74,9 @@ Einzelheiten stehen unter [Sicherung](../../deploy/README.md#sicherung) und
 
 ## 5. Admin-Account
 
-Der Admin-Account ist der **Betriebszugang zum Server**. In der Anwendung gibt es keine Admin-Rolle, alle Konten
-haben dieselben Rechte und sehen nur ihre eigenen Daten. Der Tutor braucht keinen Admin-Zugang, sondern sein
-Testkonto (Abschnitt 6).
+Der Admin-Account ist der **Betriebszugang zum Server** ([ENT-09](../anforderungen/entwurfsentscheidungen.md#ent-09)).
+In der Anwendung gibt es keine Admin-Rolle, alle Konten haben dieselben Rechte und sehen nur ihre eigenen Daten
+(Abschnitt 6).
 
 | Zugang | Rechte |
 |---|---|
