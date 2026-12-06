@@ -42,7 +42,7 @@ Spalten: **Tests** = Anzahl Testmethoden, die die ID nennen. **Ergebnis** = alle
 | R.5 | MUST | – | – | – | über QZ-06, QZ-08, QZ-09, QZ-11 (siehe unten) |
 | R.6 | MUST | – | – | – | Rechtsseiten am Server, [QZ-11](qz-11-datensparsamkeit.md) |
 | R.7 | MUST | 4 | DeleteAccountTest, SessionTest | bestanden |  |
-| R.11 | MUST | – | – | – | QZ-16, [Checkliste](qz-16-checkliste-liefergegenstaende.md) |
+| R.11 | MUST | – | – | – | QZ-16, [Dokumentenreview](qz-16-dokumentenreview-projektleitung.md) |
 
 ## SHOULD
 
@@ -85,7 +85,7 @@ Spalten: **Tests** = Anzahl Testmethoden, die die ID nennen. **Ergebnis** = alle
 | QZ-13 | QZ | – | – | – | [Bild-Upload am Server](protokoll-qz-13-bild-upload.md) |
 | QZ-14 | QZ | – | – | – | [Testabschlussbericht](README.md#4-testabdeckung-und-statische-analyse-qz-14) |
 | QZ-15 | QZ | – | – | – | [Testabschlussbericht](README.md#5-reproduzierbarkeit-qz-15) |
-| QZ-16 | QZ | – | – | – | [Checkliste](qz-16-checkliste-liefergegenstaende.md) |
+| QZ-16 | QZ | – | – | – | [Dokumentenreview](qz-16-dokumentenreview-projektleitung.md) |
 | QZ-17 | QZ | 33 | AgeTest, BirthdayNotificationTest, ChristmasNotificationTest, ClockTest, ConvertGiftTest, CreateGiftTest, CreateOccasionTest, CreatePersonTest, FixedOccasionsTest, GiveGiftTest, ListOccasionsTest, NextBirthdayTest, NotificationSchedulerTest, ReadGiftsTest, UpdateGiftTest | bestanden | Frontend (Anzeige); Termine im Backend durch die genannten Tests |
 
 ## Weitere IDs in Testnamen

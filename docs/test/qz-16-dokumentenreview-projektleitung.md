@@ -5,8 +5,6 @@
 Prüfverantwortung: Iskender Dumlu (Projektleitung)  
 Durchgeführt am: TT.MM.2026 (Datum der Prüfung eintragen)
 
-Ergänzt die [Checkliste Liefergegenstände](qz-16-checkliste-liefergegenstaende.md).
-
 ## Anforderungsbezug
 
 - R.11
