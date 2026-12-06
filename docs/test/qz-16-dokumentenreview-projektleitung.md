@@ -34,4 +34,5 @@ Durchgeführt am: 04.12.2026
 ## Status
 
 - MS1-MS3: Akzeptiert
-- MS4-MS6: Offen
+- MS4    : zur Abgabe bereit
+- MS5-MS6: Offen
