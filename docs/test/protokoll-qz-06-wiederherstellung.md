@@ -53,21 +53,27 @@ Zusätzlich in der Konsole des Anbieters: Sicherung des ganzen Servers aktiv, Da
 
 ## Ergebnis
 
-Durchgeführt am: {offen} von: Rolle Backend, Stand am Server: {offen}
+Durchgeführt am: 06.12.2026, 14:53 Uhr von: Rolle Backend, Stand am Server: main `b2c99ab` (letzte Auslieferung
+04.12.2026), Datenbank `postgres:18`. Die Schritte 1 bis 6 liefen als ein Skript in einem Aufruf.
 
 | Prüfpunkt | Laufende Datenbank | Eingespielte Sicherung | gleich |
 | --- | --- | --- | --- |
-| `account` | | | |
-| `person` | | | |
-| `occasion` | | | |
-| `gift` | | | |
-| `task` | | | |
-| `notification` | | | |
-| `share` | | | |
-| `share_item` | | | |
-| Migrationen (Flyway) | | | |
-| Bilddateien | | | |
-| `pg_restore` ohne Fehler | – | | |
-| Sicherung des Anbieters aktiv, jüngste vom | | – | |
+| `account` | 4 | 4 | ja |
+| `person` | 23 | 23 | ja |
+| `occasion` | 14 | 14 | ja |
+| `gift` | 32 | 32 | ja |
+| `task` | 37 | 37 | ja |
+| `notification` | 14 | 14 | ja |
+| `share` | 3 | 3 | ja |
+| `share_item` | 9 | 9 | ja |
+| Migrationen (Flyway) | 5 | 5 | ja |
+| Bilddateien | 3 | 3 | ja |
+| `pg_restore` ohne Fehler | – | Exit 0, keine Meldung | ja |
+| Sicherung des Anbieters aktiv, jüngste vom | {offen} | – | |
 
-Bewertung: {offen}
+Größe der Sicherung: Datenbank 42 687 Byte, Bilder 92 160 Byte. Testcontainer und Testsicherung wurden danach
+entfernt.
+
+Bewertung: Die Sicherung lässt sich vollständig einspielen. Alle Tabellen, der Stand der Migrationen und die Bilder
+stimmen überein. Der Zielwert „einmal wiederhergestellt“ ist erfüllt. Abweichung: Eingespielt wurde in eine eigene
+Datenbank, nicht in den laufenden Betrieb.

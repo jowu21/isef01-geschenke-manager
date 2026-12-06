@@ -22,15 +22,31 @@ Repository.
 
 ## Ergebnis
 
-Durchgeführt am: {offen} von: Rolle Backend, Browser: {offen}, Upload-Geschwindigkeit: {offen} Mbit/s
+Durchgeführt am: 06.12.2026, ca. 15:00 Uhr von: Rolle Backend (mit Claude in Chrome), Browser: Google Chrome unter
+Windows 11, Upload-Geschwindigkeit: 82,0 Mbit/s (Download 117,2 Mbit/s, Latenz 17 ms, Speedtest im Browser). Stand am
+Server: main `b2c99ab`.
+
+Abweichung im Vorgehen: Die Rauschbilder wurden im Browser erzeugt (Canvas, Zufallsrauschen, ohne Metadaten) und über
+das Formular „Geschenkidee bearbeiten“ hochgeladen, weil das Werkzeug keine lokalen Dateien über 10 MB übergeben kann.
+Die Dauer stammt aus der Resource Timing API des Browsers (`PerformanceResourceTiming.duration` der Anfrage
+`PUT /api/v1/gifts/{id}/image`: Senden, Umwandlung, Antwort).
 
 | Format | Datei | Größe | Pixel | Dauer der Anfrage | Status | Bild angezeigt | < 10 s |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| JPEG | Rauschen | 13,7 MiB | 3500 × 3500 | | | | |
-| PNG | Rauschen | 14,3 MiB | 2236 × 2236 | | | | |
-| WebP | Rauschen | 14,5 MiB | 3700 × 3700 | | | | |
-| HEIC | iPhone-Foto | | | | | | |
-| Gegenprobe zu groß | über 15 MiB | | | | erwartet 413 | – | – |
-| Gegenprobe kein Bild | Textdatei | | | | erwartet 415 | – | – |
+| JPEG | Rauschen, Qualität 100 | 13,97 MiB | 2240 × 2240 | 2,03 s | 200 | ja, WebP 1600 × 1600 | ja |
+| PNG | Rauschen | 13,92 MiB | 2060 × 2060 | 1,98 s | 200 | ja | ja |
+| WebP | Rauschen, Qualität 100 | 14,36 MiB | 2240 × 2240 | 2,05 s | 200 | ja, WebP 1600 × 1600 | ja |
+| iPhone-Foto | Foto ohne Personen, am iPhone in der Anwendung hochgeladen | nicht erfasst | nicht erfasst | Bruchteil einer Sekunde, nicht wahrnehmbar (beobachtet, nicht gemessen) | 200 (Eintrag mit Bild gespeichert) | ja, WebP 1600 × 1200, 35 KB, ohne EXIF/XMP/ICC | ja |
+| Gegenprobe zu groß | 16 MiB Zufallsdaten als `.jpg` | 16,00 MiB | – | 0,08 s | 413 `FILE_TOO_LARGE` | – | – |
+| Gegenprobe kein Bild | Textdatei als `.jpg` | 55 Byte | – | 0,04 s | 415 | – | – |
 
-Bewertung: {offen}
+Zur Gegenprobe „zu groß“: Das Frontend prüft die Größe schon vor dem Senden und meldet „Das Bild darf maximal 15 MB
+groß sein.“, ohne Anfrage an den Server. Die 413 stammt aus einer direkten Anfrage an den Endpunkt mit gültiger
+Sitzung und CSRF-Token.
+
+Zum iPhone-Foto: Ob Safari das Foto als HEIC sendet oder beim Hochladen in JPEG umwandelt, ist von außen nicht
+sichtbar. Die Umwandlung von HEIC prüft `HeicConversionTest` automatisiert.
+
+Bewertung: Der Zielwert „15 MB in < 10 s“ ist für JPEG, PNG und WebP erfüllt (rund 2 s bei knapp 14 MiB). Rechnerisch
+dauert allein das Senden von 15 MB bei 20 Mbit/s etwa 6 s; mit der hier gemessenen Umwandlung bliebe die Anfrage auch
+dann unter 10 s. Zu große Dateien und Dateien, die kein Bild sind, werden wie vorgesehen abgewiesen.
