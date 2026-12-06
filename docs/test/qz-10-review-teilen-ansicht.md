@@ -3,6 +3,7 @@
 *KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
 
 Stand: 03.12.2026, main `b9df0bf`
+
 Prüfer: Rolle Backend
 
 ## Gegenstand

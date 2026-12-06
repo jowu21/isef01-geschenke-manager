@@ -42,7 +42,7 @@ Die Dauer stammt aus der Resource Timing API des Browsers (`PerformanceResourceT
 
 Zur Gegenprobe „zu groß“: Das Frontend prüft die Größe schon vor dem Senden und meldet „Das Bild darf maximal 15 MB
 groß sein.“, ohne Anfrage an den Server. Die 413 stammt aus einer direkten Anfrage an den Endpunkt mit gültiger
-Sitzung und CSRF-Token.
+Sitzung und CSRF-Token (Cross-Site Request Forgery: Schutz gegen gefälschte Anfragen).
 
 Zum iPhone-Foto: Aus einem HEIF-Foto (2,6 MB, 4032 × 3024 Pixel) wurden 35 KB mit 1600 × 1200 Pixeln, das Seitenverhältnis blieb erhalten. Ob Safari das Foto als HEIC sendet oder beim Hochladen in JPEG umwandelt, ist von außen nicht
 sichtbar. Die Umwandlung von HEIC prüft `HeicConversionTest` automatisiert.

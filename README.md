@@ -32,12 +32,13 @@ Repository, der Tutor erhält sie über Redmine. Ohne Anmeldung erreichbar: gete
 
 | Dokument | Inhalt |
 |---|---|
+| [Benutzerhandbuch](docs/benutzerhandbuch/README.md) | Bedienung aller Funktionen mit Screenshots |
 | [Anforderungen](docs/anforderungen/README.md) | Anforderungskatalog, Qualitätsziele, Entwurfsentscheidungen, Begriffe |
 | [API](docs/api/README.md) | Vertrag der Schnittstelle ([`openapi.yaml`](docs/api/openapi.yaml)) |
 | [Technik Backend](docs/technik/backend.md), [Technik Frontend](docs/technik/frontend.md) | Architektur, Komponenten, Schnittstellen, Datenbank |
 | [Fachlich](docs/fachlich/README.md) | Abläufe, fachliche Konzepte, Geschäftsregeln |
 | [Betrieb](docs/betrieb/README.md) | Installation, Konfiguration, Admin-Account, Sicherung |
-| [Test](docs/test/README.md) | Testfälle, Testprotokolle, Zuordnung zu den Anforderungen, Nachweise der Qualitätsziele |
+| [Testabschlussbericht](docs/test/README.md) | Nachweise aller Qualitätsziele, automatisierte Testfälle und Testzuordnung, manuelle Systemtests, Testprotokolle |
 
 ## Schnellstart lokal
 

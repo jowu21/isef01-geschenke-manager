@@ -1,26 +1,45 @@
-# Testbericht Backend
+# Testabschlussbericht
 
-*KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
+*KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic). Die verlinkten Protokolle der anderen Rollen tragen ihre eigenen Angaben.*
 
-Stand: 06.12.2026, Tests auf main `b9df0bf`, Protokolle vom 06.12.2026. Anteil der Rolle Backend am Testabschlussbericht: Testfälle, Testzuordnung,
-Testprotokolle und Nachweise der Qualitätsziele QZ-06 und QZ-08 bis QZ-16. Die Qualitätsziele stehen in
-[Teil B des Katalogs](../anforderungen/qualitaetsziele.md).
+Stand: 06.12.2026. Einstieg in alle Testunterlagen des Teams: Qualitätsziele mit Nachweis je Rolle, automatisierte
+Testfälle (Backend) und manuelle System- und Frontendtests. Die Qualitätsziele stehen in
+[Teil B des Katalogs](../anforderungen/qualitaetsziele.md), die Zuständigkeit in dessen Spalte „Zuständig“.
 
-| Datei | Inhalt |
-| --- | --- |
-| [testzuordnung.md](testzuordnung.md) | Anforderung → Testklassen → Ergebnis, dazu das Protokoll je Testklasse |
-| [testfaelle.md](testfaelle.md) | alle automatisierten Testfälle des Backends |
-| [qz-09-owasp-checkliste.md](qz-09-owasp-checkliste.md) | Zugangsschutz, Checkliste OWASP Top 10 (Open Worldwide Application Security Project) |
-| [qz-10-review-teilen-ansicht.md](qz-10-review-teilen-ansicht.md) | Review der öffentlichen Teilen-Ansicht |
-| [qz-11-datensparsamkeit.md](qz-11-datensparsamkeit.md) | gespeicherte Felder und ihr Zweck, Cookies, Kontolöschung |
-| [protokoll-qz-06-wiederherstellung.md](protokoll-qz-06-wiederherstellung.md) | Wiederherstellung aus der Sicherung |
-| [protokoll-qz-12-lasttest.md](protokoll-qz-12-lasttest.md) | Antwortzeit unter Last |
-| [protokoll-qz-13-bild-upload.md](protokoll-qz-13-bild-upload.md) | Bild-Upload je Format am Server |
-| [qz-16-checkliste-liefergegenstaende.md](qz-16-checkliste-liefergegenstaende.md) | Prüfung der Liefergegenstände des Backends |
+## 1 Qualitätsziele: Nachweise und Ergebnis
 
-## Testvorgehen
+| QZ | Ziel | Zuständig | Nachweis | Ergebnis |
+| --- | --- | --- | --- | --- |
+| QZ-01 | Alle MUST umgesetzt und nachgewiesen | Projektleitung | [Protokoll](qz-01-protokoll-funktionale-vollstaendigkeit.md), [Testzuordnung](testzuordnung.md#must) | akzeptiert (manuelle Prüfung der MUST) |
+| QZ-02 | Ideen schnell erfassen | Projektleitung | [Protokoll](qz-02-protokoll-schnelle-ideenerfassung.md) | akzeptiert: 20 s gemessen (Zielwert ≤ 30 s), Klicks nicht gezählt |
+| QZ-03 | ohne Anleitung verständlich | Projektleitung | [Protokoll](qz-03-protokoll-verstaendliche-bedienung.md) | akzeptiert als Eigenbewertung; Test mit Personen außerhalb des Teams nicht durchgeführt |
+| QZ-04 | barrierearm bedienbar | Projektleitung | [Protokoll](qz-04-protokoll-barrierefreiheit.md) | Tastaturbedienung bestanden; Lighthouse nicht gemessen |
+| QZ-05 | gängige Browser, auch mobil | Projektleitung | [Protokoll](qz-05-protokoll-responsives-layout.md) | Sichtprüfung bestanden (PC: Chrome, Firefox, Edge; iPad Safari; Android); Breite 360 px nicht belegt |
+| QZ-06 | keine Datenverluste | Backend | Tests der Invarianten und Löschregeln ([Testzuordnung](testzuordnung.md)), [Wiederherstellung](qz-06-protokoll-wiederherstellung.md) | Tests bestanden, Wiederherstellung erfüllt (06.12.2026, in eigene Datenbank) |
+| QZ-07 | für den Tutor erreichbar | Frontend | [Protokoll](qz-07-protokoll-erreichbarkeit.md) | bestanden zum Prüfzeitpunkt (03.12.2026) |
+| QZ-08 | Datentrennung | Backend | Tests mit fremdem Konto je Endpunkt ([Testzuordnung](testzuordnung.md)) | bestanden |
+| QZ-09 | Zugangsschutz | Backend | Tests ([Testzuordnung](testzuordnung.md)), [OWASP-Checkliste](qz-09-checkliste-owasp.md) | erfüllt, zwei Kategorien teilweise (A06, A09) |
+| QZ-10 | Teilen-Links | Backend | Tests, [Review](qz-10-review-teilen-ansicht.md) | erfüllt |
+| QZ-11 | Datensparsamkeit | Backend | Löschtests, [Felder und Rechtsseiten](qz-11-datensparsamkeit.md) | erfüllt, zwei Felder als Befund dokumentiert |
+| QZ-12 | Antwortzeit | Backend | [Lasttest](qz-12-protokoll-lasttest.md) | erfüllt (95. Perzentil API höchstens 250 ms, Browser 0,64 s) |
+| QZ-13 | Bild-Upload | Backend | [Upload am Server](qz-13-protokoll-bild-upload.md) | erfüllt für JPEG, PNG, WebP; HEIC beobachtet, Umwandlung per Test |
+| QZ-14 | Wartbarkeit | Backend | JaCoCo, SpotBugs ([Abschnitt 4](#4-testabdeckung-und-statische-analyse-qz-14)) | erfüllt |
+| QZ-15 | reproduzierbar | Backend | CI, Einrichtung nach Anleitung ([Abschnitt 5](#5-reproduzierbarkeit-qz-15)) | erfüllt mit Abweichung |
+| QZ-16 | Liefergegenstände geprüft | Projektleitung (Katalog: Backend) | [Dokumentenreview](qz-16-dokumentenreview-projektleitung.md) | MS 1–3 akzeptiert, MS 4 zur Abgabe bereit |
+| QZ-17 | Benachrichtigungen termingerecht | Frontend (Anzeige), Backend (Termine per Test) | [Protokoll](qz-17-protokoll-benachrichtigungen.md), Tests ([Testzuordnung](testzuordnung.md)) | bestanden |
 
-- **Automatisierte Tests** mit JUnit 6 und Spring Boot Test gegen die echte API über HTTP. Die Datenbank ist PostgreSQL
+## 2 Testfälle
+
+| Art | Rolle | Dokument |
+| --- | --- | --- |
+| automatisierte Tests der API (JUnit, in der CI) | Backend | [Testfälle](testfaelle.md), [Testzuordnung](testzuordnung.md) (Anforderung → Testklassen → Ergebnis) |
+| manuelle System- und Frontendtests (TF-SYS, TF-BE, TF-FE) | Frontend | [Systemtests](systemtests/README.md) |
+
+Die Abschnitte 3 bis 5 beschreiben die automatisierten Tests des Backends.
+
+## 3 Automatisierte Tests: Vorgehen
+
+- **Automatisierte Tests** mit JUnit 6 und Spring Boot Test gegen die echte API (Programmierschnittstelle) über HTTP (Hypertext Transfer Protocol). Die Datenbank ist PostgreSQL
   18 in einem Container (Testcontainers), die Bilder wandelt das echte Programm `vips` um. Eine stellbare Uhr ersetzt
   die Systemuhr, damit Termine (Monats- und Jahreswechsel, 29.02., Beginn der Weihnachtsmeldungen) prüfbar sind.
 - **Schwerpunkt Randfälle:** Grenzwerte, leere, fehlende und `null`-Werte, Datumsgrenzen, fremde Konten, Sperrfristen.
@@ -31,7 +50,7 @@ Testprotokolle und Nachweise der Qualitätsziele QZ-06 und QZ-08 bis QZ-16. Die 
   steht und umgekehrt.
 - **CI (Continuous Integration: automatischer Bau und Test bei jeder Änderung):** Jeder Pull Request und jeder Merge auf `main` baut und testet ([`backend.yml`](../../.github/workflows/backend.yml)). Gemergt wird nur mit grüner CI.
 
-## Ergebnis
+### Ergebnis
 
 CI-Lauf [46509784276](https://github.com/jowu21/isef01-geschenke-manager/actions/runs/46509784276) vom 30.11.2026
 auf main `b9df0bf` (letzte Änderung am Backend vor der Abgabe):
@@ -44,7 +63,7 @@ auf main `b9df0bf` (letzte Änderung am Backend vor der Abgabe):
 | fehlgeschlagen, Fehler, übersprungen | 0, 0, 0 |
 | MUST-Anforderungen mit automatisiertem Backend-Test | 23 von 28, die übrigen fünf (R.1, R.2, R.5, R.6, R.11) mit Nachweis außerhalb, siehe [Testzuordnung](testzuordnung.md#must) |
 
-## Testabdeckung und statische Analyse (QZ-14)
+## 4 Testabdeckung und statische Analyse (QZ-14)
 
 Zielwert: Fachlogik ≥ 60 % abgedeckt, keine kritischen Befunde. Gemessen mit JaCoCo im selben CI-Lauf
 (Bericht als Artefakt `jacoco` am Lauf).
@@ -74,27 +93,9 @@ Zielwert erfüllt. JaCoCo misst nur, eine Schwelle, bei der der Build abbricht, 
 | Sicherheitslücken in den Images | Trivy, Stufen HIGH und CRITICAL, bricht ab (Workflows „Auslieferung“ und „Frontend“, nicht im Lauf oben) | keine Funde |
 | veraltete Abhängigkeiten | Dependabot, wöchentlich | Vorschläge als Pull Request, Übernahme nach Prüfung |
 
-## Reproduzierbarkeit (QZ-15)
+## 5 Reproduzierbarkeit (QZ-15)
 
 Jeder Pull Request und jeder Merge auf `main` baut und testet in der CI, jeder Merge auf `main` wird automatisch ausgeliefert. Der Server wurde am
 24.11.2026 nach der [Anleitung](../../deploy/README.md#einrichtung-des-servers-einmalig) eingerichtet. Ein zweites
 Neuaufsetzen auf einem leeren Server ist nicht erfolgt. Die Einrichtung nach Anleitung gilt als Nachweis, die
 Abweichung steht im Projektbericht.
-
-## Qualitätsziele der Rolle Backend
-
-| QZ | Ziel | Nachweis | Ergebnis |
-| --- | --- | --- | --- |
-| QZ-06 | keine Datenverluste | Tests der Invarianten und Löschregeln (Testzuordnung), [Wiederherstellung](protokoll-qz-06-wiederherstellung.md) | Tests bestanden, Wiederherstellung erfüllt (06.12.2026, in eigene Datenbank) |
-| QZ-08 | Datentrennung | Tests mit fremdem Konto je Endpunkt (Testzuordnung) | bestanden |
-| QZ-09 | Zugangsschutz | Tests (Testzuordnung), [OWASP-Checkliste](qz-09-owasp-checkliste.md) | erfüllt, zwei Kategorien teilweise (A06, A09) |
-| QZ-10 | Teilen-Links | Tests, [Review](qz-10-review-teilen-ansicht.md) | erfüllt |
-| QZ-11 | Datensparsamkeit | Löschtests, [Felder und Rechtsseiten](qz-11-datensparsamkeit.md) | erfüllt, zwei Felder als Befund dokumentiert |
-| QZ-12 | Antwortzeit | [Lasttest](protokoll-qz-12-lasttest.md) | erfüllt (95. Perzentil API höchstens 250 ms, Browser 0,64 s) |
-| QZ-13 | Bild-Upload | [Upload am Server](protokoll-qz-13-bild-upload.md) | erfüllt für JPEG, PNG, WebP; HEIC beobachtet, Umwandlung per Test |
-| QZ-14 | Wartbarkeit | JaCoCo, SpotBugs (oben) | erfüllt |
-| QZ-15 | reproduzierbar | CI, Einrichtung nach Anleitung (oben) | erfüllt mit Abweichung |
-| QZ-16 | Liefergegenstände geprüft | [Checkliste](qz-16-checkliste-liefergegenstaende.md) | siehe Checkliste |
-
-QZ-01 bis QZ-05 weist die Projektleitung nach, QZ-07 und QZ-17 (Anzeige) das Frontend. Die Termine der
-Benachrichtigungen (QZ-17) prüft das Backend mit den Tests in der Testzuordnung.

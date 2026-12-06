@@ -2,9 +2,9 @@
 
 *KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
 
-Stand: Dezember 2026, main `b9df0bf`, Anforderungskatalog Version 1.2. Abweichungen vom Katalog 1.2 stehen am Ende.
+Stand: Dezember 2026, main `b9df0bf`, Anforderungskatalog Version 1.3. Die Abweichungen vom Katalog 1.2 sind mit Version 1.3 übernommen (Abschnitt 6).
 
-Den genauen Wortlaut enthält der [Anforderungskatalog](../anforderungen/README.md): IDs wie E9.1 in [Teil A](../anforderungen/anforderungen.md), QZ in [Teil B](../anforderungen/qualitaetsziele.md), ENT in [Teil C](../anforderungen/entwurfsentscheidungen.md), die Auslegung der Aufgabenstellung in [Teil D](../anforderungen/auslegung.md). Die API beschreibt [`openapi.yaml`](../api/openapi.yaml).
+Den genauen Wortlaut enthält der [Anforderungskatalog](../anforderungen/README.md): IDs wie E9.1 in [Teil A](../anforderungen/anforderungen.md), QZ in [Teil B](../anforderungen/qualitaetsziele.md), ENT in [Teil C](../anforderungen/entwurfsentscheidungen.md), die Auslegung der Aufgabenstellung in [Teil D](../anforderungen/auslegung.md). Die API (Programmierschnittstelle) beschreibt [`openapi.yaml`](../api/openapi.yaml).
 
 ## 1 Fachliche Begriffe
 
@@ -104,8 +104,8 @@ Die [Testzuordnung](../test/testzuordnung.md) ordnet jede Anforderung ihren Test
 
 ## 6 Abweichungen vom Katalog
 
-Jeweils Abweichung vom Katalog 1.2, Änderung im Katalog 1.3 beantragt:
+Keine offenen Abweichungen vom Katalog 1.3. Drei Abweichungen vom Katalog 1.2 hat das Team mit Version 1.3 übernommen ([Änderungshistorie](../anforderungen/README.md)):
 
-- **ENT-06**: Der Katalog nennt eine maximale Breite von 1600 Pixeln. Der Code begrenzt die längste Seite auf 1600 Pixel, auch im Hochformat (GiftImageTest).
-- **E3.6**: Der Katalog nennt als Vorbelegung neuer Personen Weihnachten und Geburtstag ohne Bedingung. Der Code weist den Geburtstag nur mit Geburtsdatum zu, weil kein Anlass ohne Datum bestehen darf (I1, CreatePersonTest).
-- **R.10**: Der Katalog verlangt Skripte zum Export und Import von Testdaten. Sie sind nicht umgesetzt und sollen gestrichen werden.
+- **ENT-06**: Der Katalog 1.2 nannte eine maximale Breite von 1600 Pixeln. Der Code begrenzt die längste Seite auf 1600 Pixel, auch im Hochformat (GiftImageTest).
+- **E3.6**: Der Katalog 1.2 nannte als Vorbelegung neuer Personen Weihnachten und Geburtstag ohne Bedingung. Der Code weist den Geburtstag nur mit Geburtsdatum zu, weil kein Anlass ohne Datum bestehen darf (I1, CreatePersonTest).
+- **R.10**: Der Katalog 1.2 verlangte Skripte zum Export und Import von Testdaten. Sie sind nicht umgesetzt, R.10 ist gestrichen.

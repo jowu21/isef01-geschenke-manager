@@ -1,6 +1,6 @@
 # Backend
 
-*KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)*
+*KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
 
 REST-API des Geschenke-Managers nach [`docs/api/openapi.yaml`](../docs/api/openapi.yaml); Regeln für alle Aufrufe in
 [`docs/api/README.md`](../docs/api/README.md).
@@ -59,7 +59,7 @@ Backend es beim nächsten Start leer wieder an: Die Daten bleiben gelöscht, die
 ### Verbindung vom Frontend
 
 Das Backend ist unter `http://localhost:8080` erreichbar, alle Adressen der API beginnen mit `/api/v1`. Damit
-Sitzungs-Cookie und CSRF-Schutz funktionieren, müssen die Anfragen aus Sicht des Browsers an dieselbe Adresse gehen
+Sitzungs-Cookie und CSRF-Schutz (Cross-Site Request Forgery: Schutz gegen Anfragen fremder Seiten im Namen des Nutzers) funktionieren, müssen die Anfragen aus Sicht des Browsers an dieselbe Adresse gehen
 wie die Seite selbst. Der Entwicklungsserver des Frontends sollte Anfragen an `/api/v1` deshalb an
 `http://localhost:8080` weiterreichen (Dev-Proxy), statt dass die Seite das Backend direkt aufruft.
 
@@ -108,7 +108,7 @@ Mit Java 25 lässt sich das Backend auch direkt starten; dann läuft nur die Dat
 - `mvnw.cmd`: der Maven Wrapper (macOS/Linux: `./mvnw`); er lädt Maven selbst.
 - `verify`: übersetzt, führt alle Tests aus (Docker muss laufen) und prüft Formatierung und Code.
 - Die Tests, die ein Bild hochladen und umwandeln, brauchen das Programm `vips` (libvips mit libheif). Ohne `vips` am
-  eigenen Rechner (unter Windows der Normalfall) werden sie übersprungen, alle anderen laufen. In der CI und im
+  eigenen Rechner (unter Windows der Normalfall) werden sie übersprungen, alle anderen laufen. In der CI (Continuous Integration) und im
   Docker-Image ist `vips` installiert; dort laufen alle.
 
 ```powershell
@@ -136,7 +136,7 @@ $env:GESCHENKE_ACCOUNTS_0_TESTACCOUNT = "true"
 
 ### Bilder
 
-Ein hochgeladenes Bild (`PUT /gifts/{id}/image`: JPEG, PNG, WebP oder HEIC bis 15 MB) wandelt das Backend mit `vips`
+Ein hochgeladenes Bild (`PUT /gifts/{id}/image`: JPEG, PNG, WebP oder HEIC bis 15 MiB) wandelt das Backend mit `vips`
 in WebP um (längste Seite höchstens 1600 Pixel, ohne Metadaten) und legt es als Datei ab:
 `<Bildverzeichnis>/<Konto>/<Kennung des Bildes>.webp`. In der Datenbank steht nur die Kennung.
 
