@@ -36,7 +36,7 @@ Die Dauer stammt aus der Resource Timing API des Browsers (`PerformanceResourceT
 | JPEG | Rauschen, Qualität 100 | 13,97 MiB | 2240 × 2240 | 2,03 s | 200 | ja, WebP 1600 × 1600 | ja |
 | PNG | Rauschen | 13,92 MiB | 2060 × 2060 | 1,98 s | 200 | ja | ja |
 | WebP | Rauschen, Qualität 100 | 14,36 MiB | 2240 × 2240 | 2,05 s | 200 | ja, WebP 1600 × 1600 | ja |
-| iPhone-Foto | Foto ohne Personen, am iPhone in der Anwendung hochgeladen | 2,6 MB (Angabe der Fotos-App) | 4032 × 3024 (12 MP) | Bruchteil einer Sekunde, nicht wahrnehmbar (beobachtet, nicht gemessen) | 200 (Eintrag mit Bild gespeichert) | ja, WebP 1600 × 1200, 35 KB, ohne EXIF/XMP/ICC | ja |
+| iPhone-Foto | Foto ohne Personen, am iPhone in der Anwendung hochgeladen | HEIF, 2,6 MB (Angabe der Fotos-App) | 4032 × 3024 (12 MP) | Bruchteil einer Sekunde, nicht wahrnehmbar (beobachtet, nicht gemessen) | 200 (Eintrag mit Bild gespeichert) | ja, WebP 1600 × 1200, 35 KB, ohne EXIF/XMP/ICC | ja |
 | Gegenprobe zu groß | 16 MiB Zufallsdaten als `.jpg` | 16,00 MiB | – | 0,08 s | 413 `FILE_TOO_LARGE` | – | – |
 | Gegenprobe kein Bild | Textdatei als `.jpg` | 55 Byte | – | 0,04 s | 415 | – | – |
 
@@ -44,7 +44,7 @@ Zur Gegenprobe „zu groß“: Das Frontend prüft die Größe schon vor dem Sen
 groß sein.“, ohne Anfrage an den Server. Die 413 stammt aus einer direkten Anfrage an den Endpunkt mit gültiger
 Sitzung und CSRF-Token.
 
-Zum iPhone-Foto: Aus 2,6 MB mit 4032 × 3024 Pixeln wurden 35 KB mit 1600 × 1200, das Seitenverhältnis blieb erhalten. Ob Safari das Foto als HEIC sendet oder beim Hochladen in JPEG umwandelt, ist von außen nicht
+Zum iPhone-Foto: Aus einem HEIF-Foto (2,6 MB, 4032 × 3024 Pixel) wurden 35 KB mit 1600 × 1200 Pixeln, das Seitenverhältnis blieb erhalten. Ob Safari das Foto als HEIC sendet oder beim Hochladen in JPEG umwandelt, ist von außen nicht
 sichtbar. Die Umwandlung von HEIC prüft `HeicConversionTest` automatisiert.
 
 Bewertung: Der Zielwert „15 MB in < 10 s“ ist für JPEG, PNG und WebP erfüllt (rund 2 s bei knapp 14 MiB). Rechnerisch
