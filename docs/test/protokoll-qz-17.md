@@ -66,30 +66,30 @@ Der separate Frontend-Workflow #11 scheiterte beim Trivy-Sicherheitsscan, nicht 
 
 ## Screenshotnachweise
 
-![Abb. 4: Geburtstag 03.01.](protokoll-qz-17/abb-04.png)
+![Abb. 4: Geburtstag 03.01.](qz-screenshotnachweise/protokoll-qz-17/abb-04.png)
 
 *Abb. 4: Geburtstag 03.01.*
 
-![Abb. 5: Keine Meldung für Franz bei 31 Tagen.](protokoll-qz-17/abb-05.png)
+![Abb. 5: Keine Meldung für Franz bei 31 Tagen.](qz-screenshotnachweise/protokoll-qz-17/abb-05.png)
 
 *Abb. 5: Keine Meldung für Franz bei 31 Tagen.*
 
-![Abb. 6: Geburtstag 02.01.](protokoll-qz-17/abb-06.png)
+![Abb. 6: Geburtstag 02.01.](qz-screenshotnachweise/protokoll-qz-17/abb-06.png)
 
 *Abb. 6: Geburtstag 02.01.*
 
-![Abb. 7: Franz – in 30 Tagen.](protokoll-qz-17/abb-07.png)
+![Abb. 7: Franz – in 30 Tagen.](qz-screenshotnachweise/protokoll-qz-17/abb-07.png)
 
 *Abb. 7: Franz – in 30 Tagen.*
 
-![Abb. 8: Weihnachtsübersicht am 03.12.2026.](protokoll-qz-17/abb-08.png)
+![Abb. 8: Weihnachtsübersicht am 03.12.2026.](qz-screenshotnachweise/protokoll-qz-17/abb-08.png)
 
 *Abb. 8: Weihnachtsübersicht am 03.12.2026.*
 
-![Abb. 9: Backend-Workflow #32 erfolgreich.](protokoll-qz-17/abb-09.png)
+![Abb. 9: Backend-Workflow #32 erfolgreich.](qz-screenshotnachweise/protokoll-qz-17/abb-09.png)
 
 *Abb. 9: Backend-Workflow #32 erfolgreich.*
 
-![Abb. 10: Maven BUILD SUCCESS.](protokoll-qz-17/abb-10.png)
+![Abb. 10: Maven BUILD SUCCESS.](qz-screenshotnachweise/protokoll-qz-17/abb-10.png)
 
 *Abb. 10: Maven BUILD SUCCESS.*

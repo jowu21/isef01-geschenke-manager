@@ -37,14 +37,14 @@ Einschränkung: Die Serveradresse ist auf den Screenshots nicht sichtbar; ein se
 
 ## Screenshotnachweise
 
-![Abb. 1: Anmeldemaske der Anwendung.](protokoll-qz-07/abb-01.png)
+![Abb. 1: Anmeldemaske der Anwendung.](qz-screenshotnachweise/protokoll-qz-07/abb-01.png)
 
 *Abb. 1: Anmeldemaske der Anwendung.*
 
-![Abb. 2: Personenübersicht nach erfolgreicher Anmeldung.](protokoll-qz-07/abb-02.png)
+![Abb. 2: Personenübersicht nach erfolgreicher Anmeldung.](qz-screenshotnachweise/protokoll-qz-07/abb-02.png)
 
 *Abb. 2: Personenübersicht nach erfolgreicher Anmeldung.*
 
-![Abb. 3: Kontoinformationen des Demo-Kontos.](protokoll-qz-07/abb-03.png)
+![Abb. 3: Kontoinformationen des Demo-Kontos.](qz-screenshotnachweise/protokoll-qz-07/abb-03.png)
 
 *Abb. 3: Kontoinformationen des Demo-Kontos.*
