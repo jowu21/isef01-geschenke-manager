@@ -57,8 +57,8 @@ und [GitHub](../../deploy/README.md#9-github).
 Frontend im Image `web` steckt ([Frontend](../../deploy/README.md#frontend)).
 
 **Rechtsseiten.** Impressum, Datenschutzerklärung und Cookie-Hinweis liegen nur am Server als `impressum.html`,
-`datenschutz.html` und `cookies.html` in `/opt/geschenke/deploy/seiten/`. Sie erscheinen ohne Anmeldung unter
-`/impressum`, `/datenschutz` und `/cookies`.
+`datenschutz.html` und `cookies.html` in `/opt/geschenke/deploy/seiten/`, dazu ihr Stil `rechtsseiten.css`. Sie
+erscheinen ohne Anmeldung unter `/impressum`, `/datenschutz` und `/cookies`.
 
 ## 4. Sicherung und Wiederherstellung
 
