@@ -514,7 +514,9 @@ paths:
       tags: [Bilder]
       operationId: putGiftImage
       summary: Bild hochladen oder ersetzen (MUST, E8.2, ENT-06)
-      description: JPEG, PNG, WebP oder HEIC, höchstens 15 MB. Gespeichert und ausgeliefert wird WebP ohne Metadaten.
+      description: |
+        JPEG, PNG, WebP oder HEIC, höchstens 15 MB. Gespeichert und ausgeliefert wird WebP ohne Metadaten.
+        Ein Bild mit mehr als etwa 50 Megapixeln wird wie eine zu große Datei abgelehnt (413 `FILE_TOO_LARGE`).
       parameters: [ { $ref: '#/components/parameters/Csrf' } ]
       requestBody:
         required: true

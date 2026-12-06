@@ -36,7 +36,7 @@ Geburtstag und Weihnachten sind feste Anlässe; weitere Anlässe sollen sich anl
 | E3.3 | MUST | Personen lassen sich den Anlässen Geburtstag und Weihnachten zuweisen und wieder abwählen (Grundlage für E6.2 und E7.1); die Voreinstellung für neue Personen regelt E3.6. |
 | E3.4 | COULD | Personen eigenen Anlässen zuweisen (standardmäßig nicht zugewiesen). |
 | E3.5 | COULD | Vor dem Löschen eines Anlasses alle betroffenen Datensätze anzeigen. |
-| E3.6 | SHOULD | Neue Personen sind Geburtstag und Weihnachten standardmäßig zugewiesen, beides abwählbar. |
+| E3.6 | SHOULD | Neue Personen sind Weihnachten und, wenn ein Geburtsdatum angegeben ist, Geburtstag standardmäßig zugewiesen, beides abwählbar. |
 
 ## E4 – Anlass, Aufgaben und Zustand
 
@@ -151,7 +151,7 @@ Vorgaben der Aufgabenstellung (MS 4) und des Datenschutzrechts.
 | R.7 | MUST | Konto löschen entfernt alle Daten einschließlich der Teilen-Links, auch bei Testkonten (Recht auf Löschung); über eine minimale Kontoseite (Konto löschen, Abmelden). |
 | R.8 | COULD | Profilseite (Name, E-Mail, Passwort ändern, Standard-Vorlaufzeit E6.3). |
 | R.9 | SHOULD | Responsiv für Smartphone und Tablet (Maßstab QZ-05). |
-| R.10 | SHOULD | Testdaten lassen sich per Skript exportieren und wieder importieren (über die API). Keine Funktion in der Anwendung. |
+| R.10 | – | *gestrichen* (früher Testdaten per Skript exportieren und importieren). |
 | R.11 | MUST | Die Liefergegenstände der Meilensteine (u. a. Dokumentation, Testabschlussbericht, Zugang zum Repository) gemäß Aufgabenstellung. |
 
 ## Nicht in dieser Version (WON'T)
