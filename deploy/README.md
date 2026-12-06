@@ -1,6 +1,6 @@
 # Betrieb am Server
 
-*KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic)*
+*KI-Hinweis: Erstellt durch Backend mit Unterstützung von Claude Code (Anthropic).*
 
 Der Geschenke-Manager läuft auf einem Server mit Ubuntu 26.04 in drei Containern: Caddy (HTTPS, einziger Dienst mit
 offenen Ports), Backend und Datenbank ([`compose.yaml`](compose.yaml)). Die Daten liegen in zwei Docker-Volumes: die
@@ -17,14 +17,14 @@ Datenbank in `geschenke_geschenke-db`, die hochgeladenen Bilder in `geschenke_ge
 | `web.Dockerfile` | Image `web` für den Dienst `caddy`: Caddy mit diesem `Caddyfile` und dem gebauten Frontend |
 
 Nur am Server, nie im Repository (`.gitignore` in diesem Ordner): `.env`, `secrets/`, `seiten/`, `backups/`,
-`verlauf.log`.
+`verlauf.log`, `deploy.log`.
 
 ## Ablauf einer Auslieferung
 
-1. Merge auf `main` → Workflow „Backend“ (Tests, gitleaks) läuft.
+1. Merge auf `main` → Workflow „Backend“ der CI (Continuous Integration) (Tests, gitleaks) läuft.
 2. War er erfolgreich, startet „Auslieferung“: Image bauen, mit Trivy auf bekannte Sicherheitslücken prüfen, in die
    Registry von GitHub legen (Tag `sha-<commit>`).
-3. Die CI meldet sich per SSH als Benutzer `deploy` an. Dieser Benutzer kann nur `deploy-ssh.sh` ausführen.
+3. Die CI meldet sich per SSH (Secure Shell) als Benutzer `deploy` an. Dieser Benutzer kann nur `deploy-ssh.sh` ausführen.
 4. `deploy.sh` am Server: Datenbank und Bilder sichern → Image holen → Dienste starten und warten, bis sie gesund sind →
    `GET /api/v1/auth/csrf` über Caddy muss 204 liefern. Schlägt etwas fehl, läuft wieder der vorherige Stand.
 5. Die CI ruft dieselbe Adresse noch einmal von außen auf.
@@ -60,14 +60,15 @@ zurück; dafür gibt es die Sicherung vor jedem Deploy (Abschnitt „Wiederherst
 ## Frontend
 
 Das Vue-Frontend (`frontend/`) kommt mit Caddy in ein gemeinsames Image `web`
-([`web.Dockerfile`](web.Dockerfile)): Die erste Stufe baut es mit `npm ci` und `npm run build`, die zweite ist das
-bisherige Caddy-Image mit dem `Caddyfile` und dem Ordner `dist/` unter `/srv/app`. Das `Caddyfile` steckt damit im
+([`web.Dockerfile`](web.Dockerfile)): Die erste Stufe baut es mit `npm ci` und `npm run build`, die zweite baut
+Caddy selbst (Begründung in der Datei), die dritte ist das offizielle Caddy-Image mit diesem Programm, dem `Caddyfile`
+und dem Ordner `dist/` unter `/srv/app`. Das `Caddyfile` steckt damit im
 Image und kommt mit jedem Deploy an den Server. Frontend, `Caddyfile` und Backend eines Stands passen immer zusammen.
 
 | Pfad | Antwort |
 |---|---|
-| `/api/*` | Backend, wie bisher |
-| `/impressum`, `/datenschutz`, `/cookies` | Dateien aus `seiten/` am Server, wie bisher |
+| `/api/*` | Backend |
+| `/impressum`, `/datenschutz`, `/cookies` | Dateien aus `seiten/` am Server |
 | `/rechtsseiten.css` | Stil dieser Seiten, ebenfalls aus `seiten/` |
 | `/geteilt`, `/geteilt/*` | `index.html` mit `Referrer-Policy: no-referrer` und `X-Robots-Tag: noindex, nofollow`. Das Frontend erkennt den Link selbst |
 | `/assets/*` | Dateien des Builds, ein Jahr im Browser (der Name enthält einen Prüfwert). Fehlt eine, 404 |
@@ -88,34 +89,8 @@ docker build -f deploy/web.Dockerfile -t geschenke-web .
 docker run --rm -p 8080:80 -e GM_DOMAIN=:80 -e GM_HSTS_SEKUNDEN=0 geschenke-web    # http://localhost:8080
 ```
 
-### Umstellung auf das Image `web` (einmalig, beim ersten Deploy mit Frontend)
-
-Bis zu diesem Stand hat `compose.yaml` am Server das fertige Caddy-Image und das `Caddyfile` aus dem Checkout
-genommen. Die neue `compose.yaml` kommt nur von Hand an den Server. Deshalb nach dem Merge, **bevor** die
-Auslieferung den Server erreicht oder gleich danach:
-
-```sh
-sudo git -C /opt/geschenke pull                                   # neue compose.yaml, deploy.sh, Caddyfile
-sudo /opt/geschenke/deploy/deploy.sh sha-<commit des Merges>     # nur nötig, wenn die CI vor dem pull ausgeliefert hat
-sudo docker compose --project-directory /opt/geschenke/deploy ps  # caddy mit Image ...-web, alle "healthy"
-curl -sI https://<domain>/ | head -n 1                            # HTTP/2 200
-```
-
-Am besten gleich nach dem Merge, solange noch der Workflow „Backend“ läuft: Dann liefert die CI schon mit den neuen
-Dateien aus. Läuft die CI vor dem `pull`, liefert sie mit der alten `compose.yaml` nur das Backend aus. Das schadet
-nicht, die Probe von außen meldet dann aber `GET /` → 404 und der Lauf wird rot. Das Frontend fehlt nur bis zum
-Aufruf von `deploy.sh` oben. Neu laden muss Caddy nichts: Das `Caddyfile` steckt im Image, der Container wird mit
-dem neuen Image neu angelegt.
-
-**Rollback** geht nur auf Stände ab dieser Umstellung: Für ältere gibt es kein Image `web`, `docker compose` bricht
-dann beim Holen ab. Scheitert gleich der erste Deploy mit Frontend, nimmt `deploy.sh` deshalb den alten Stand nicht
-von selbst zurück. Dann von Hand:
-
-```sh
-sudo git -C /opt/geschenke checkout <commit vor der Umstellung> -- deploy   # alte compose.yaml und alte Skripte
-sudo /opt/geschenke/deploy/deploy.sh <letzter guter Tag aus verlauf.log>
-sudo git -C /opt/geschenke checkout main -- deploy                          # danach wieder auf den neuen Stand
-```
+Stände von vor der Einführung des Images `web` lassen sich nicht mehr in Betrieb nehmen, für sie gibt es kein Image
+`web`.
 
 ## Einrichtung des Servers (einmalig)
 
@@ -249,8 +224,12 @@ geschenke.accounts[0].display-name=…
 geschenke.accounts[0].test-account=true
 ```
 
-Ein Konto, das hier steht, legt das Backend beim Start an. Die Zugangsdaten stehen nur in dieser Datei und im
-Passwortmanager.
+Ein Konto, das hier steht, legt das Backend beim Start an. Die Zugangsdaten werden nicht im Repository abgelegt. Die
+Teammitglieder erhalten sie einzeln von der Rolle Backend, der Tutor über Redmine (ENT-08).
+
+Konten, die nicht mehr in der Datei stehen, sperrt das Backend beim Start, ihre Daten bleiben erhalten. Ein Konto
+dauerhaft entfernen: erst in der Anwendung löschen, dann aus der Datei streichen und das Backend neu starten. Ist es
+schon gesperrt: wieder eintragen, neu starten (das schaltet es frei), anmelden, löschen, streichen, neu starten.
 
 ### 7. Zugriff auf die Images (am Server)
 
@@ -412,7 +391,7 @@ den Bildern.
 
 Die ganze Ausgabe jedes Laufs von `deploy.sh` steht in `deploy.log`, auch wenn die Verbindung der CI abgebrochen ist.
 
-Ist der ganze Server verloren: Sicherung des Anbieters zurückspielen (höchstens ein Tag alt, mit Datenbank und
+Ist der ganze Server verloren: Sicherung des Anbieters zurückspielen (höchstens einen Tag alt, mit Datenbank und
 Bildern). Ohne diese: Abschnitte 1 bis 10 erneut, die Daten sind dann verloren.
 
 ## Aufräumen
