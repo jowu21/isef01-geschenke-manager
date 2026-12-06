@@ -21,7 +21,7 @@ Durchgeführt am: 04.12.2026
 
 | Prüfpunkt | [Technik](../technik/backend.md) | [Fachlich](../fachlich/README.md) | [Betrieb](../betrieb/README.md) | [Testbericht](README.md) |
 | --- | --- | --- | --- | --- |
-| Inhalt laut Aufgabenstellung vollständig (siehe unten) | ☑ | ☑ | ☑ | ☑ |
+| Inhalt laut Aufgabenstellung vollständig | ☑ | ☑ | ☑ | ☑ |
 | Aussagen gegen Code und Konfiguration geprüft | ☑ | ☑ | ☑ | ☑ |
 | Stand mit Datum und Commit | ☑ | ☑ | ☑ | ☑ |
 | alle Links und Anker führen zum Ziel | ☑ | ☑ | ☑ | ☑ |

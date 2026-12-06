@@ -10,11 +10,11 @@ Testfälle (Backend) und manuelle System- und Frontendtests. Die Qualitätsziele
 
 | QZ | Ziel | Zuständig | Nachweis | Ergebnis |
 | --- | --- | --- | --- | --- |
-| QZ-01 | Alle MUST umgesetzt und nachgewiesen | Projektleitung | [Protokoll](protokoll-qz-01-funktionale-vollstaendigkeit.md), [Testzuordnung](testzuordnung.md#must) | akzeptiert |
-| QZ-02 | Ideen schnell erfassen | Projektleitung | [Protokoll](protokoll-qz-02-schnelle-ideenerfassung.md) | akzeptiert (20 s) |
-| QZ-03 | ohne Anleitung verständlich | Projektleitung | [Protokoll](protokoll-qz-03-verstaendliche-bedienung.md) | akzeptiert |
-| QZ-04 | barrierearm bedienbar | Projektleitung | [Protokoll](protokoll-qz-04-barrierefreiheit.md) | akzeptiert |
-| QZ-05 | gängige Browser, auch mobil | Projektleitung | [Protokoll](protokoll-qz-05-responsives-layout.md) | akzeptiert |
+| QZ-01 | Alle MUST umgesetzt und nachgewiesen | Projektleitung | [Protokoll](protokoll-qz-01-funktionale-vollstaendigkeit.md), [Testzuordnung](testzuordnung.md#must) | akzeptiert (manuelle Prüfung der MUST) |
+| QZ-02 | Ideen schnell erfassen | Projektleitung | [Protokoll](protokoll-qz-02-schnelle-ideenerfassung.md) | akzeptiert: 20 s gemessen (Zielwert ≤ 30 s), Klicks nicht gezählt |
+| QZ-03 | ohne Anleitung verständlich | Projektleitung | [Protokoll](protokoll-qz-03-verstaendliche-bedienung.md) | akzeptiert als Eigenbewertung; Test mit Personen außerhalb des Teams nicht durchgeführt |
+| QZ-04 | barrierearm bedienbar | Projektleitung | [Protokoll](protokoll-qz-04-barrierefreiheit.md) | Tastaturbedienung bestanden; Lighthouse nicht gemessen |
+| QZ-05 | gängige Browser, auch mobil | Projektleitung | [Protokoll](protokoll-qz-05-responsives-layout.md) | Sichtprüfung bestanden (PC: Chrome, Firefox, Edge; iPad Safari; Android); Breite 360 px nicht belegt |
 | QZ-06 | keine Datenverluste | Backend | Tests der Invarianten und Löschregeln ([Testzuordnung](testzuordnung.md)), [Wiederherstellung](protokoll-qz-06-wiederherstellung.md) | Tests bestanden, Wiederherstellung erfüllt (06.12.2026, in eigene Datenbank) |
 | QZ-07 | für den Tutor erreichbar | Frontend | [Protokoll](protokoll-qz-07-erreichbarkeit.md) | bestanden zum Prüfzeitpunkt (03.12.2026) |
 | QZ-08 | Datentrennung | Backend | Tests mit fremdem Konto je Endpunkt ([Testzuordnung](testzuordnung.md)) | bestanden |
