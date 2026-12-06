@@ -98,6 +98,3 @@ Abweichung steht im Projektbericht.
 
 QZ-01 bis QZ-05 weist die Projektleitung nach, QZ-07 und QZ-17 (Anzeige) das Frontend. Die Termine der
 Benachrichtigungen (QZ-17) prüft das Backend mit den Tests in der Testzuordnung.
-## Qualitätszielprüfung – Iskender Dumlu
-
-[Prüfprotokoll zu QZ-01, QZ-02, QZ-03, QZ-04, QZ-05 und QZ-16 (Word)](./MS4_Qualitätszielprüfung_Iskender_ISEF01.docx)
