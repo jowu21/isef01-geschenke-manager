@@ -24,7 +24,7 @@ RUN npm run build
 # Darum baut xcaddy hier dieselbe Version 2.11.9 aus den Quellen, mit golang.org/x/net in der korrigierten Fassung,
 # ohne zusätzliche Module. Sobald ein Release von Caddy den Fix enthält: diese Stufe und das COPY unten streichen und
 # nur noch das offizielle Image nehmen.
-FROM caddy:2.11.9-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee41e11405873e5931f37 AS caddy
+FROM caddy:2.11.9-builder-alpine@sha256:9b3b78b3c3217d80a9c3b1ed0bef225f88a08b13b6ab49d2acb9c25236ce2d8b AS caddy
 RUN CGO_ENABLED=0 xcaddy build v2.11.9 --output /usr/bin/caddy \
     --replace golang.org/x/net=golang.org/x/net@v0.62.0
 
